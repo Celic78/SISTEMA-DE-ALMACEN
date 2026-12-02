@@ -78,7 +78,9 @@ class TecnicoController extends Controller
         return view('tecnico.mis-ordenes', [
             'ordenes' => $ordenes,
             'metricasTecnico' => $conteoEstados,
-            'materiales' => Material::orderBy('nombre_material')->get(),
+            'materiales' => Material::with('existencia')
+                ->whereHas('existencia', fn ($stock) => $stock->whereColumn('cantidad_disponible', '>', 'cantidad_reservada'))
+                ->orderBy('nombre_material')->get(),
         ]);
     }
 

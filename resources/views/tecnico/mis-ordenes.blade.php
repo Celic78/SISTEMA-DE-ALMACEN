@@ -15,14 +15,14 @@
                 <h2 class="font-bold">Orden #{{ $orden->getKey() }} · {{ $orden->solicitud?->ubicacion_libre ?? $orden->solicitud?->espacio?->nombre_espacio }}</h2>
                 @if ($orden->solicitud?->bien_reportado)<p>Bien afectado: {{ $orden->solicitud->bien_reportado }}</p>@endif
                 <p>{{ $orden->solicitud?->descripcion_falla }}</p>
-                @if ($orden->solicitud?->evidencia_url)
-                    @include('partials.fotografia-evidencia', ['url' => $orden->solicitud->evidencia_url, 'etiqueta' => 'Ver fotografía del reporte'])
-                @endif
                 <p>Estado: {{ str_replace('_', ' ', $orden->estado) }}</p>
                 @if ($orden->nombre_tecnico_apoyo)<p>Técnico de apoyo: {{ $orden->nombre_tecnico_apoyo }}</p>@endif
                 @if ($orden->fecha_asignacion)<p>Asignación: {{ $orden->fecha_asignacion->format('d/m/Y H:i') }}</p>@endif
                 @if ($orden->fecha_inicio)<p>Inicio: {{ $orden->fecha_inicio->format('d/m/Y H:i') }}</p>@endif
                 @if ($orden->fecha_fin)<p>Terminado el <time datetime="{{ $orden->fecha_fin->toIso8601String() }}">{{ $orden->fecha_fin->format('d/m/Y H:i') }}</time></p>@endif
+                @if ($orden->solicitud?->evidencia_url)
+                    @include('partials.fotografia-evidencia', ['url' => $orden->solicitud->evidencia_url, 'etiqueta' => 'Ver fotografía del reporte'])
+                @endif
                 @foreach ($orden->evidenciasCierre as $evidencia)
                     @if ($evidencia->tipo === 'fotografia')
                         @include('partials.fotografia-evidencia', ['url' => $evidencia->url_archivo, 'etiqueta' => 'Evidencia de cierre '.$loop->iteration])
@@ -34,12 +34,26 @@
                     <p class="mt-2 font-bold">Asignación de apoyo · Responsable: {{ $orden->tecnico?->name ?? 'Sin asignar' }}</p>
                 @else
                 @if (in_array($orden->estado, ['asignada', 'aprobada'], true))
-                    <form method="POST" action="{{ route('cuadrillas.estimar') }}" class="mt-3 flex flex-wrap items-end gap-2">
-                        @csrf
-                        <input type="hidden" name="id_orden" value="{{ $orden->getKey() }}">
-                        <label>Tiempo estimado en horas <input class="block rounded border p-2" name="horas_estimadas_sla" type="number" min="1" max="168" required></label>
-                        <button class="button button-primary">Aceptar sin solicitar material</button>
-                    </form>
+                    <section class="technical-order-actions">
+                        <h3>Aceptar orden</h3>
+                        <form method="POST" action="{{ route('cuadrillas.estimar') }}" class="grid gap-3">
+                            @csrf
+                            <input type="hidden" name="id_orden" value="{{ $orden->getKey() }}">
+                            <label class="technical-order-estimate">Tiempo estimado (horas)
+                                <input class="block w-full rounded border p-2" name="horas_estimadas_sla" type="number" min="1" max="168" required>
+                            </label>
+                            <div><button class="button button-primary" type="submit">Aceptar sin material</button></div>
+                            <details class="technical-order-material">
+                                <summary>Solicitar material al aceptar</summary>
+                                @if ($materiales->isEmpty())
+                                    <p>Almacén todavía no tiene materiales con stock libre.</p>
+                                @else
+                                    @include('tecnico.materiales-formulario', ['materialObligatorio' => false])
+                                    <button type="submit" class="button button-secondary" formaction="{{ route('cuadrillas.material', $orden) }}">Aceptar y enviar solicitud a Almacén</button>
+                                @endif
+                            </details>
+                        </form>
+                    </section>
                 @elseif (in_array($orden->estado, ['en_proceso', 'en_espera', 'en_pruebas'], true))
                     <form method="POST" action="{{ route('cuadrillas.actualizar') }}" enctype="multipart/form-data" class="mt-3 grid gap-2">
                         @csrf
@@ -62,23 +76,18 @@
                         <button class="button button-primary justify-self-start">Guardar avance</button>
                     </form>
                 @endif
-                @if (in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true) && $materiales->isNotEmpty())
-                    <details class="mt-3">
-                        @php($porAceptar = in_array($orden->estado, ['asignada', 'aprobada'], true))
-                        <summary class="cursor-pointer font-semibold">{{ $porAceptar ? 'Aceptar y solicitar material' : 'Solicitar material' }}</summary>
-                        <form method="POST" action="{{ route('cuadrillas.material', $orden) }}" class="mt-2 flex flex-wrap items-end gap-2">
-                            @csrf
-                            @if ($porAceptar)
-                                <label>Tiempo estimado en horas <input class="block rounded border p-2" name="horas_estimadas_sla" type="number" min="1" max="168" required></label>
-                            @endif
-                            <label>Material <select class="block rounded border p-2" name="id_material" required>
-                                @foreach ($materiales as $material)<option value="{{ $material->getKey() }}">{{ $material->nombre_material }}</option>@endforeach
-                            </select></label>
-                            <label>Cantidad <input class="block rounded border p-2" name="cantidad" type="number" min=".01" step=".01" required></label>
-                            <label>Fecha y hora de recolección <input class="block rounded border p-2" name="recoleccion" type="datetime-local" required></label>
-                            <label>Nota <input class="block rounded border p-2" name="nota" maxlength="500"></label>
-                            <button class="button button-secondary">{{ $porAceptar ? 'Aceptar y enviar solicitud' : 'Enviar solicitud' }}</button>
-                        </form>
+                @if (in_array($orden->estado, ['en_proceso', 'en_espera'], true))
+                    <details class="technical-order-material mt-3">
+                        <summary>Solicitar material</summary>
+                        @if ($materiales->isEmpty())
+                            <p>Almacén todavía no tiene materiales con stock libre.</p>
+                        @else
+                            <form method="POST" action="{{ route('cuadrillas.material', $orden) }}">
+                                @csrf
+                                @include('tecnico.materiales-formulario', ['materialObligatorio' => true])
+                                <button type="submit" class="button button-secondary">Enviar solicitud a Almacén</button>
+                            </form>
+                        @endif
                     </details>
                 @endif
                 @endif
@@ -93,3 +102,7 @@
     </div>
     {{ $ordenes->links() }}
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('mantresc-materiales.js') }}" defer></script>
+@endpush

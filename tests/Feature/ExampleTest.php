@@ -587,7 +587,10 @@ class ExampleTest extends TestCase
             'horas_estimadas_sla' => 3,
         ];
 
-        $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()->assertSee('Se debe reemplazar un cable.');
+        $panel = $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()
+            ->assertSee('Se debe reemplazar un cable.')->assertSee('Aceptar sin material')
+            ->assertSee('formaction="'.route('cuadrillas.material', $orden).'"', false);
+        $this->assertSame(1, substr_count($panel->getContent(), 'name="horas_estimadas_sla"'));
         $this->get(route('cuadrillas.index', ['estado' => 'proceso']))->assertOk()->assertDontSee('Se debe reemplazar un cable.');
         $this->post(route('cuadrillas.material', $orden), array_replace($requisicion, ['cantidad' => 11]))
             ->assertSessionHasErrors('cantidad');
