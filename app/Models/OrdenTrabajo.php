@@ -24,6 +24,7 @@ class OrdenTrabajo extends Model
         'monto_extra',
         'monto_estimado',
         'costo_real',
+        'motivo_desactivacion',
         'justificacion_costo_real',
         'requiere_aprobacion',
         'estado',
@@ -86,6 +87,12 @@ class OrdenTrabajo extends Model
     public function aprobaciones(): HasMany
     {
         return $this->hasMany(Aprobacion::class, 'id_orden', 'id_orden');
+    }
+
+    public function puedeDesactivarse(): bool
+    {
+        return $this->fecha_inicio === null
+            && in_array($this->estado, ['abierta', 'asignada', 'aprobada', 'requiere_aprobacion'], true);
     }
 
     public function tieneAprobacion(): bool

@@ -201,6 +201,24 @@
                         <button class="button button-secondary">Avisar a Almacén</button>
                     </form>
                 @endif
+                @if ($orden->motivo_desactivacion)
+                    <p class="mt-3"><strong>Motivo de desactivación:</strong> {{ $orden->motivo_desactivacion }}</p>
+                @elseif ($orden->puedeDesactivarse() && $solicitud->id_solicitud_padre === null)
+                    <details class="mt-3 rounded-lg border border-slate-200 p-3">
+                        <summary class="cursor-pointer font-semibold">Desactivar reporte</summary>
+                        @if ($solicitud->solicitudes_hijas_count > 0)
+                            <p class="mt-2">Esta acción también desactiva los reportes vinculados.</p>
+                        @endif
+                        <form method="POST" action="{{ route('coordinacion.ordenes.desactivar', $orden) }}" class="mt-2 grid gap-2">
+                            @csrf
+                            @method('PATCH')
+                            <label>Motivo de desactivación
+                                <textarea class="block w-full rounded border p-2" name="motivo_desactivacion" maxlength="500" rows="2" required></textarea>
+                            </label>
+                            <button type="submit" class="button button-secondary justify-self-start">Confirmar desactivación</button>
+                        </form>
+                    </details>
+                @endif
             </article>
         @empty
             <p>No hay órdenes para este estado.</p>

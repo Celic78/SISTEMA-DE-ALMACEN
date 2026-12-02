@@ -123,6 +123,32 @@ class CoordinacionService
         }, 3);
     }
 
+    public function desactivarReporte(OrdenTrabajo $orden, User $coordinador, string $motivo): void
+    {
+        DB::transaction(function () use ($orden, $coordinador, $motivo): void {
+            $actual = OrdenTrabajo::whereKey($orden->getKey())->lockForUpdate()->firstOrFail();
+            $solicitud = Solicitud::whereKey($actual->id_solicitud)->lockForUpdate()->firstOrFail();
+
+            if (! $actual->puedeDesactivarse() || $solicitud->id_solicitud_padre !== null) {
+                throw ValidationException::withMessages([
+                    'motivo_desactivacion' => 'Solo se puede desactivar un reporte principal cuyo trabajo aún no haya iniciado.',
+                ]);
+            }
+
+            $estadoAnterior = $actual->estado;
+            $actual->update(['estado' => 'cancelada', 'motivo_desactivacion' => $motivo]);
+            $solicitud->update(['estado' => 'cancelada']);
+            $solicitud->solicitudesHijas()->update(['estado' => 'cancelada']);
+            HistorialEstado::create([
+                'id_orden' => $actual->getKey(),
+                'estado_anterior' => $estadoAnterior,
+                'estado_nuevo' => 'cancelada',
+                'id_usuario_cambio' => $coordinador->getKey(),
+                'fecha_cambio' => now(),
+            ]);
+        }, 3);
+    }
+
     public function desvincularDuplicado(OrdenTrabajo $orden, Solicitud $duplicado, User $coordinador): void
     {
         DB::transaction(function () use ($orden, $duplicado, $coordinador): void {

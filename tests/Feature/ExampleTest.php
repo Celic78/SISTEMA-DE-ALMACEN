@@ -555,6 +555,39 @@ class ExampleTest extends TestCase
         $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()->assertSee('Apoyo externo del plantel');
     }
 
+    public function test_coordination_can_deactivate_an_unstarted_report_with_a_reason(): void
+    {
+        $this->seed();
+        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
+        $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
+        $reporte = app(SolicitudService::class)->crearSolicitud([
+            'ubicacion_libre' => 'Aula 1',
+            'id_categoria' => CategoriaSolicitud::where('nombre_categoria', CategoriaSolicitud::INMUEBLE)->firstOrFail()->getKey(),
+            'descripcion_falla' => 'La mesa del frente se mueve.',
+        ], $alumna);
+        $orden = $reporte->ordenTrabajo;
+        $ruta = route('coordinacion.ordenes.desactivar', $orden);
+        $motivo = 'El salón está fuera de uso.';
+        $datos = ['motivo_desactivacion' => $motivo];
+
+        $this->actingAs($alumna)->patch($ruta, $datos)->assertForbidden();
+        $this->actingAs($coordinadora)->patch($ruta)->assertSessionHasErrors('motivo_desactivacion');
+        $orden->update(['estado' => 'en_proceso', 'fecha_inicio' => now()]);
+        $this->patch($ruta, $datos)->assertSessionHasErrors('motivo_desactivacion');
+        $orden->update(['estado' => 'abierta', 'fecha_inicio' => null]);
+        $this->get(route('coordinacion.index'))->assertOk()->assertSee('Desactivar reporte');
+        $this->patch($ruta, $datos)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('cancelada', $orden->refresh()->estado);
+        $this->assertSame('cancelada', $reporte->refresh()->estado);
+        $this->assertDatabaseHas('historial_estados', [
+            'id_orden' => $orden->getKey(),
+            'id_usuario_cambio' => $coordinadora->getKey(),
+            'estado_nuevo' => 'cancelada',
+        ]);
+        $this->actingAs($alumna)->get(route('reportes.index'))->assertOk()
+            ->assertSee('Reporte desactivado')->assertSee($motivo);
+    }
+
     public function test_material_can_be_reserved_dispatched_once_and_partially_returned(): void
     {
         $this->seed();

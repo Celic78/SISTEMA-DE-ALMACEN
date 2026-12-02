@@ -247,6 +247,12 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
             return back()->with('status', 'Decisión registrada.');
         })->name('coordinacion.ordenes.decidir');
 
+        Route::patch('/coordinacion/ordenes/{orden}/desactivar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
+            $datos = $request->validate(['motivo_desactivacion' => ['required', 'string', 'max:500']]);
+            $servicio->desactivarReporte($orden, $request->user(), $datos['motivo_desactivacion']);
+
+            return back()->with('status', 'Reporte desactivado.');
+        })->name('coordinacion.ordenes.desactivar');
         Route::post('/coordinacion/ordenes/{orden}/vincular', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
             $datos = $request->validate(['principal' => ['required', 'integer', 'exists:solicitudes,id_solicitud']]);
             $servicio->vincularDuplicado($orden->getKey(), (int) $datos['principal'], $request->user(), 'principal');

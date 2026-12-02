@@ -39,10 +39,14 @@
                     'requiere_aprobacion' => 'Pendiente de autorización',
                     'en_proceso', 'en_pruebas' => 'En mantenimiento',
                     'en_espera' => 'En espera',
+                    'cancelada' => 'Reporte desactivado',
                     'resuelta', 'cerrada', 'concluida' => 'Solucionado',
                     default => ucfirst(str_replace('_', ' ', $solicitud->estado)),
                 } }}</p>
-                @if (request()->routeIs('reportes.estado'))
+                @if ($ordenSeguimiento?->motivo_desactivacion)
+                    <p><strong>Motivo:</strong> {{ $ordenSeguimiento->motivo_desactivacion }}</p>
+                @endif
+                @if (request()->routeIs('reportes.estado') && ! $interrumpido)
                     <ol class="report-progress" aria-label="Seguimiento del reporte">
                         @foreach (['Reporte enviado' => '✉', 'Técnico asignado' => '⛑', 'En mantenimiento' => '⚙', 'Solucionado y terminado' => '✓'] as $etapa => $icono)
                             <li data-reached="{{ (int) ($loop->iteration <= $etapaActual) }}" @if (! $interrumpido && $loop->iteration === $etapaActual) aria-current="step" @endif>
