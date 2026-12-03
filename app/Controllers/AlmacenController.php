@@ -183,6 +183,17 @@ class AlmacenController extends Controller
                 ];
             });
 
+        $responsables = OrdenTrabajo::with('tecnico:id,name')
+            ->whereKey($requisiciones->where('estado', 'pendiente')->pluck('id_orden')->filter()->unique()->all())
+            ->get()->keyBy('id_orden');
+        $requisiciones = $requisiciones->map(function (array $requisicion) use ($responsables): array {
+            $requisicion['tecnico_responsable'] = $requisicion['estado'] === 'pendiente'
+                ? $responsables->get($requisicion['id_orden'])?->tecnico?->name
+                : null;
+
+            return $requisicion;
+        });
+
         // Órdenes de trabajo activas listas para despacho
         $ordenesListasDespacho = OrdenTrabajo::with(['solicitud.espacio.edificio', 'tecnico'])
             ->whereIn('estado', ['abierta', 'asignada', 'en_proceso', 'aprobada'])

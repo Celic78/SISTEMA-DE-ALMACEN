@@ -4,6 +4,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,6 +17,8 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    public const CORREO_COORDINADORA = 'clara.ruiz@coordinador.mx';
 
     /**
      * The attributes that are mass assignable.
@@ -104,12 +108,36 @@ class User extends Authenticatable
         return $this->hasAnyRol(['Administrador', 'Admin']);
     }
 
+    #[Scope]
+    protected function enDirectorio(Builder $query, string $buscar): void
+    {
+        if ($buscar !== '') {
+            $patron = '%'.$buscar.'%';
+            $query->where(fn (Builder $personas) => $personas
+                ->whereLike('name', $patron)
+                ->orWhereLike('email', $patron));
+        }
+
+        $query->orderByRaw('CASE WHEN estado_registro = ? THEN 1 ELSE 0 END', ['desactivado'])
+            ->orderBy('name')->orderBy('id');
+    }
+
+    public function permiteGestionDeAccesoPor(User $coordinador): bool
+    {
+        return ! $this->is($coordinador) && ! $this->isCoordinador();
+    }
+
     /**
      * Determine if the user has coordinator privileges.
      */
     public function isCoordinador(): bool
     {
-        return $this->isAdmin() || $this->hasAnyRol(['Coordinador', 'Coordinación']) || $this->email_tipo === 'coordinador';
+        return $this->isAdmin() || $this->hasAnyRol(['Coordinador', 'Coordinacion', 'Coordinación']) || $this->email_tipo === 'coordinador';
+    }
+
+    public function tieneAccesoPrivilegiadoRestringido(): bool
+    {
+        return $this->email !== self::CORREO_COORDINADORA && $this->isCoordinador();
     }
 
     /**

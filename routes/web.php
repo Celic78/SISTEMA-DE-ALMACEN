@@ -7,6 +7,7 @@ use App\Controllers\ReporteController;
 use App\Controllers\TecnicoController;
 use App\Controllers\UbicacionController;
 use App\Exceptions\BusinessRuleException;
+use App\Http\Controllers\EvidenciaController;
 use App\Http\Middleware\RequirePersonalPassword;
 use App\Models\BitacoraSistema;
 use App\Models\CategoriaSolicitud;
@@ -14,6 +15,7 @@ use App\Models\Existencia;
 use App\Models\Material;
 use App\Models\MatrizPrioridad;
 use App\Models\OrdenTrabajo;
+use App\Models\Rol;
 use App\Models\Solicitud;
 use App\Models\User;
 use App\Services\AlmacenService;
@@ -52,6 +54,9 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): void {
     Route::view('/perfil', 'partials.perfil')->name('perfil.show');
+    Route::get('/evidencias/reportes/{solicitud}', [EvidenciaController::class, 'solicitud'])->name('evidencias.solicitud');
+    Route::get('/evidencias/cierres/{evidencia}', [EvidenciaController::class, 'cierre'])->name('evidencias.cierre');
+    Route::get('/evidencias/avances/{registro}', [EvidenciaController::class, 'avance'])->name('evidencias.avance');
     Route::get('/primer-acceso', [AuthController::class, 'mostrarCambioInicial'])->name('password.initial.edit');
     Route::post('/primer-acceso', [AuthController::class, 'cambiarPasswordInicial'])->middleware('throttle:10,1')->name('password.initial.update');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -91,6 +96,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
             $estados = match ($request->query('estado')) {
                 'nuevas' => ['abierta', 'requiere_aprobacion'],
                 'autorizaciones' => ['requiere_aprobacion'],
+                'desactivados' => ['cancelada'],
                 'proceso' => ['asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'],
                 'terminadas' => ['resuelta', 'cerrada', 'concluida', 'cancelada', 'cancelada_duplicada', 'rechazada'],
                 default => null,
@@ -100,6 +106,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                 'tecnico', 'tecnicoApoyo', 'evidenciasCierre', 'reporteFinal', 'movimientosMaterial.material',
             ])
                 ->when($estados, fn ($query) => $query->whereIn('estado', $estados))
+                ->when($request->query('estado') === 'desactivados', fn ($query) => $query->whereNotNull('motivo_desactivacion'))
                 ->when($request->query('estado') === 'duplicados', fn ($query) => $query
                     ->where(fn ($grupo) => $grupo->whereHas('solicitud.solicitudesHijas')
                         ->orWhere(fn ($posibles) => $posibles->where('estado', 'abierta')
@@ -109,7 +116,9 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                                     ->whereColumn('origen.id_solicitud', 'solicitudes.id_solicitud'))))))
                 ->latest('id_orden')->paginate(15)->withQueryString();
             $tecnicos = User::with(['roles' => fn ($query) => $query->where('nombre_rol', 'Tecnico')])
-                ->where('email_tipo', 'tecnico')->where('estado_registro', 'aprobado')->orderBy('name')->get();
+                ->where('email_tipo', 'tecnico')->where('estado_registro', 'aprobado')
+                ->whereHas('roles', fn ($roles) => $roles->where('nombre_rol', 'Tecnico'))
+                ->orderBy('name')->get();
             $prioridades = MatrizPrioridad::orderBy('tiempo_respuesta_hrs')->get();
 
             $metricas = [
@@ -186,6 +195,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
         Route::post('/coordinacion/ordenes/{orden}/asignar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
             $datos = $request->validate([
                 'id_tecnico' => ['required', 'integer'],
+                'id_tecnico_apoyo' => ['nullable', 'integer', 'different:id_tecnico', 'prohibited_if:tecnico_extra,1'],
                 'id_prioridad' => ['required', 'integer', 'exists:matrices_prioridad,id_prioridad'],
                 'alto_riesgo' => ['sometimes', 'boolean'],
                 'costo_extra' => ['sometimes', 'boolean'],
@@ -193,14 +203,32 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                 'tecnico_extra' => ['sometimes', 'boolean'],
                 'nombre_tecnico_apoyo' => ['exclude_unless:tecnico_extra,1', 'required', 'string', 'max:150'],
             ], [
+                'id_tecnico_apoyo.different' => 'Selecciona un técnico de apoyo distinto del responsable.',
+                'id_tecnico_apoyo.prohibited_if' => 'Elige un técnico del sistema o captura apoyo externo.',
                 'monto_extra.required' => 'Captura el costo adicional.',
                 'nombre_tecnico_apoyo.required' => 'Escribe el nombre del técnico de apoyo.',
             ]);
-            $tecnico = User::where('email_tipo', 'tecnico')->where('estado_registro', 'aprobado')->findOrFail($datos['id_tecnico']);
-            abort_unless($tecnico->hasRol('Tecnico'), 422);
             $montoExtra = (float) ($datos['monto_extra'] ?? 0);
 
-            DB::transaction(function () use ($orden, $datos, $tecnico, $montoExtra, $request, $servicio): void {
+            DB::transaction(function () use ($orden, $datos, $montoExtra, $request, $servicio): void {
+                $ids = array_filter([$datos['id_tecnico'], $datos['id_tecnico_apoyo'] ?? null]);
+                $personal = User::where('email_tipo', 'tecnico')->where('estado_registro', 'aprobado')
+                    ->with('roles')->whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $tecnico = $personal->get($datos['id_tecnico']);
+                $apoyo = $personal->get($datos['id_tecnico_apoyo'] ?? 0);
+
+                if (isset($datos['id_tecnico_apoyo']) && ! $apoyo?->hasRol('Tecnico')) {
+                    throw ValidationException::withMessages(['id_tecnico_apoyo' => 'Selecciona un técnico de apoyo con cuenta activa.']);
+                }
+
+                if (! $tecnico?->hasRol('Tecnico')) {
+                    throw ValidationException::withMessages(['id_tecnico' => 'Selecciona un técnico con cuenta activa.']);
+                }
+
+                if ($apoyo?->is($tecnico)) {
+                    throw ValidationException::withMessages(['id_tecnico_apoyo' => 'Selecciona un técnico de apoyo distinto del responsable.']);
+                }
+
                 $actual = OrdenTrabajo::whereKey($orden->getKey())->lockForUpdate()->firstOrFail();
                 abort_unless($actual->estado === 'abierta' && $actual->solicitud->id_solicitud_padre === null, 409);
                 $actual->solicitud->update(['id_prioridad' => $datos['id_prioridad']]);
@@ -210,12 +238,20 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     $request->user(),
                     esAltoRiesgo: $request->boolean('alto_riesgo'),
                     montoExtra: $montoExtra,
+                    tecnicoApoyo: $apoyo,
                     nombreTecnicoApoyo: $datos['nombre_tecnico_apoyo'] ?? null,
                 );
             });
 
             return back()->with('status', 'Asignación guardada.');
         })->name('coordinacion.ordenes.asignar');
+
+        Route::patch('/coordinacion/ordenes/{orden}/reasignar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
+            $datos = $request->validate(['id_tecnico' => ['required', 'integer']]);
+            $servicio->reasignarOrden($orden, (int) $datos['id_tecnico'], $request->user());
+
+            return back()->with('status', 'Orden reasignada. Se conservó el avance.');
+        })->name('coordinacion.ordenes.reasignar');
 
         Route::post('/coordinacion/ordenes/{orden}/preaviso', function (Request $request, OrdenTrabajo $orden, AlmacenService $almacen): RedirectResponse {
             $datos = $request->validate([
@@ -289,18 +325,51 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
 
             return redirect()->route('coordinacion.avisos.index')->with('status', 'Aviso publicado.');
         })->name('coordinacion.avisos');
-        Route::get('/coordinacion/registro', function (): View {
+        Route::get('/coordinacion/registro', function (Request $request): View {
+            $filtro = $request->query('buscar');
+            $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
+
+            $rolesDirectorio = Rol::orderBy('nombre_rol')->orderBy('id_rol')->pluck('nombre_rol', 'id_rol')
+                ->map(fn (string $nombre): string => match ($nombre) {
+                    'Tecnico' => 'Técnico',
+                    'Almacen' => 'Almacén',
+                    'Admin' => 'Administrador',
+                    default => $nombre,
+                });
+
+            if (User::doesntHave('roles')->exists()) {
+                $rolesDirectorio->put('sin-rol', 'Sin rol asignado');
+            }
+
+            $rolDirectorio = $request->query('rol_directorio');
+            $cuentas = null;
+            if (is_string($rolDirectorio) && $rolesDirectorio->has($rolDirectorio)) {
+                $consulta = $rolDirectorio === 'sin-rol'
+                    ? User::doesntHave('roles')
+                    : User::whereHas('roles', fn ($roles) => $roles->whereKey($rolDirectorio));
+                $cuentas = $consulta->with('roles')->enDirectorio($buscar)
+                    ->paginate(25, ['*'], 'cuentas')->withQueryString();
+            }
+
             return view('coordinacion.registros', [
+                'buscar' => $buscar,
+                'rolesDirectorio' => $rolesDirectorio,
+                'rolDirectorio' => $rolDirectorio,
                 'usuarios' => User::where('estado_registro', 'pendiente')->orderBy('id')->paginate(25),
+                'cuentas' => $cuentas,
             ]);
         })->name('coordinacion.registros');
-        Route::get('/coordinacion/cuadrillas', function (): View {
-            $tecnicos = User::where('email_tipo', 'tecnico')->where('estado_registro', 'aprobado')
+        Route::patch('/coordinacion/cuentas/{usuario}/estado', [AuthController::class, 'cambiarEstadoCuenta'])
+            ->name('coordinacion.cuentas.estado');
+        Route::get('/coordinacion/cuadrillas', function (Request $request): View {
+            $filtro = $request->query('buscar');
+            $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
+            $tecnicos = User::where('email_tipo', 'tecnico')->whereIn('estado_registro', ['aprobado', 'desactivado'])
                 ->whereHas('roles', fn ($roles) => $roles->where('nombre_rol', 'Tecnico'))
-                ->with(['roles' => fn ($roles) => $roles->where('nombre_rol', 'Tecnico')])
-                ->orderBy('name')->paginate(25);
+                ->with('roles')
+                ->enDirectorio($buscar)->paginate(25)->withQueryString();
 
-            return view('coordinacion.cuadrillas', compact('tecnicos'));
+            return view('coordinacion.cuadrillas', compact('tecnicos', 'buscar'));
         })->name('coordinacion.cuadrillas');
         Route::patch('/coordinacion/cuadrillas/{usuario}', function (Request $request, User $usuario): RedirectResponse {
             abort_unless($usuario->email_tipo === 'tecnico' && $usuario->estado_registro === 'aprobado', 404);
@@ -342,7 +411,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
 
                 $materialId = (int) $datos['id_material'];
                 $pendientes = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')
-                    ->where('id_usuario', $request->user()->getKey())
+                    ->whereIn('descripcion->id_orden', [$orden->getKey(), (string) $orden->getKey()])
                     ->cursor();
 
                 foreach ($pendientes as $registro) {
@@ -447,7 +516,8 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     $detalle = json_decode($actual->descripcion, true, flags: JSON_THROW_ON_ERROR);
                     abort_unless($actual->accion === 'REQUISICION_MATERIALES_ALMACEN' && ($detalle['estado_requisicion'] ?? 'pendiente') === 'pendiente', 409);
                     $orden = OrdenTrabajo::whereKey($detalle['id_orden'])->lockForUpdate()->firstOrFail();
-                    abort_unless((int) $orden->id_tecnico === (int) $actual->id_usuario && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true), 409);
+                    abort_unless($orden->tecnico?->estado_registro === 'aprobado'
+                        && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'], true), 409);
                     if ($detalle['reservada'] ?? false) {
                         foreach ($detalle['insumos'] as $insumo) {
                             $existencia = Existencia::where('id_material', $insumo['id_material'])->lockForUpdate()->firstOrFail();
@@ -460,6 +530,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     $detalle['entrega'] = $datos['entrega'];
                     $detalle['fecha_entrega'] = now()->toDateTimeString();
                     $detalle['id_almacenista'] = $request->user()->getKey();
+                    $detalle['id_tecnico_responsable_entrega'] = $orden->id_tecnico;
                     $actual->update(['descripcion' => json_encode($detalle, JSON_THROW_ON_ERROR)]);
                 });
             } catch (BusinessRuleException $exception) {

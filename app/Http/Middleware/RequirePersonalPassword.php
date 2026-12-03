@@ -14,7 +14,9 @@ class RequirePersonalPassword
     {
         $usuario = $request->user();
 
-        if (Auth::viaRemember() && ! app(AuthService::class)->puedeUsarCuenta($usuario)) {
+        if ($usuario->estado_registro === 'desactivado'
+            || $usuario->tieneAccesoPrivilegiadoRestringido()
+            || (Auth::viaRemember() && ! app(AuthService::class)->puedeUsarCuenta($usuario))) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

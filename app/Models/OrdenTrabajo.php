@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -68,6 +70,22 @@ class OrdenTrabajo extends Model
         return $this->belongsTo(User::class, 'id_tecnico', 'id');
     }
 
+    #[Scope]
+    protected function asignadasA(Builder $query, int $idTecnico): void
+    {
+        $query->where(fn (Builder $ordenes) => $ordenes->where('id_tecnico', $idTecnico)
+            ->orWhere('id_tecnico_apoyo', $idTecnico));
+    }
+
+    public function nombreCompaneroTecnico(int $idTecnico): ?string
+    {
+        if ((int) $this->id_tecnico_apoyo === $idTecnico) {
+            return $this->tecnico?->name;
+        }
+
+        return $this->tecnicoApoyo?->name ?? $this->nombre_tecnico_apoyo;
+    }
+
     public function tecnicoApoyo(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_tecnico_apoyo');
@@ -87,6 +105,13 @@ class OrdenTrabajo extends Model
     public function aprobaciones(): HasMany
     {
         return $this->hasMany(Aprobacion::class, 'id_orden', 'id_orden');
+    }
+
+    public function necesitaReasignacion(): bool
+    {
+        return $this->tecnico?->estado_registro === 'desactivado'
+            && in_array($this->estado, ['requiere_aprobacion', 'asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'], true)
+            && $this->solicitud?->id_solicitud_padre === null;
     }
 
     public function puedeDesactivarse(): bool

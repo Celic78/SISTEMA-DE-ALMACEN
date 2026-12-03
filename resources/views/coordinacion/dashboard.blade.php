@@ -33,13 +33,13 @@
             </div>
     </details>
     <nav class="mb-5 flex flex-wrap gap-2" aria-label="Estado de las órdenes">
-        @foreach (['todas' => 'Todas', 'nuevas' => 'Nuevas', 'proceso' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'autorizaciones' => 'Autorizaciones'] as $filtro => $etiqueta)
+        @foreach (['todas' => 'Todas', 'nuevas' => 'Nuevas', 'proceso' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'autorizaciones' => 'Autorizaciones', 'desactivados' => 'Desactivados'] as $filtro => $etiqueta)
             <a class="button button-secondary" href="{{ route('coordinacion.index', ['estado' => $filtro]) }}" @if (request('estado', 'todas') === $filtro) aria-current="page" @endif>{{ $etiqueta }}</a>
         @endforeach
     </nav>
     <div class="grid gap-4" data-live-panel>
         @forelse ($ordenes as $orden)
-            <article class="rounded-xl border border-slate-200 bg-white p-4">
+            <article class="rounded-xl border border-slate-200 bg-white p-4" data-live-key="orden-{{ $orden->getKey() }}">
                 @php
                     $solicitud = $orden->solicitud;
                 @endphp
@@ -48,9 +48,9 @@
                 @if ($solicitud->bien_reportado)<p>Bien afectado: {{ $solicitud->bien_reportado }}</p>@endif
                 <p>{{ $solicitud->descripcion_falla }}</p>
                 @if ($solicitud->evidencia_url)
-                    @include('partials.fotografia-evidencia', ['url' => $solicitud->evidencia_url, 'etiqueta' => 'Ver fotografía del reporte'])
+                    @include('partials.fotografia-evidencia', ['url' => \App\Services\EvidenciaService::urlVisible($solicitud->evidencia_url, route('evidencias.solicitud', $solicitud)), 'etiqueta' => 'Ver fotografía del reporte'])
                 @endif
-                <p>Estado: {{ str_replace('_', ' ', $orden->estado) }} · Prioridad: {{ $solicitud->prioridad?->nivel ?? 'Por evaluar' }}</p>
+                <p>Estado: {{ $orden->estado === 'cancelada' && $orden->motivo_desactivacion ? 'Desactivada' : str_replace('_', ' ', $orden->estado) }} · Prioridad: {{ $solicitud->prioridad?->nivel ?? 'Por evaluar' }}</p>
                 <p>Técnico: {{ $orden->tecnico?->name ?? 'Sin asignar' }}</p>
                 @if ($solicitud->solicitudes_hijas_count > 0)
                     <details class="my-3 rounded-lg border border-slate-200 p-3">
@@ -64,7 +64,7 @@
                                     @if ($duplicado->bien_reportado)<p>Bien afectado: {{ $duplicado->bien_reportado }}</p>@endif
                                     <p>{{ $duplicado->descripcion_falla }}</p>
                                     @if ($duplicado->evidencia_url)
-                                        @include('partials.fotografia-evidencia', ['url' => $duplicado->evidencia_url, 'etiqueta' => 'Ver evidencia del reporte #'.$duplicado->getKey()])
+                                        @include('partials.fotografia-evidencia', ['url' => \App\Services\EvidenciaService::urlVisible($duplicado->evidencia_url, route('evidencias.solicitud', $duplicado)), 'etiqueta' => 'Ver evidencia del reporte #'.$duplicado->getKey()])
                                     @endif
                                     <form method="POST" action="{{ route('coordinacion.ordenes.desvincular', [$orden, $duplicado]) }}" class="mt-2">
                                         @csrf
@@ -96,6 +96,28 @@
                         </form>
                     </details>
                 @endif
+                @if ($orden->necesitaReasignacion())
+                    <section class="my-3 rounded-lg border border-slate-200 p-3">
+                        <h3 class="font-bold">Técnico responsable desactivado</h3>
+                        @if ($tecnicos->isNotEmpty())
+                            <form method="POST" action="{{ route('coordinacion.ordenes.reasignar', $orden) }}" class="mt-2 flex flex-wrap items-end gap-2">
+                                @csrf
+                                @method('PATCH')
+                                <label>Nuevo técnico responsable
+                                    <select name="id_tecnico" class="block rounded border p-2" required>
+                                        <option value="">Selecciona un técnico activo</option>
+                                        @foreach ($tecnicos as $tecnicoDisponible)
+                                            <option value="{{ $tecnicoDisponible->getKey() }}">{{ $tecnicoDisponible->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                <button class="button button-primary" type="submit">Reasignar orden</button>
+                            </form>
+                        @else
+                            <p>No hay técnicos activos disponibles para reasignar esta orden.</p>
+                        @endif
+                    </section>
+                @endif
                 @if ($nombreApoyo = $orden->nombre_tecnico_apoyo ?? $orden->tecnicoApoyo?->name)<p>Técnico de apoyo: {{ $nombreApoyo }}</p>@endif
                 @if ($orden->monto_extra > 0)<p>Costo adicional: ${{ number_format((float) $orden->monto_extra, 2) }}</p>@endif
                 <p>Costo estimado total: ${{ number_format((float) $orden->monto_estimado, 2) }}</p>
@@ -114,9 +136,9 @@
                 @endif
                 @foreach ($orden->evidenciasCierre as $evidencia)
                     @if ($evidencia->tipo === 'fotografia')
-                        @include('partials.fotografia-evidencia', ['url' => $evidencia->url_archivo, 'etiqueta' => 'Evidencia de cierre '.$loop->iteration])
+                        @include('partials.fotografia-evidencia', ['url' => \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia)), 'etiqueta' => 'Evidencia de cierre '.$loop->iteration])
                     @else
-                        <a class="underline" href="{{ $evidencia->url_archivo }}">Evidencia de cierre {{ $loop->iteration }}</a>
+                        <a class="underline" href="{{ \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia)) }}">Evidencia de cierre {{ $loop->iteration }}</a>
                     @endif
                 @endforeach
                 @if ($orden->movimientosMaterial->isNotEmpty())
@@ -161,10 +183,18 @@
                                 <input class="block w-full rounded border p-2" name="monto_extra" type="number" min=".01" max="99999999" step=".01">
                             </label>
                         </fieldset>
+                        <label>Técnico de apoyo (opcional)
+                            <select class="block w-full rounded border p-2" name="id_tecnico_apoyo">
+                                <option value="">Sin técnico de apoyo</option>
+                                @foreach ($tecnicos as $tecnico)
+                                    <option value="{{ $tecnico->getKey() }}">{{ $tecnico->name }} · {{ $tecnico->roles->first()?->pivot?->turno_tecnico ?? 'Sin turno' }}</option>
+                                @endforeach
+                            </select>
+                        </label>
                         <fieldset class="assignment-option">
-                            <legend class="sr-only">Apoyo técnico</legend>
-                            <label><input type="checkbox" name="tecnico_extra" value="1"> Requiere otro técnico</label>
-                            <label class="assignment-option-field">Técnico de apoyo
+                            <legend class="sr-only">Apoyo externo</legend>
+                            <label><input type="checkbox" name="tecnico_extra" value="1"> Requiere apoyo externo</label>
+                            <label class="assignment-option-field">Nombre del apoyo externo
                                 <input class="block w-full rounded border p-2" name="nombre_tecnico_apoyo" type="text" maxlength="150" placeholder="Escribe el nombre del técnico de apoyo">
                             </label>
                         </fieldset>
@@ -221,12 +251,8 @@
                 @endif
             </article>
         @empty
-            <p>No hay órdenes para este estado.</p>
+            <p data-live-key="empty">{{ request('estado') === 'desactivados' ? 'No hay reportes desactivados.' : 'No hay órdenes para este estado.' }}</p>
         @endforelse
     </div>
     {{ $ordenes->links() }}
 @endsection
-
-@push('scripts')
-    <script src="{{ asset('mantresc-live.js').'?v=2' }}" defer></script>
-@endpush

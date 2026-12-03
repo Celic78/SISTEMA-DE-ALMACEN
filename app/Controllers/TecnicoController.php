@@ -43,10 +43,10 @@ class TecnicoController extends Controller
             default => ['asignada', 'aprobada', 'requiere_aprobacion'],
         };
 
-        $asignaciones = OrdenTrabajo::where(fn ($consulta) => $consulta->where('id_tecnico', $tecnico->id)
-            ->orWhere('id_tecnico_apoyo', $tecnico->id));
+        $asignaciones = OrdenTrabajo::asignadasA($tecnico->id);
         $ordenes = (clone $asignaciones)->with([
             'tecnico:id,name',
+            'tecnicoApoyo:id,name',
             'solicitud.espacio.edificio',
             'solicitud.categoria',
             'solicitud.prioridad',

@@ -35,7 +35,7 @@ class DatabaseSeeder extends Seeder
         $cuentas = [
             'alumno' => ['Ana Torres', 'Luis Vega'],
             'profesor' => ['Elena Rojas', 'Mario Luna'],
-            'coordinador' => ['Clara Ruiz', 'Diego Mora'],
+            'coordinador' => ['Clara Ruiz'],
             'tecnico' => ['Pablo Cruz', 'Sofia Reyes'],
             'almacen' => ['Rosa Silva', 'Hugo Leon'],
         ];

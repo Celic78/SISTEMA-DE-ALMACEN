@@ -9,6 +9,7 @@ use App\Models\Espacio;
 use App\Models\Material;
 use App\Models\MovimientoMaterial;
 use App\Models\OrdenTrabajo;
+use App\Models\Rol;
 use App\Models\SeccionAlmacen;
 use App\Models\Solicitud;
 use App\Models\User;
@@ -18,6 +19,7 @@ use Database\Seeders\InventarioDemoSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -213,9 +215,9 @@ class ExampleTest extends TestCase
 
     public function test_a_report_can_be_assigned_and_started_only_after_required_approval(): void
     {
-        $this->freezeSecond();
+        $this->travelTo(Carbon::parse('2026-12-03 13:20:00', 'America/Mexico_City'));
         $this->seed();
-        Storage::fake('public');
+        Storage::fake('local');
         $alumna = User::where('email', 'ana.torres@alumno.mx')->firstOrFail();
         $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
         $tecnico = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
@@ -240,6 +242,7 @@ class ExampleTest extends TestCase
             ->assertSee('class="report-calendar-disabled"', false)
             ->assertSee('aria-current="date"', false)
             ->assertSee('name="hora_hallazgo"', false)
+            ->assertSee('max="13:20"', false)
             ->assertDontSee('name="id_categoria"', false);
         foreach ([$hoy->copy()->subDays(8), $hoy->copy()->addDays(2)] as $fechaInvalida) {
             $this->post(route('reportes.store'), array_replace($datos, [
@@ -251,7 +254,7 @@ class ExampleTest extends TestCase
             'id_espacio' => $laboratorio->getKey(),
             'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
         ]))->assertSessionHasErrors('id_espacio');
-        foreach (['06:59', '19:01'] as $horaInvalida) {
+        foreach (['06:59', '13:21', '19:01'] as $horaInvalida) {
             $this->post(route('reportes.store'), array_replace($datos, [
                 'fecha_hallazgo' => $hoy->toDateString(),
                 'hora_hallazgo' => $horaInvalida,
@@ -270,7 +273,10 @@ class ExampleTest extends TestCase
 
         $orden = OrdenTrabajo::firstOrFail();
         $this->assertSame($aula->getKey(), $orden->solicitud->id_espacio);
-        $rutaFoto = parse_url($orden->solicitud->evidencia_url, PHP_URL_PATH);
+        $rutaFoto = route('evidencias.solicitud', $orden->solicitud);
+        $this->get($rutaFoto)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->actingAs(User::factory()->create())->get($rutaFoto)->assertNotFound();
+        $this->actingAs($alumna);
         $this->get(route('reportes.index'))->assertOk()
             ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
             ->assertSee('src="'.$rutaFoto.'"', false);
@@ -309,7 +315,10 @@ class ExampleTest extends TestCase
             'evidencias' => [UploadedFile::fake()->createWithContent('solucion.png', $imagen)],
         ])->assertSessionHasNoErrors()->assertRedirect(route('cuadrillas.index', ['estado' => 'terminadas']));
         $this->assertDatabaseHas('ordenes_trabajo', ['id_orden' => $orden->getKey(), 'fecha_fin' => now()->toDateTimeString()]);
-        $rutaCierre = parse_url($orden->evidenciasCierre()->sole()->url_archivo, PHP_URL_PATH);
+        $rutaCierre = route('evidencias.cierre', $orden->evidenciasCierre()->sole());
+        $this->get($rutaCierre)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->actingAs(User::factory()->create())->get($rutaCierre)->assertNotFound();
+        $this->actingAs($tecnico);
         $this->get(route('cuadrillas.index', ['estado' => 'terminadas']))->assertOk()
             ->assertSee('Evidencia de cierre')->assertSee('src="'.$rutaCierre.'"', false)->assertSee(now()->format('d/m/Y H:i'));
         $this->actingAs($alumna)->get(route('reportes.estado'))->assertOk()->assertSee('src="'.$rutaCierre.'"', false);
@@ -319,6 +328,13 @@ class ExampleTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame('125.50', $orden->refresh()->costo_real);
         $this->get(route('coordinacion.index', ['estado' => 'terminadas']))->assertOk()->assertSee('$125.50');
+
+        $this->actingAs($alumna)->post(route('reportes.store'), array_replace($datos, [
+            'fecha_hallazgo' => $hoy->toDateString(),
+            'hora_hallazgo' => '13:20',
+            'descripcion_falla' => 'La ventana del aula tiene el vidrio suelto.',
+            'evidencia' => UploadedFile::fake()->createWithContent('ventana.png', $imagen),
+        ]))->assertSessionHasNoErrors()->assertRedirect(route('reportes.index'));
     }
 
     public function test_coordination_manages_an_individual_inventory_item_in_its_space(): void
@@ -361,7 +377,7 @@ class ExampleTest extends TestCase
     public function test_report_uses_the_selected_inventory_unit_or_an_unlisted_item(): void
     {
         $this->seed();
-        Storage::fake('public');
+        Storage::fake('local');
         $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
         $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
         $aula = $edificio->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
@@ -373,7 +389,7 @@ class ExampleTest extends TestCase
         $datos = [
             'id_edificio' => $edificio->getKey(),
             'id_espacio' => $aula->getKey(),
-            'fecha_hallazgo' => now('America/Mexico_City')->format('Y-m-d').'T10:00',
+            'fecha_hallazgo' => now('America/Mexico_City')->subDay()->format('Y-m-d').'T10:00',
             'descripcion_falla' => 'El pupitre tiene la cubierta floja.',
         ];
 
@@ -423,6 +439,33 @@ class ExampleTest extends TestCase
             ->assertSee('Edificio 6 · Laboratorio 1');
     }
 
+    public function test_clara_is_the_only_account_allowed_to_coordinate(): void
+    {
+        $this->seed();
+        $clara = User::where('email', User::CORREO_COORDINADORA)->firstOrFail();
+        $this->assertDatabaseMissing('users', ['email' => 'diego.mora@coordinador.mx']);
+        $diego = User::factory()->create([
+            'email' => 'diego.mora@coordinador.mx',
+            'email_tipo' => 'coordinador',
+            'password' => 'MantrescDemo2026!',
+        ]);
+        $diego->roles()->attach($clara->roles->firstOrFail());
+
+        $this->post(route('login.store'), ['email' => $diego->email, 'password' => 'MantrescDemo2026!'])
+            ->assertSessionHasErrors('email');
+        $this->actingAs($diego)->get(route('coordinacion.index'))->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        $migration = require database_path('migrations/2026_12_03_145701_dejar_una_sola_cuenta_de_coordinacion.php');
+        $migration->up();
+        $this->assertSame('desactivado', $diego->refresh()->estado_registro);
+        $this->assertSame('aprobado', $clara->refresh()->estado_registro);
+
+        $this->actingAs($clara)->patch(route('coordinacion.cuentas.estado', $diego), ['estado' => 'aprobado'])
+            ->assertForbidden();
+        $this->get(route('coordinacion.index'))->assertOk();
+    }
+
     public function test_coordinator_can_manage_technical_profiles(): void
     {
         $this->seed();
@@ -434,6 +477,60 @@ class ExampleTest extends TestCase
         $this->actingAs($coordinadora)->get(route('coordinacion.cuadrillas'))->assertOk()->assertSee($tecnico->name)->assertDontSee('Especialidad');
         $this->patch(route('coordinacion.cuadrillas.actualizar', $tecnico), $datos)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('usuario_rol', ['id_usuario' => $tecnico->getKey(), ...$datos]);
+    }
+
+    public function test_coordinator_can_deactivate_and_reactivate_accounts_in_profiles_and_crews(): void
+    {
+        $this->seed();
+        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
+        $tecnico = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
+        $alumna = User::where('email', 'ana.torres@alumno.mx')->firstOrFail();
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Rol::firstOrCreate(['nombre_rol' => 'Admin']));
+        $url = route('coordinacion.cuentas.estado', $tecnico);
+        $rolTecnico = $tecnico->roles->firstOrFail()->getKey();
+        $rolAlumno = $alumna->roles->firstOrFail()->getKey();
+        $directorioTecnico = route('coordinacion.registros', ['rol_directorio' => $rolTecnico]);
+
+        $this->actingAs($tecnico)->patch($url, ['estado' => 'desactivado'])->assertForbidden();
+        $this->actingAs($coordinadora)->get(route('coordinacion.registros'))
+            ->assertOk()->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta de personal', 'Cuentas del sistema'])
+            ->assertSee('Selecciona un rol para ver sus cuentas.')
+            ->assertDontSee($alumna->email)->assertDontSee($tecnico->email);
+        $this->get($directorioTecnico)->assertOk()
+            ->assertSee($tecnico->email)->assertDontSee($alumna->email);
+
+        foreach ([$coordinadora, $admin] as $protegida) {
+            $this->patch(route('coordinacion.cuentas.estado', $protegida), ['estado' => 'desactivado'])->assertForbidden();
+        }
+
+        $this->from($directorioTecnico)->patch($url, ['estado' => 'desactivado'])
+            ->assertRedirect($directorioTecnico)->assertSessionHasNoErrors();
+        $this->assertSame('desactivado', $tecnico->refresh()->estado_registro);
+        $this->get(route('coordinacion.cuadrillas'))->assertOk()
+            ->assertSeeInOrder(['sofia.reyes@tecnico.mx', $tecnico->email])
+            ->assertSee('Cuenta desactivada')->assertSee('Reactivar cuenta');
+        $this->get($directorioTecnico)->assertOk()
+            ->assertSeeInOrder(['sofia.reyes@tecnico.mx', $tecnico->email]);
+        $this->get(route('coordinacion.registros', ['rol_directorio' => $rolAlumno, 'buscar' => 'Ana Torres']))
+            ->assertOk()->assertSee($alumna->email)->assertDontSee($tecnico->email);
+        $this->get(route('coordinacion.cuadrillas', ['buscar' => 'PABLO.CRUZ']))
+            ->assertOk()->assertSee($tecnico->email)->assertDontSee('sofia.reyes@tecnico.mx');
+
+        $this->actingAs($tecnico)->get(route('perfil.show'))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $credenciales = ['email' => $tecnico->email, 'password' => 'MantrescDemo2026!'];
+        $this->post(route('login.store'), $credenciales)->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->actingAs($coordinadora)->from(route('coordinacion.cuadrillas'))
+            ->patch($url, ['estado' => 'aprobado'])
+            ->assertRedirect(route('coordinacion.cuadrillas'))->assertSessionHasNoErrors();
+        $this->assertSame('aprobado', $tecnico->refresh()->estado_registro);
+        $this->post(route('logout'));
+
+        $this->post(route('login.store'), $credenciales)->assertRedirect(route('cuadrillas.index'));
+        $this->assertAuthenticatedAs($tecnico);
     }
 
     public function test_duplicate_filter_matches_reports_from_the_same_location_and_category(): void
@@ -555,6 +652,45 @@ class ExampleTest extends TestCase
         $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()->assertSee('Apoyo externo del plantel');
     }
 
+    public function test_two_technicians_see_each_other_in_a_shared_assignment(): void
+    {
+        $this->seed();
+        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
+        $responsable = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
+        $apoyo = User::where('email', 'sofia.reyes@tecnico.mx')->firstOrFail();
+        $reporte = app(SolicitudService::class)->crearSolicitud([
+            'ubicacion_libre' => 'Aula 1',
+            'id_categoria' => CategoriaSolicitud::where('nombre_categoria', CategoriaSolicitud::INMUEBLE)->firstOrFail()->getKey(),
+            'descripcion_falla' => 'La puerta del aula se atora.',
+        ], $coordinadora);
+        $orden = $reporte->ordenTrabajo;
+        $url = route('coordinacion.ordenes.asignar', $orden);
+        $datos = ['id_tecnico' => $responsable->id, 'id_prioridad' => $reporte->id_prioridad];
+
+        $this->actingAs($coordinadora)->get(route('coordinacion.index'))->assertOk()
+            ->assertSee('name="id_tecnico_apoyo"', false);
+        $this->post($url, $datos + ['id_tecnico_apoyo' => $responsable->id])
+            ->assertSessionHasErrors('id_tecnico_apoyo');
+        $this->patch(route('coordinacion.cuentas.estado', $apoyo), ['estado' => 'desactivado']);
+        $this->post($url, $datos + ['id_tecnico_apoyo' => $apoyo->id])
+            ->assertSessionHasErrors('id_tecnico_apoyo');
+        $this->patch(route('coordinacion.cuentas.estado', $apoyo), ['estado' => 'aprobado']);
+        $this->post($url, $datos + ['id_tecnico_apoyo' => $apoyo->id])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('ordenes_trabajo', [
+            'id_orden' => $orden->getKey(), 'id_tecnico' => $responsable->id, 'id_tecnico_apoyo' => $apoyo->id,
+        ]);
+        foreach ([[$responsable, $apoyo], [$apoyo, $responsable]] as [$tecnico, $companero]) {
+            $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()->assertSeeInOrder([
+                'Órdenes pendientes de atención',
+                'Orden #'.$orden->getKey().' asignada',
+                'Trabajarás con '.$companero->name,
+                'Trabajarás con '.$companero->name,
+            ]);
+        }
+    }
+
     public function test_coordination_can_deactivate_an_unstarted_report_with_a_reason(): void
     {
         $this->seed();
@@ -576,6 +712,9 @@ class ExampleTest extends TestCase
         $this->patch($ruta, $datos)->assertSessionHasErrors('motivo_desactivacion');
         $orden->update(['estado' => 'abierta', 'fecha_inicio' => null]);
         $this->get(route('coordinacion.index'))->assertOk()->assertSee('Desactivar reporte');
+        $desactivados = route('coordinacion.index', ['estado' => 'desactivados']);
+        $this->get($desactivados)->assertOk()->assertSee('No hay reportes desactivados.')
+            ->assertDontSee($reporte->descripcion_falla);
         $this->patch($ruta, $datos)->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame('cancelada', $orden->refresh()->estado);
         $this->assertSame('cancelada', $reporte->refresh()->estado);
@@ -584,6 +723,10 @@ class ExampleTest extends TestCase
             'id_usuario_cambio' => $coordinadora->getKey(),
             'estado_nuevo' => 'cancelada',
         ]);
+        $this->get($desactivados)->assertOk()->assertSee('Estado: Desactivada')
+            ->assertSee($reporte->descripcion_falla)->assertSee($motivo);
+        $this->get(route('coordinacion.index', ['estado' => 'nuevas']))->assertOk()
+            ->assertDontSee($reporte->descripcion_falla);
         $this->actingAs($alumna)->get(route('reportes.index'))->assertOk()
             ->assertSee('Reporte desactivado')->assertSee($motivo);
     }
@@ -637,7 +780,30 @@ class ExampleTest extends TestCase
             'id_material' => 'Ya existe una requisición pendiente de este material para la orden.',
         ]);
 
+        $reemplazo = User::where('email', 'sofia.reyes@tecnico.mx')->firstOrFail();
+        $reasignar = route('coordinacion.ordenes.reasignar', $orden);
+        $inicio = $orden->fecha_inicio;
+        $this->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertForbidden();
+        $this->actingAs($coordinadora)->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertConflict();
+        $this->patch(route('coordinacion.cuentas.estado', $tecnico), ['estado' => 'desactivado'])->assertSessionHasNoErrors();
+
+        $this->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
+            ->assertSee('Técnico responsable desactivado')->assertSee('Reasignar orden');
+        $this->patch($reasignar, ['id_tecnico' => $tecnico->id])->assertSessionHasErrors('id_tecnico');
+        $this->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame($reemplazo->id, (int) $orden->refresh()->id_tecnico);
+        $this->assertSame('en_proceso', $orden->estado);
+        $this->assertEquals($inicio, $orden->fecha_inicio);
+        $this->assertDatabaseHas('bitacora_sistema', ['accion' => 'REASIGNACION_TECNICO', 'id_usuario' => $coordinadora->id]);
+
+        $this->actingAs($reemplazo)->get(route('cuadrillas.index', ['estado' => 'proceso']))
+            ->assertOk()->assertSee('Se debe reemplazar un cable.');
+        $this->post(route('cuadrillas.material', $orden), $requisicion)->assertSessionHasErrors('id_material');
+        $this->actingAs($almacenista)->get(route('almacen.requisiciones'))
+            ->assertOk()->assertSee('Responsable actual: '.$reemplazo->name);
+
         $registro = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')->sole();
+        $this->assertSame($tecnico->id, (int) $registro->id_usuario);
         $entrega = ['entrega' => 'Cuatro metros entregados en ventanilla.'];
         $this->actingAs($almacenista)->post(route('almacen.requisiciones.despacho', $registro), $entrega)->assertRedirect();
         $this->post(route('almacen.requisiciones.despacho', $registro), $entrega)->assertStatus(409);

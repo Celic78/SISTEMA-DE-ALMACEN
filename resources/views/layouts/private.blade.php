@@ -81,27 +81,48 @@
                     <span>Oscuro</span>
                 </button>
             </header>
-            @if (($solicitudesDeAccesoPendientes ?? 0) || ($reportesPendientesDeRevision ?? 0))
-                <nav class="pending-notifications" aria-label="Notificaciones pendientes">
-                    @if ($solicitudesDeAccesoPendientes)
-                        <a class="pending-notification pending-notification-access" href="{{ route('coordinacion.registros') }}">
-                            <strong>{{ $solicitudesDeAccesoPendientes }}</strong>
-                            {{ $solicitudesDeAccesoPendientes === 1 ? 'Solicitud de acceso pendiente' : 'Solicitudes de acceso pendientes' }}
-                        </a>
+            @isset($solicitudesDeAccesoPendientes, $reportesPendientesDeRevision)
+                <div data-live-notifications aria-live="polite">
+                    @if ($solicitudesDeAccesoPendientes || $reportesPendientesDeRevision)
+                        <nav class="pending-notifications" aria-label="Notificaciones pendientes">
+                            @if ($solicitudesDeAccesoPendientes)
+                                <a class="pending-notification pending-notification-access" href="{{ route('coordinacion.registros') }}">
+                                    <strong>{{ $solicitudesDeAccesoPendientes }}</strong>
+                                    {{ $solicitudesDeAccesoPendientes === 1 ? 'Solicitud de acceso pendiente' : 'Solicitudes de acceso pendientes' }}
+                                </a>
+                            @endif
+                            @if ($reportesPendientesDeRevision)
+                                <a class="pending-notification pending-notification-reports" href="{{ route('coordinacion.index', ['estado' => 'nuevas']) }}">
+                                    <strong>{{ $reportesPendientesDeRevision }}</strong>
+                                    {{ $reportesPendientesDeRevision === 1 ? 'Reporte por revisar' : 'Reportes por revisar' }}
+                                </a>
+                            @endif
+                        </nav>
                     @endif
-                    @if ($reportesPendientesDeRevision)
-                        <a class="pending-notification pending-notification-reports" href="{{ route('coordinacion.index', ['estado' => 'nuevas']) }}">
-                            <strong>{{ $reportesPendientesDeRevision }}</strong>
-                            {{ $reportesPendientesDeRevision === 1 ? 'Reporte por revisar' : 'Reportes por revisar' }}
-                        </a>
+                </div>
+            @endisset
+            @isset($asignacionesPendientes)
+                <div data-live-notifications aria-live="polite">
+                    @if ($asignacionesPendientes->isNotEmpty())
+                        <nav class="pending-notifications" aria-label="Órdenes pendientes de atención">
+                            @foreach ($asignacionesPendientes as $asignacion)
+                                <a class="pending-notification pending-notification-reports" href="{{ route('cuadrillas.index') }}#orden-{{ $asignacion->getKey() }}">
+                                    Orden #{{ $asignacion->getKey() }} asignada
+                                    @if ($companero = $asignacion->nombreCompaneroTecnico((int) $persona->id))
+                                        · Trabajarás con {{ $companero }}
+                                    @endif
+                                </a>
+                            @endforeach
+                        </nav>
                     @endif
-                </nav>
-            @endif
+                </div>
+            @endisset
             @yield('content')
         </main>
     </div>
     <script src="{{ asset('mantresc-menu.js') }}" defer></script>
     <script src="{{ asset('mantresc-visor.js') }}" defer></script>
+    <script type="module" src="{{ asset('mantresc-live.js').'?v=3' }}"></script>
     @stack('scripts')
 </body>
 </html>

@@ -27,10 +27,10 @@ class EvidenciaServiceTest extends TestCase
     {
         parent::setUp();
         $this->evidenciaService = app(EvidenciaService::class);
-        Storage::fake('public');
+        Storage::fake('local');
     }
 
-    public function test_almacenar_archivo_guarda_en_disco_publico_y_detecta_tipo_fotografia(): void
+    public function test_almacenar_archivo_guarda_en_disco_privado_y_detecta_tipo_fotografia(): void
     {
         $foto = UploadedFile::fake()->image('falla_tuberia.jpg', 600, 400);
 
@@ -39,7 +39,29 @@ class EvidenciaServiceTest extends TestCase
         $this->assertSame('fotografia', $resultado['tipo']);
         $this->assertNotEmpty($resultado['url']);
         $this->assertNotEmpty($resultado['path']);
-        Storage::disk('public')->assertExists($resultado['path']);
+        Storage::disk('local')->assertExists($resultado['path']);
+    }
+
+    public function test_las_evidencias_anteriores_conservan_su_acceso_despues_de_moverse(): void
+    {
+        Storage::fake('public');
+        $orden = $this->crearOrdenPrueba();
+        $ruta = 'evidencias/solicitudes/reporte-anterior.png';
+        $foto = UploadedFile::fake()->image('anterior.png');
+        Storage::disk('public')->put($ruta, file_get_contents($foto->getPathname()));
+        $orden->solicitud->update(['evidencia_url' => 'http://127.0.0.1:8080/storage/'.$ruta]);
+
+        $migration = require database_path('migrations/2026_12_02_203701_mover_evidencias_a_almacenamiento_privado.php');
+        $migration->up();
+        $migration->up();
+
+        Storage::disk('public')->assertMissing($ruta);
+        Storage::disk('local')->assertExists($ruta);
+        $url = route('evidencias.solicitud', $orden->solicitud);
+        $this->get($url)->assertRedirectToRoute('login');
+        $response = $this->actingAs($orden->solicitud->usuario)->get($url);
+        $response->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
 
     public function test_almacenar_archivo_detecta_video(): void
@@ -49,7 +71,7 @@ class EvidenciaServiceTest extends TestCase
         $resultado = $this->evidenciaService->almacenarArchivo($video, 'evidencias/videos');
 
         $this->assertSame('video', $resultado['tipo']);
-        Storage::disk('public')->assertExists($resultado['path']);
+        Storage::disk('local')->assertExists($resultado['path']);
     }
 
     public function test_almacenar_archivo_detecta_documento_pdf(): void
@@ -59,7 +81,7 @@ class EvidenciaServiceTest extends TestCase
         $resultado = $this->evidenciaService->almacenarArchivo($acta, 'evidencias/actas');
 
         $this->assertSame('documento', $resultado['tipo']);
-        Storage::disk('public')->assertExists($resultado['path']);
+        Storage::disk('local')->assertExists($resultado['path']);
     }
 
     public function test_almacenar_archivo_rechaza_extensiones_y_mimes_no_permitidos(): void

@@ -435,7 +435,7 @@ class PortalController extends Controller
     private function orderData(OrdenTrabajo $orden): array
     {
         $orden->load(['solicitud.espacio.edificio', 'solicitud.categoria', 'tecnico', 'historialEstados', 'evidenciasCierre', 'reporteFinal', 'tareas']);
-        $logs = BitacoraSistema::whereIn('accion', ['AVANCE_ORDEN', 'INSTRUCCIONES_ASIGNACION'])->latest('id_bitacora')->get()->map(fn ($b) => json_decode($b->descripcion, true))->filter(fn ($d): bool => (int) ($d['id_orden'] ?? 0) === $orden->id_orden);
+        $logs = BitacoraSistema::whereIn('accion', ['AVANCE_ORDEN', 'INSTRUCCIONES_ASIGNACION'])->latest('id_bitacora')->get()->map(fn ($b) => ['id_registro' => $b->getKey()] + (json_decode($b->descripcion, true) ?? []))->filter(fn ($d): bool => (int) ($d['id_orden'] ?? 0) === $orden->id_orden);
 
         return ['orden' => $orden, 'solicitud' => $orden->solicitud, 'avance' => $logs->first() ?? [], 'asignacion' => $logs->first(fn ($d): bool => isset($d['instrucciones'])) ?? []];
     }

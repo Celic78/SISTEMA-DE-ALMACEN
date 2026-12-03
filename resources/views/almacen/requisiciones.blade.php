@@ -10,6 +10,9 @@
             <article class="rounded-xl border border-slate-200 bg-white p-4">
                 <h2 class="font-bold">{{ $requisicion['folio_orden'] }} · {{ $requisicion['usuario_solicitante'] }}</h2>
                 <p>{{ $requisicion['fecha_solicitud'] }} · {{ $requisicion['estado'] }}</p>
+                @if ($requisicion['tecnico_responsable'] && $requisicion['tecnico_responsable'] !== $requisicion['usuario_solicitante'])
+                    <p>Responsable actual: {{ $requisicion['tecnico_responsable'] }}</p>
+                @endif
                 <ul class="list-inside list-disc">
                     @foreach ($requisicion['insumos'] as $insumo)
                         <li>{{ $insumo['nombre'] ?? $insumo['nombre_material'] ?? $insumo['id_material'] ?? '' }} · {{ $insumo['cantidad'] ?? $insumo['cantidad_solicitada'] ?? '' }}</li>

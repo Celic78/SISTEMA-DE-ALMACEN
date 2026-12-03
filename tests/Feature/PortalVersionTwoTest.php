@@ -54,7 +54,7 @@ class PortalVersionTwoTest extends TestCase
         $this->seed(SimicDemoSeeder::class);
         $this->get('/')->assertOk()->assertSee('Un campus cuidado.');
         $this->get('/login')->assertOk()->assertSee('Iniciar sesión');
-        $this->post('/login', ['email' => 'coordinacion@univ.edu.mx', 'password' => 'SimicDemo2026!', 'rol' => 'coordinador'])->assertRedirect('/coordinacion');
+        $this->post('/login', ['email' => User::CORREO_COORDINADORA, 'password' => 'SimicDemo2026!', 'rol' => 'coordinador'])->assertRedirect('/coordinacion');
         $this->assertAuthenticatedAs($this->user('coordinador'));
         $this->post('/logout')->assertRedirect('/login');
         $this->assertGuest();
@@ -149,7 +149,7 @@ class PortalVersionTwoTest extends TestCase
 
     public function test_autoriza_inicia_y_cierra_con_evidencia_una_orden(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $this->seed(SimicDemoSeeder::class);
         $order = OrdenTrabajo::where('estado', 'requiere_aprobacion')->firstOrFail();
         $this->actingAs($this->user('coordinador'))->post('/coordinacion/autorizaciones/'.$order->id_orden, ['decision' => 'aprobar', 'motivo' => 'Presupuesto y seguridad revisados.'])->assertSessionHas('status');
@@ -161,7 +161,7 @@ class PortalVersionTwoTest extends TestCase
         $this->assertSame('resuelta', $order->fresh()->estado);
         $this->assertDatabaseHas('reportes_finales', ['id_orden' => $order->id_orden]);
         $this->assertCount(1, $order->evidenciasCierre);
-        $this->assertCount(1, Storage::disk('public')->allFiles());
+        $this->assertCount(1, Storage::disk('local')->allFiles());
         $this->get('/cuadrillas/'.$order->id_orden)->assertOk()->assertSee('Constancia de cierre');
     }
 

@@ -366,6 +366,43 @@ class CoordinacionService
      * @throws ApprovalRequiredException
      * @throws BusinessRuleException
      */
+    public function reasignarOrden(OrdenTrabajo $orden, int $idTecnico, User $coordinador): void
+    {
+        DB::transaction(function () use ($orden, $idTecnico, $coordinador): void {
+            $idAnterior = (int) $orden->id_tecnico;
+            $tecnicos = User::with('roles')->whereKey([$idAnterior, $idTecnico])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $actual = OrdenTrabajo::with('solicitud')->lockForUpdate()->findOrFail($orden->getKey());
+
+            abort_unless((int) $actual->id_tecnico === $idAnterior, 409);
+            $actual->setRelation('tecnico', $tecnicos->get($idAnterior));
+            abort_unless($actual->necesitaReasignacion(), 409);
+
+            $tecnico = $tecnicos->get($idTecnico);
+            if ($tecnico?->estado_registro !== 'aprobado' || $tecnico->email_tipo !== 'tecnico' || ! $tecnico->hasRol('Tecnico')) {
+                throw ValidationException::withMessages(['id_tecnico' => 'Selecciona un técnico con cuenta activa.']);
+            }
+
+            $actual->id_tecnico = $tecnico->getKey();
+            if ((int) $actual->id_tecnico_apoyo === $idTecnico) {
+                $actual->id_tecnico_apoyo = null;
+            }
+            $actual->save();
+
+            BitacoraSistema::create([
+                'id_usuario' => $coordinador->getKey(),
+                'accion' => 'REASIGNACION_TECNICO',
+                'descripcion' => json_encode([
+                    'id_orden' => $actual->getKey(),
+                    'id_tecnico_anterior' => $idAnterior,
+                    'id_tecnico' => $tecnico->getKey(),
+                    'estado_orden' => $actual->estado,
+                ], JSON_THROW_ON_ERROR),
+                'fecha' => now(),
+            ]);
+        }, 3);
+    }
+
     public function asignarTecnicoAOrden(
         OrdenTrabajo $orden,
         User $tecnico,

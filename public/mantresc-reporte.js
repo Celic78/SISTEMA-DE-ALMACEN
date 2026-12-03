@@ -112,9 +112,41 @@
 
 
     const calendar = form.querySelector('[data-report-calendar]');
-    calendar?.addEventListener('change', event => {
-        calendar.querySelector('[data-report-calendar-date]').textContent = event.target.dataset.dateLabel;
+    const horaHallazgo = form.elements.hora_hallazgo;
+    const relojServidor = Number(horaHallazgo.dataset.relojServidor);
+    const inicioReloj = performance.now();
+    const relojPlantel = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Mexico_City',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     });
+
+    function actualizarLimiteHora() {
+        const fecha = calendar.querySelector(':checked')?.value;
+        const partes = Object.fromEntries(relojPlantel
+            .formatToParts(relojServidor + performance.now() - inicioReloj)
+            .map(({ type, value }) => [type, value]));
+        const hoy = fecha === [partes.year, partes.month, partes.day].join('-');
+        const horaActual = partes.hour + ':' + partes.minute;
+        const apertura = horaHallazgo.min;
+        const cierre = horaHallazgo.dataset.horaCierre;
+        const sinHorasHoy = hoy && horaActual < apertura;
+
+        horaHallazgo.max = hoy && horaActual < cierre ? (sinHorasHoy ? apertura : horaActual) : cierre;
+        horaHallazgo.setCustomValidity(sinHorasHoy ? 'El horario de hoy empieza a las 07:00. Selecciona un día anterior si corresponde.' : '');
+        document.getElementById('limite-hora-hallazgo').textContent = sinHorasHoy
+            ? 'El horario de hoy empieza a las 07:00. Selecciona un día anterior si corresponde.'
+            : (hoy ? 'Para hoy, la última hora disponible es ' + horaHallazgo.max + '.' : '');
+    }
+
+    calendar.addEventListener('change', event => {
+        calendar.querySelector('[data-report-calendar-date]').textContent = event.target.dataset.dateLabel;
+        actualizarLimiteHora();
+        if (horaHallazgo.value > horaHallazgo.max) horaHallazgo.value = '';
+    });
+    horaHallazgo.addEventListener('focus', actualizarLimiteHora);
+    actualizarLimiteHora();
+    window.setInterval(actualizarLimiteHora, 15000);
 
 
     function showStep(focus) {
@@ -126,6 +158,7 @@
     }
 
     next.addEventListener('click', () => {
+        actualizarLimiteHora();
         if (Array.from(steps[index].querySelectorAll('input, select, textarea')).every(field => field.reportValidity())) {
             index += 1;
             showStep(true);

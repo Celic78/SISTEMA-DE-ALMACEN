@@ -5,6 +5,8 @@
 
     RewriteEngine On
 
+    RewriteRule ^storage/evidencias(?:/|$) - [R=404,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

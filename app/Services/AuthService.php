@@ -98,8 +98,16 @@ class AuthService
         }
 
         // PASO 3: Validación del perfil del usuario (roles y/o email_tipo)
+        if ($user->tieneAccesoPrivilegiadoRestringido()) {
+            throw new BusinessRuleException('Tu cuenta está desactivada. Comunícate con Coordinación.', 403);
+        }
+
         if (($user->estado_registro ?? 'aprobado') !== 'aprobado') {
-            throw new BusinessRuleException('La cuenta todavía no tiene acceso autorizado.', 403);
+            $mensaje = $user->estado_registro === 'desactivado'
+                ? 'Tu cuenta está desactivada. Comunícate con Coordinación.'
+                : 'La cuenta todavía no tiene acceso autorizado.';
+
+            throw new BusinessRuleException($mensaje, 403);
         }
 
         $tipoEsperado = $this->normalizarRolATipo($rolSeleccionado);

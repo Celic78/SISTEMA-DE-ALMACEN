@@ -9,29 +9,31 @@
         default => 'Órdenes asignadas',
     } }}</h1>
     @include('partials.alerts')
-    <div class="grid gap-4">
+    <div class="grid gap-4" data-live-panel>
         @forelse ($ordenes as $orden)
-            <article class="rounded-xl border border-slate-200 bg-white p-4">
+            <article id="orden-{{ $orden->getKey() }}" data-live-key="orden-{{ $orden->getKey() }}" class="rounded-xl border border-slate-200 bg-white p-4">
                 <h2 class="font-bold">Orden #{{ $orden->getKey() }} · {{ $orden->solicitud?->ubicacion_libre ?? $orden->solicitud?->espacio?->nombre_espacio }}</h2>
                 @if ($orden->solicitud?->bien_reportado)<p>Bien afectado: {{ $orden->solicitud->bien_reportado }}</p>@endif
                 <p>{{ $orden->solicitud?->descripcion_falla }}</p>
                 <p>Estado: {{ str_replace('_', ' ', $orden->estado) }}</p>
-                @if ($orden->nombre_tecnico_apoyo)<p>Técnico de apoyo: {{ $orden->nombre_tecnico_apoyo }}</p>@endif
+                @if ($companero = $orden->nombreCompaneroTecnico((int) auth()->id()))
+                    <p class="font-bold">Trabajarás con {{ $companero }}</p>
+                @endif
                 @if ($orden->fecha_asignacion)<p>Asignación: {{ $orden->fecha_asignacion->format('d/m/Y H:i') }}</p>@endif
                 @if ($orden->fecha_inicio)<p>Inicio: {{ $orden->fecha_inicio->format('d/m/Y H:i') }}</p>@endif
                 @if ($orden->fecha_fin)<p>Terminado el <time datetime="{{ $orden->fecha_fin->toIso8601String() }}">{{ $orden->fecha_fin->format('d/m/Y H:i') }}</time></p>@endif
                 @if ($orden->solicitud?->evidencia_url)
-                    @include('partials.fotografia-evidencia', ['url' => $orden->solicitud->evidencia_url, 'etiqueta' => 'Ver fotografía del reporte'])
+                    @include('partials.fotografia-evidencia', ['url' => \App\Services\EvidenciaService::urlVisible($orden->solicitud->evidencia_url, route('evidencias.solicitud', $orden->solicitud)), 'etiqueta' => 'Ver fotografía del reporte'])
                 @endif
                 @foreach ($orden->evidenciasCierre as $evidencia)
                     @if ($evidencia->tipo === 'fotografia')
-                        @include('partials.fotografia-evidencia', ['url' => $evidencia->url_archivo, 'etiqueta' => 'Evidencia de cierre '.$loop->iteration])
+                        @include('partials.fotografia-evidencia', ['url' => \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia)), 'etiqueta' => 'Evidencia de cierre '.$loop->iteration])
                     @else
-                        <a class="underline" href="{{ $evidencia->url_archivo }}">Evidencia de cierre {{ $loop->iteration }}</a>
+                        <a class="underline" href="{{ \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia)) }}">Evidencia de cierre {{ $loop->iteration }}</a>
                     @endif
                 @endforeach
                 @if ((int) $orden->id_tecnico_apoyo === (int) auth()->id())
-                    <p class="mt-2 font-bold">Asignación de apoyo · Responsable: {{ $orden->tecnico?->name ?? 'Sin asignar' }}</p>
+                    <p class="mt-2 font-bold">Asignación de apoyo</p>
                 @else
                 @if (in_array($orden->estado, ['asignada', 'aprobada'], true))
                     <section class="technical-order-actions">
@@ -93,7 +95,7 @@
                 @endif
             </article>
         @empty
-            <p>{{ match (request('estado')) {
+            <p data-live-key="empty">{{ match (request('estado')) {
                 'terminadas' => 'Todavía no tienes trabajos terminados.',
                 'proceso' => 'Todavía no tienes trabajos en proceso.',
                 default => 'Todavía no tienes órdenes asignadas.',

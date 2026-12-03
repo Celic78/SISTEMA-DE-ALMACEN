@@ -98,6 +98,12 @@ class ReporteController extends Controller
             ]);
         }
 
+        if ($dia === $hoy->toDateString() && $hora > $hoy->format('H:i')) {
+            throw ValidationException::withMessages([
+                'hora_hallazgo' => 'Para hoy, la hora del hallazgo no puede ser posterior a las '.$hoy->format('H:i').'.',
+            ]);
+        }
+
         $espacio = Espacio::with('edificio')->where('id_edificio', $datos['id_edificio'])
             ->whereHas('edificio.plantel', fn ($query) => $query->where('nombre', Plantel::PRINCIPAL))
             ->find($datos['id_espacio']);

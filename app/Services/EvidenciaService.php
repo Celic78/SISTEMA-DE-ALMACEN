@@ -12,13 +12,14 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class EvidenciaService
 {
     /**
-     * Storage disk used for public accessible evidence files.
+     * Disco privado para las evidencias.
      */
-    protected string $disco = 'public';
+    protected string $disco = 'local';
 
     /**
      * Allowed MIME types and their internal categorization.
@@ -150,7 +151,7 @@ class EvidenciaService
         $mime = $archivo->getMimeType() ?: 'application/octet-stream';
         $tipo = $this->mimesPermitidos[$mime] ?? 'documento';
 
-        $extension = $archivo->getClientOriginalExtension() ?: 'bin';
+        $extension = $archivo->extension() ?: 'bin';
         $nombreArchivo = Str::uuid()->toString().'.'.$extension;
 
         $path = $archivo->storeAs($carpeta, $nombreArchivo, $this->disco);
@@ -159,7 +160,7 @@ class EvidenciaService
             throw new BusinessRuleException('Error al escribir el archivo de evidencia en el almacenamiento físico.');
         }
 
-        $url = Storage::disk($this->disco)->url($path);
+        $url = '/'.$path;
 
         return [
             'url' => $url,
@@ -212,17 +213,42 @@ class EvidenciaService
      */
     public function eliminarEvidenciaCierre(EvidenciaCierre $evidencia): bool
     {
-        $url = (string) $evidencia->url_archivo;
-
-        // Si la URL apunta a nuestro storage público, calcular ruta relativa para eliminarla
-        $baseUrl = Storage::disk($this->disco)->url('');
-        if (str_starts_with($url, $baseUrl)) {
-            $relativePath = str_replace($baseUrl, '', $url);
-            if (Storage::disk($this->disco)->exists($relativePath)) {
-                Storage::disk($this->disco)->delete($relativePath);
-            }
+        $ruta = self::rutaLocal($evidencia->url_archivo);
+        if ($ruta !== null) {
+            Storage::disk($this->disco)->delete($ruta);
         }
 
         return (bool) $evidencia->delete();
+    }
+
+    public static function urlVisible(string $referencia, string $urlProtegida): string
+    {
+        return self::rutaLocal($referencia) === null ? $referencia : $urlProtegida;
+    }
+
+    public function mostrar(?string $referencia): BinaryFileResponse
+    {
+        $ruta = self::rutaLocal($referencia);
+        $disco = Storage::disk($this->disco);
+        abort_unless($ruta !== null && $disco->exists($ruta), 404);
+
+        $mime = $disco->mimeType($ruta);
+        abort_unless(isset($this->mimesPermitidos[$mime]), 404);
+
+        return new BinaryFileResponse($disco->path($ruta), 200, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ], public: false);
+    }
+
+    private static function rutaLocal(?string $referencia): ?string
+    {
+        $ruta = parse_url($referencia ?? '', PHP_URL_PATH);
+        if (! is_string($ruta) || ! preg_match('~^/(?:storage/)?(evidencias/(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.[a-z0-9]+)$~iD', $ruta, $partes)) {
+            return null;
+        }
+
+        return $partes[1];
     }
 }

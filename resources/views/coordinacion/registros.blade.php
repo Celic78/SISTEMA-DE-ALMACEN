@@ -22,7 +22,7 @@
                 <p>No hay solicitudes pendientes.</p>
             @endforelse
         </div>
-        {{ $usuarios->links() }}
+        {{ $usuarios->withQueryString()->links() }}
     </section>
     <section class="mb-6 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="alta-personal">
         <h2 id="alta-personal" class="font-bold">Crear cuenta de personal</h2>
@@ -41,5 +41,49 @@
             <label class="grid gap-1">Contraseña temporal <input class="rounded border p-2" name="password" type="password" minlength="8" maxlength="20" autocomplete="new-password" required></label>
             <div><button class="button button-primary">Crear cuenta</button></div>
         </form>
+    </section>
+    <section aria-labelledby="directorio-cuentas">
+        <h2 id="directorio-cuentas" class="mb-3 text-lg font-bold">Cuentas del sistema</h2>
+        @if ($rolesDirectorio->isNotEmpty())
+            <nav class="mb-4 flex flex-wrap gap-2" aria-label="Roles del directorio">
+                @foreach ($rolesDirectorio as $idRol => $etiqueta)
+                    <a class="button {{ $rolDirectorio === (string) $idRol ? 'button-primary' : 'button-secondary' }}"
+                        href="{{ route('coordinacion.registros', ['rol_directorio' => $idRol]) }}#directorio-cuentas"
+                        @if ($rolDirectorio === (string) $idRol) aria-current="page" @endif>{{ $etiqueta }}</a>
+                @endforeach
+            </nav>
+        @endif
+        @if ($cuentas)
+            <h3 class="mb-3 font-bold">{{ $rolesDirectorio->get($rolDirectorio) }}</h3>
+            @include('coordinacion.buscar-persona', [
+                'rutaDirectorio' => 'coordinacion.registros',
+                'parametrosDirectorio' => ['rol_directorio' => $rolDirectorio],
+                'anclaDirectorio' => '#directorio-cuentas',
+            ])
+            <div class="grid gap-4 sm:grid-cols-2">
+                @forelse ($cuentas as $cuenta)
+                    <article class="rounded-xl border border-slate-200 bg-white p-4">
+                        <h4 class="font-bold">{{ $cuenta->name }}</h4>
+                        <p class="break-words">{{ $cuenta->email }}</p>
+                        <p>{{ $cuenta->roles->pluck('nombre_rol')->join(', ') ?: ucfirst($cuenta->email_tipo ?? 'Sin rol') }}</p>
+                        <p class="font-semibold">{{ match ($cuenta->estado_registro) {
+                            'aprobado' => 'Cuenta activa',
+                            'desactivado' => 'Cuenta desactivada',
+                            'pendiente' => 'Solicitud pendiente',
+                            'rechazado' => 'Solicitud rechazada',
+                            default => 'Estado sin definir',
+                        } }}</p>
+                        @include('coordinacion.estado-cuenta', ['cuenta' => $cuenta])
+                    </article>
+                @empty
+                    <p>{{ $buscar === '' ? 'No hay cuentas registradas.' : 'No hay cuentas que coincidan con la búsqueda.' }}</p>
+                @endforelse
+            </div>
+            {{ $cuentas->fragment('directorio-cuentas')->links() }}
+        @elseif ($rolesDirectorio->isNotEmpty())
+            <p>Selecciona un rol para ver sus cuentas.</p>
+        @else
+            <p>No hay cuentas registradas.</p>
+        @endif
     </section>
 @endsection

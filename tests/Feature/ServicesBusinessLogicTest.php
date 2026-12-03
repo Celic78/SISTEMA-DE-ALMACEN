@@ -402,7 +402,7 @@ class ServicesBusinessLogicTest extends TestCase
 
     public function test_evidencia_service_stores_closing_evidence_file_and_validates_mime(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $solicitud = $this->crearSolicitudBase();
         $orden = $solicitud->ordenTrabajo()->create([
@@ -427,7 +427,7 @@ class ServicesBusinessLogicTest extends TestCase
 
     public function test_evidencia_service_rejects_disallowed_mime_types(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $fakeExecutable = UploadedFile::fake()->create('script_peligroso.exe', 500, 'application/x-msdownload');
 

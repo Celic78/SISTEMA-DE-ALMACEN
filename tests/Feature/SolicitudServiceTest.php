@@ -178,7 +178,7 @@ class SolicitudServiceTest extends TestCase
 
     public function test_crear_solicitud_procesa_archivo_de_evidencia_adjunta(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $plantel = Plantel::create(['nombre' => 'Campus Virtual', 'direccion' => 'Online']);
         $edificio = $plantel->edificios()->create(['nombre' => 'Edificio 5']);

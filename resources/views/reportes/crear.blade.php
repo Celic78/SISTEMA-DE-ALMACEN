@@ -62,9 +62,13 @@
                     $minima = $fechaMinima->toDateString();
                     $hoy = $momentoDelReporte->toDateString();
                     $seleccionada = old('fecha_hallazgo', $hoy);
-                    if (! is_string($seleccionada) || $seleccionada < $minima || $seleccionada > $hoy) {
+                    $seleccionada = is_string($seleccionada) ? substr($seleccionada, 0, 10) : '';
+                    if ($seleccionada < $minima || $seleccionada > $hoy) {
                         $seleccionada = $hoy;
                     }
+                    $horaActual = $momentoDelReporte->format('H:i');
+                    $sinHorasHoy = $seleccionada === $hoy && $horaActual < $horaMinima;
+                    $limiteHora = $seleccionada === $hoy ? max($horaMinima, min($horaActual, $horaMaxima)) : $horaMaxima;
                     $meses = collect([$fechaMinima, $momentoDelReporte])->unique(fn ($fecha) => $fecha->format('Y-m'));
                 @endphp
                 <details class="report-calendar" data-report-calendar>
@@ -109,7 +113,13 @@
                     <p>Puedes elegir hoy o cualquiera de los siete días anteriores.</p>
                 </details>
                 <label>Hora del hallazgo (07:00 a 19:00, centro de México)
-                    <input type="time" name="hora_hallazgo" min="{{ $horaMinima }}" max="{{ $horaMaxima }}" value="{{ old('hora_hallazgo', $horaPredeterminada) }}" required>
+                    <input type="time" name="hora_hallazgo" min="{{ $horaMinima }}" max="{{ $limiteHora }}"
+                        value="{{ $sinHorasHoy ? '' : old('hora_hallazgo', $horaPredeterminada) }}" required
+                        data-hora-cierre="{{ $horaMaxima }}" data-reloj-servidor="{{ $momentoDelReporte->getTimestampMs() }}"
+                        aria-describedby="limite-hora-hallazgo">
+                    <small id="limite-hora-hallazgo">{{ $sinHorasHoy
+                        ? 'El horario de hoy empieza a las 07:00. Selecciona un día anterior si corresponde.'
+                        : ($seleccionada === $hoy ? 'Si seleccionas hoy, puedes indicar una hora hasta el momento actual.' : '') }}</small>
                 </label>
                 <label>Describe la falla del inmueble
                     <textarea name="descripcion_falla" rows="4" placeholder="Ej. La puerta del aula no cierra correctamente." minlength="10" maxlength="2000" class="rounded-lg border border-slate-300 p-2" required>{{ old('descripcion_falla') }}</textarea>
@@ -133,5 +143,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-reporte.js').'?v=4' }}"></script>
+    <script src="{{ asset('mantresc-reporte.js').'?v=5' }}"></script>
 @endpush

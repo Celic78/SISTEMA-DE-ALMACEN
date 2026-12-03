@@ -39,7 +39,7 @@ class SimicDemoSeeder extends Seeder
         $accounts = [
             'alumno' => ['Alumno de demostración', 'demo@alumnos.edu.mx', 'Alumno'],
             'profesor' => ['Profesor de demostración', 'demo@profesores.edu.mx', 'Profesor'],
-            'coordinador' => ['Coordinación de demostración', 'coordinacion@univ.edu.mx', 'Coordinador'],
+            'coordinador' => ['Clara Ruiz', User::CORREO_COORDINADORA, 'Coordinador'],
             'tecnico' => ['Técnico de demostración', 'demo@tecnicos.edu.mx', 'Tecnico'],
             'almacen' => ['Almacén de demostración', 'almacen@univ.edu.mx', 'Almacen'],
         ];

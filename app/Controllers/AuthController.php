@@ -149,6 +149,33 @@ class AuthController extends Controller
         return redirect()->route('login')->with('status', 'Tu solicitud de registro está siendo procesada.');
     }
 
+    public function cambiarEstadoCuenta(Request $request, User $usuario): RedirectResponse
+    {
+        $datos = $request->validate(['estado' => ['required', 'in:aprobado,desactivado']]);
+        $desactivar = $datos['estado'] === 'desactivado';
+
+        DB::transaction(function () use ($request, $usuario, $datos, $desactivar): void {
+            $cuenta = User::lockForUpdate()->findOrFail($usuario->getKey());
+            abort_unless($cuenta->permiteGestionDeAccesoPor($request->user()), 403);
+            abort_unless(in_array($cuenta->estado_registro, ['aprobado', 'desactivado'], true), 409);
+
+            $cuenta->estado_registro = $datos['estado'];
+
+            if ($desactivar) {
+                $cuenta->setRememberToken(Str::random(60));
+            }
+
+            $cuenta->save();
+
+            if ($desactivar && config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table'))
+                    ->where('user_id', $cuenta->getKey())->delete();
+            }
+        });
+
+        return back()->with('status', $desactivar ? 'Cuenta desactivada.' : 'Cuenta reactivada.');
+    }
+
     public function enviarRecuperacion(Request $request): RedirectResponse
     {
         $datos = $request->validate(['email' => ['required', 'string', 'max:254']]);

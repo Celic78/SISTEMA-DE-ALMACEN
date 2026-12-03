@@ -101,7 +101,7 @@ class AuthServiceTest extends TestCase
     {
         $password = 'PasswordSeguro123!';
         $user = User::factory()->create([
-            'email' => 'laura.coord@coordinador.mx',
+            'email' => User::CORREO_COORDINADORA,
             'password' => $password,
             'email_tipo' => 'coordinador',
         ]);
@@ -109,7 +109,7 @@ class AuthServiceTest extends TestCase
         $user->roles()->attach($rol->id_rol);
 
         $resultado = $this->authService->autenticar(
-            'laura.coord@coordinador.mx',
+            User::CORREO_COORDINADORA,
             $password,
             'Coordinador'
         );

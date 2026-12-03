@@ -32,6 +32,11 @@ class AppServiceProvider extends ServiceProvider
                     'reportesPendientesDeRevision' => OrdenTrabajo::whereIn('estado', ['abierta', 'requiere_aprobacion'])
                         ->whereHas('solicitud')->count(),
                 ]);
+            } elseif ($usuario?->email_tipo === 'tecnico') {
+                $view->with('asignacionesPendientes', OrdenTrabajo::asignadasA($usuario->id)
+                    ->whereIn('estado', ['asignada', 'aprobada'])
+                    ->with(['tecnico:id,name', 'tecnicoApoyo:id,name'])
+                    ->latest('id_orden')->limit(5)->get());
             }
         });
     }

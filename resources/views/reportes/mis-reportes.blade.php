@@ -20,17 +20,17 @@
                     default => $ordenSeguimiento?->fecha_inicio ? 3 : ($ordenSeguimiento?->id_tecnico ? 2 : 1),
                 };
             @endphp
-            <article class="rounded-xl border border-slate-200 bg-white p-4">
+            <article class="rounded-xl border border-slate-200 bg-white p-4" data-live-key="reporte-{{ $solicitud->getKey() }}">
                 <h2 class="font-bold">Reporte #{{ $solicitud->getKey() }} · {{ $solicitud->categoria?->nombre_categoria }}</h2>
                 <p>{{ $solicitud->ubicacion_libre ?? $solicitud->espacio?->nombre_espacio }}</p>
                 @if ($solicitud->bien_reportado)<p>Bien afectado: {{ $solicitud->bien_reportado }}</p>@endif
                 <p>{{ $solicitud->descripcion_falla }}</p>
                 @if ($solicitud->evidencia_url)
-                    @include('partials.fotografia-evidencia', ['url' => $solicitud->evidencia_url, 'etiqueta' => 'Ver fotografía del reporte'])
+                    @include('partials.fotografia-evidencia', ['url' => \App\Services\EvidenciaService::urlVisible($solicitud->evidencia_url, route('evidencias.solicitud', $solicitud)), 'etiqueta' => 'Ver fotografía del reporte'])
                 @endif
                 @foreach ($ordenSeguimiento?->evidenciasCierre ?? [] as $evidencia)
                     @if ($evidencia->tipo === 'fotografia')
-                        @include('partials.fotografia-evidencia', ['url' => $evidencia->url_archivo, 'etiqueta' => 'Fotografía de cierre '.$loop->iteration])
+                        @include('partials.fotografia-evidencia', ['url' => \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia)), 'etiqueta' => 'Fotografía de cierre '.$loop->iteration])
                     @endif
                 @endforeach
                 <p>Estado: {{ match ($estadoSeguimiento) {
@@ -63,12 +63,8 @@
                 @endif
             </article>
         @empty
-            <p>Todavía no has registrado reportes.</p>
+            <p data-live-key="empty">Todavía no has registrado reportes.</p>
         @endforelse
     </div>
     {{ $solicitudes->links() }}
 @endsection
-
-@push('scripts')
-    <script src="{{ asset('mantresc-live.js') }}" defer></script>
-@endpush
