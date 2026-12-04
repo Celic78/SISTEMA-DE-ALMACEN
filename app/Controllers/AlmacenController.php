@@ -97,14 +97,16 @@ class AlmacenController extends Controller
 
     public function movimientos(Request $request): View
     {
-        $tipo = $request->query('tipo', 'salida');
+        $soloConsulta = $request->routeIs('coordinacion.movimientos');
+        $tipo = $soloConsulta ? 'todos' : $request->query('tipo', 'salida');
         $movimientos = MovimientoMaterial::with(['material', 'usuarioAlmacen'])
             ->when(in_array($tipo, ['entrada', 'salida'], true), fn ($query) => $query->where('tipo_movimiento', $tipo))
+            ->when($tipo === 'prestamos', fn ($query) => $query->where('tipo_movimiento', 'salida')->where('clase_salida', 'prestamo'))
             ->latest('fecha_movimiento')
             ->latest('id_movimiento')
             ->paginate(20)->withQueryString();
 
-        return view('almacen.movimientos', compact('movimientos', 'tipo'));
+        return view('almacen.movimientos', compact('movimientos', 'tipo', 'soloConsulta'));
     }
 
     public function operacion(Request $request, Material $material, string $tipo): View
@@ -146,6 +148,22 @@ class AlmacenController extends Controller
         }
 
         return redirect()->route('almacen.movimientos', ['tipo' => 'salida'])->with('status', 'Devolución registrada.');
+    }
+
+    public function marcarPrestamoNoDevuelto(MovimientoMaterial $movimiento): RedirectResponse
+    {
+        $actualizado = MovimientoMaterial::whereKey($movimiento->getKey())
+            ->where('tipo_movimiento', 'salida')
+            ->where('clase_salida', 'prestamo')
+            ->whereNull('devuelto_en')
+            ->whereNull('no_devuelto_en')
+            ->update(['no_devuelto_en' => now()]);
+
+        if (! $actualizado) {
+            return back()->withErrors(['prestamo' => 'Solo se puede marcar un préstamo pendiente como no devuelto.']);
+        }
+
+        return redirect()->route('almacen.movimientos', ['tipo' => 'salida'])->with('status', 'Préstamo marcado como no devuelto.');
     }
 
     /**

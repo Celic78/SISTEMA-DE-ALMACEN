@@ -38,6 +38,7 @@ class MovimientoMaterial extends Model
             'cantidad' => 'decimal:2',
             'fecha_movimiento' => 'datetime',
             'devuelto_en' => 'datetime',
+            'no_devuelto_en' => 'datetime',
         ];
     }
 

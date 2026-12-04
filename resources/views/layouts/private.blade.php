@@ -22,7 +22,7 @@
             default => $persona->isAdmin() ? 'Administrador' : 'Solicitante',
         };
         $enlaces = match ($persona->email_tipo) {
-            'coordinador' => ['coordinacion.index' => 'Incidencias', 'coordinacion.cuadrillas' => 'Cuadrillas', 'coordinacion.registros' => 'Perfiles', 'coordinacion.ubicaciones' => 'Edificios y espacios', 'coordinacion.avisos.index' => 'Avisos de mantenimiento', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes'],
+            'coordinador' => ['coordinacion.index' => 'Incidencias', 'coordinacion.cuadrillas' => 'Cuadrillas', 'coordinacion.registros' => 'Perfiles', 'coordinacion.ubicaciones' => 'Edificios y espacios', 'coordinacion.avisos.index' => 'Avisos de mantenimiento', 'coordinacion.movimientos' => 'Entradas / Salidas', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes'],
             'tecnico' => ['cuadrillas.index' => 'Órdenes asignadas'],
             'almacen' => [],
             default => ['reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'reportes.estado' => 'Estado de reporte'],
@@ -31,7 +31,13 @@
     <div class="workspace">
         <aside class="workspace-sidebar" aria-label="Panel de usuario">
             <div class="workspace-sidebar-header">
-                <a class="brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('mantresc-logo.png') }}" alt="" width="72" height="72"> SIRE-M</a>
+                <div class="brand">
+                    <img class="brand-mark" src="{{ asset('mantresc-logo.png') }}" alt="" width="72" height="72">
+                    <span class="workspace-brand-name">
+                        <a class="workspace-brand-link" href="{{ route('home') }}">SIRE-M</a>
+                        <small class="workspace-role-label">{{ $rolPerfil }}</small>
+                    </span>
+                </div>
                 <button class="button workspace-menu-toggle" type="button" aria-controls="workspace-menu" aria-expanded="true" hidden>Menú</button>
             </div>
             <div class="workspace-menu" id="workspace-menu">
@@ -69,12 +75,11 @@
         </aside>
         <main class="workspace-content">
             <header class="workspace-topbar">
-                <span class="workspace-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($persona->name, 0, 1)) }}</span>
+                @include('partials.avatar-perfil', ['usuario' => $persona])
                 <div class="workspace-identity">
                     <strong>{{ $persona->name }}</strong>
-                    <span>{{ $rolPerfil }}</span>
+                    <a href="{{ route('perfil.show') }}" class="workspace-profile-link" @if (request()->routeIs('perfil.show')) aria-current="page" @endif>Ver perfil</a>
                 </div>
-                <a href="{{ route('perfil.show') }}" class="workspace-profile-link" @if (request()->routeIs('perfil.show')) aria-current="page" @endif>Ver perfil</a>
                 <button type="button" class="theme-button" data-theme-toggle aria-label="Tema oscuro" aria-pressed="false">
                     <span>Claro</span>
                     <span class="theme-track" aria-hidden="true"></span>

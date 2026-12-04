@@ -28,6 +28,35 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_users_can_replace_their_own_private_profile_photo(): void
+    {
+        Storage::fake('local');
+        $tecnico = User::factory()->create(['email_tipo' => 'tecnico']);
+        $alumna = User::factory()->create(['email_tipo' => 'alumno']);
+        $foto = route('perfil.foto');
+        $actualizar = route('perfil.foto.actualizar');
+
+        $this->get($foto)->assertRedirect(route('login'));
+        $this->actingAs($tecnico)->get(route('perfil.show'))->assertOk()
+            ->assertSee('workspace-role-label', false)->assertSee('workspace-avatar', false)
+            ->assertSee('Guardar foto');
+        $this->post($actualizar, ['foto_perfil' => UploadedFile::fake()->create('archivo.pdf')])
+            ->assertSessionHasErrors('foto_perfil');
+
+        $this->post($actualizar, ['foto_perfil' => UploadedFile::fake()->image('perfil.png')])
+            ->assertRedirect(route('perfil.show'));
+        $primeraFoto = $tecnico->refresh()->foto_perfil;
+        Storage::disk('local')->assertExists($primeraFoto);
+        $this->get($foto)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get(route('perfil.show'))->assertOk()->assertSee($foto);
+
+        $this->post($actualizar, ['foto_perfil' => UploadedFile::fake()->image('otra.png')])
+            ->assertRedirect(route('perfil.show'));
+        Storage::disk('local')->assertMissing($primeraFoto);
+        Storage::disk('local')->assertExists($tecnico->refresh()->foto_perfil);
+        $this->actingAs($alumna)->get($foto)->assertNotFound();
+    }
+
     public function test_warehouse_records_replacements_loans_and_returns(): void
     {
         $this->freezeSecond();
@@ -61,10 +90,40 @@ class ExampleTest extends TestCase
         ])->assertRedirect($salidas);
         $this->assertDatabaseHas('existencias', ['id_material' => $herramienta->id_material, 'cantidad_disponible' => 7]);
         $this->get($salidas)->assertOk()->assertSee('Salida')->assertSee('Cambio de sillas')
-            ->assertSee('Reparar una puerta')->assertSee('Pablo Cruz')->assertSee('Registrar devolución');
+            ->assertSee('Reparar una puerta')->assertSee('Pablo Cruz')
+            ->assertSeeInOrder(['<th scope="col">Registró</th>', '<th scope="col">Devolución</th>'], false)
+            ->assertSee('class="warehouse-return-menu"', false)
+            ->assertSeeInOrder(['Registrar devolución', 'Sí devolvió', 'No devolvió']);
 
         $prestamo = MovimientoMaterial::where('clase_salida', 'prestamo')->sole();
         $devolver = route('almacen.movimientos.devolver', $prestamo);
+        $noDevuelto = route('almacen.movimientos.no-devuelto', $prestamo);
+        $this->get(route('almacen.movimientos', ['tipo' => 'prestamos']))->assertOk()
+            ->assertSee('No devolvió')->assertDontSee('Cambio de sillas');
+        $coordinador = User::factory()->create(['email_tipo' => 'coordinador', 'email' => User::CORREO_COORDINADORA]);
+        $historial = route('coordinacion.movimientos');
+        $this->actingAs($coordinador)->get($historial)->assertOk()
+            ->assertSee('Cambio de sillas')->assertSee('Pablo Cruz')->assertSee('Pendiente')
+            ->assertDontSee('Registrar devolución')->assertDontSee('Registrar entrada en inventario')
+            ->assertDontSee('Despachar requisiciones')->assertDontSee('name="tipo"', false);
+        $this->post($devolver)->assertForbidden();
+        $this->post($noDevuelto)->assertForbidden();
+        $this->post(route('almacen.material.salida', $mueble), ['cantidad' => 1, 'motivo' => 'Sin permiso'])->assertForbidden();
+        $this->post(route('almacen.entrada', $mueble), ['cantidad' => 1, 'motivo' => 'Sin permiso'])->assertForbidden();
+
+        $this->actingAs($almacenista);
+        $this->post($noDevuelto)->assertRedirect($salidas);
+        $this->assertDatabaseHas('movimientos_material', [
+            'id_movimiento' => $prestamo->id_movimiento,
+            'no_devuelto_en' => now()->toDateTimeString(),
+            'devuelto_en' => null,
+        ]);
+        $this->assertDatabaseHas('existencias', ['id_material' => $herramienta->id_material, 'cantidad_disponible' => 7]);
+        $this->assertDatabaseCount('movimientos_material', 2);
+        $this->post($noDevuelto)->assertSessionHasErrors('prestamo');
+        $this->actingAs($coordinador)->get($historial)->assertOk()->assertSee('No devolvió')
+            ->assertDontSee($noDevuelto);
+        $this->actingAs($almacenista);
         $this->post($devolver)->assertRedirect($salidas);
         $this->assertDatabaseHas('movimientos_material', [
             'id_movimiento' => $prestamo->id_movimiento, 'devuelto_en' => now()->toDateTimeString(),
@@ -74,6 +133,9 @@ class ExampleTest extends TestCase
         $this->post($devolver)->assertSessionHasErrors('prestamo');
         $this->assertDatabaseHas('existencias', ['id_material' => $herramienta->id_material, 'cantidad_disponible' => 8]);
         $this->assertDatabaseCount('movimientos_material', 3);
+        $this->actingAs($coordinador)->get($historial.'?tipo=salida')->assertOk()
+            ->assertSee('Devolución del préstamo')
+            ->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 3);
     }
 
     public function test_warehouse_categories_offer_inventory_actions_and_private_profile(): void

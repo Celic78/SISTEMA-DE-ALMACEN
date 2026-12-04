@@ -3,6 +3,7 @@
 use App\Controllers\AlmacenController;
 use App\Controllers\AuthController;
 use App\Controllers\BienEspacioController;
+use App\Controllers\PerfilController;
 use App\Controllers\ReporteController;
 use App\Controllers\TecnicoController;
 use App\Controllers\UbicacionController;
@@ -54,6 +55,8 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): void {
     Route::view('/perfil', 'partials.perfil')->name('perfil.show');
+    Route::get('/perfil/foto', [PerfilController::class, 'foto'])->name('perfil.foto');
+    Route::post('/perfil/foto', [PerfilController::class, 'actualizarFoto'])->name('perfil.foto.actualizar');
     Route::get('/evidencias/reportes/{solicitud}', [EvidenciaController::class, 'solicitud'])->name('evidencias.solicitud');
     Route::get('/evidencias/cierres/{evidencia}', [EvidenciaController::class, 'cierre'])->name('evidencias.cierre');
     Route::get('/evidencias/avances/{registro}', [EvidenciaController::class, 'avance'])->name('evidencias.avance');
@@ -84,6 +87,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
     });
 
     Route::middleware('role:Coordinador')->group(function (): void {
+        Route::get('/coordinacion/movimientos', [AlmacenController::class, 'movimientos'])->name('coordinacion.movimientos');
         Route::get('/coordinacion/ubicaciones', [UbicacionController::class, 'index'])->name('coordinacion.ubicaciones');
         Route::post('/coordinacion/ubicaciones/edificios', [UbicacionController::class, 'guardarEdificio'])->name('coordinacion.ubicaciones.edificios');
         Route::post('/coordinacion/ubicaciones/espacios', [UbicacionController::class, 'guardarEspacio'])->name('coordinacion.ubicaciones.espacios');
@@ -468,6 +472,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
             ->whereIn('tipo', ['entrada', 'salida'])->name('almacen.material.operacion');
         Route::post('/almacen/material/{material}/salida', [AlmacenController::class, 'salida'])->name('almacen.material.salida');
         Route::post('/almacen/movimientos/{movimiento}/devolver', [AlmacenController::class, 'devolverPrestamo'])->name('almacen.movimientos.devolver');
+        Route::post('/almacen/movimientos/{movimiento}/no-devuelto', [AlmacenController::class, 'marcarPrestamoNoDevuelto'])->name('almacen.movimientos.no-devuelto');
         Route::get('/almacen/inventario', fn (): RedirectResponse => redirect()->route('almacen.index'));
         Route::post('/almacen/material', function (Request $request): RedirectResponse {
             $datos = $request->validate([
