@@ -11,6 +11,7 @@ function hasDraft(form) {
     return Array.from(form.elements).some((field, index) => {
         const initial = original.elements[index];
         if (field.type === 'file') return field.files.length > 0;
+        if (field.matches('[data-recoleccion-fecha-campo]')) return field.value !== '';
         if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== initial.checked;
         if (field instanceof HTMLSelectElement) {
             return Array.from(field.options).some((option, position) => option.selected !== initial.options[position].selected);

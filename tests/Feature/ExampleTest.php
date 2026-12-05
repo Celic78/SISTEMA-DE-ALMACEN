@@ -820,16 +820,34 @@ class ExampleTest extends TestCase
         $material = ['id_material' => $bisagra->getKey(), 'cantidad' => 2];
         $herramienta = ['id_material' => $taladro->getKey(), 'cantidad' => 1];
 
+        config(['almacen.dias_inhabiles' => ['2026-12-08']]);
+        $preaviso = route('coordinacion.ordenes.preaviso', $orden);
+        $this->actingAs($coordinadora)->get(route('coordinacion.index'))->assertOk()
+            ->assertSee('data-recoleccion-calendario', false)->assertSee('2026-12-08');
+        foreach (['2026-12-03', '2026-12-05', '2026-12-06', '2026-12-08'] as $diaInvalido) {
+            $this->post($preaviso, [
+                'fecha_recoleccion' => $diaInvalido, 'hora_recoleccion' => '15:00', 'instrucciones' => 'Preparar material.',
+            ])->assertSessionHasErrors('recoleccion');
+        }
+        $this->post($preaviso, [
+            'fecha_recoleccion' => '2026-12-04', 'hora_recoleccion' => '14:00', 'instrucciones' => 'Preparar material.',
+        ])->assertSessionHasErrors('recoleccion');
+        $this->post($preaviso, [
+            'fecha_recoleccion' => '2026-12-04', 'hora_recoleccion' => '15:00', 'instrucciones' => 'Preparar material.',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
         $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()
             ->assertSee('Agregar otro artículo')
+            ->assertSee('2026-12-08')
             ->assertSeeInOrder(['data-material-dropdown', 'data-material-search', 'Materiales', 'Bisagra pesada', 'Herramientas', 'Taladro de mano'], false)
             ->assertSee('Lunes a viernes, de 07:00 a 19:00')
-            ->assertSee('type="date" name="fecha_recoleccion"', false)
+            ->assertSee('data-recoleccion-calendario', false)
             ->assertSee('type="time" name="hora_recoleccion"', false)
             ->assertDontSee('Ver más fechas')
             ->assertDontSee('37.00 pieza')->assertDontSee('37.00 disponibles');
         foreach ([
             ['2026-12-03', '18:00'],
+            ['2026-12-08', '10:00'],
             ['2026-12-04', '14:00'],
             ['2026-12-04', '19:01'],
             ['2026-12-05', '10:00'],

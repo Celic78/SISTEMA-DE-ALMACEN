@@ -41,24 +41,86 @@
     const hourText = minute => String(Math.floor(minute / 60)).padStart(2, '0')
         + ':' + String(minute % 60).padStart(2, '0');
 
+    const displayedMonths = new WeakMap();
+    const monthLabel = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+    const dateLabel = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', dateStyle: 'full' });
+
+    function unavailable(schedule, date, now) {
+        return date < now.date || isWeekend(date)
+            || JSON.parse(schedule.dataset.inhabiles).includes(date)
+            || (date === now.date && now.minute >= minuteOf(schedule.dataset.cierre));
+    }
+
+    function renderCalendar(schedule) {
+        const now = localNow(schedule);
+        const currentMonth = now.date.slice(0, 7) + '-01';
+        const calendar = schedule.querySelector('[data-recoleccion-calendario]');
+        const selected = schedule.querySelector('[name="fecha_recoleccion"]').value;
+        const month = new Date((displayedMonths.get(schedule) ?? (selected ? selected.slice(0, 7) + '-01' : currentMonth)) + 'T00:00:00Z');
+        const cursor = new Date(month);
+        const cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(day => {
+            const label = document.createElement('strong');
+            label.textContent = day;
+            return label;
+        });
+        const firstWeekday = (month.getUTCDay() + 6) % 7;
+        for (let blank = 0; blank < firstWeekday; blank += 1) cells.push(document.createElement('span'));
+
+        while (cursor.getUTCMonth() === month.getUTCMonth()) {
+            const day = document.createElement('button');
+            const date = cursor.toISOString().slice(0, 10);
+            day.type = 'button';
+            day.textContent = cursor.getUTCDate();
+            day.dataset.recoleccionDia = date;
+            day.disabled = unavailable(schedule, date, now);
+            day.setAttribute('aria-label', dateLabel.format(cursor));
+            day.setAttribute('aria-pressed', String(date === selected));
+            cells.push(day);
+            cursor.setUTCDate(cursor.getUTCDate() + 1);
+        }
+
+        calendar.querySelector('[data-recoleccion-titulo]').textContent = monthLabel.format(month);
+        calendar.querySelector('[data-recoleccion-mes="-1"]').disabled = month.toISOString().slice(0, 10) <= currentMonth;
+        calendar.querySelector('[data-recoleccion-dias]').replaceChildren(...cells);
+    }
+
     function updateSchedule(schedule) {
         const now = localNow(schedule);
-        const date = schedule.querySelector('[name="fecha_recoleccion"]');
+        const date = schedule.querySelector('[name="fecha_recoleccion"]').value;
         const time = schedule.querySelector('[name="hora_recoleccion"]');
-        const closing = minuteOf(schedule.dataset.cierre);
-        const firstDay = new Date(now.date + 'T00:00:00Z');
-        if (now.minute >= closing) firstDay.setUTCDate(firstDay.getUTCDate() + 1);
-        while (firstDay.getUTCDay() % 6 === 0) firstDay.setUTCDate(firstDay.getUTCDate() + 1);
-
-        date.min = firstDay.toISOString().slice(0, 10);
-        date.setCustomValidity(date.value && isWeekend(date.value) ? 'Selecciona un día de lunes a viernes.' : '');
-
         const opening = minuteOf(schedule.dataset.apertura);
-        const isToday = date.value === now.date && date.value >= date.min;
+        const isToday = date === now.date && !unavailable(schedule, date, now);
         time.min = hourText(isToday ? Math.max(opening, now.minute + 1) : opening);
     }
 
     document.addEventListener('click', event => {
+        const day = event.target.closest('[data-recoleccion-dia]');
+        const direction = event.target.closest('[data-recoleccion-mes]');
+        if (day || direction) {
+            const schedule = (day ?? direction).closest('[data-recoleccion]');
+            const calendar = schedule.querySelector('[data-recoleccion-calendario]');
+            const date = schedule.querySelector('[name="fecha_recoleccion"]');
+
+            if (direction) {
+                const shown = displayedMonths.get(schedule) ?? (date.value || localNow(schedule).date).slice(0, 7) + '-01';
+                const next = new Date(shown + 'T00:00:00Z');
+                next.setUTCMonth(next.getUTCMonth() + Number(direction.dataset.recoleccionMes));
+                displayedMonths.set(schedule, next.toISOString().slice(0, 10));
+                renderCalendar(schedule);
+            } else if (!unavailable(schedule, day.dataset.recoleccionDia, localNow(schedule))) {
+                date.value = day.dataset.recoleccionDia;
+                date.dispatchEvent(new Event('change', { bubbles: true }));
+                calendar.querySelector('[data-recoleccion-fecha]').textContent = day.getAttribute('aria-label');
+                schedule.querySelector('[data-recoleccion-error]').textContent = '';
+                calendar.open = false;
+                calendar.querySelector('summary').focus();
+                updateSchedule(schedule);
+            } else {
+                renderCalendar(schedule);
+            }
+            return;
+        }
+
         const option = event.target.closest('[data-material-option]');
         if (option) {
             const dropdown = option.closest('[data-material-dropdown]');
@@ -106,6 +168,10 @@
 
     document.addEventListener('toggle', event => {
         const dropdown = event.target;
+        if (dropdown.matches('[data-recoleccion-calendario]') && dropdown.open) {
+            renderCalendar(dropdown.closest('[data-recoleccion]'));
+            return;
+        }
         if (!dropdown.matches('[data-material-dropdown]') || !dropdown.open) return;
 
         const search = dropdown.querySelector('[data-material-search]');
@@ -130,30 +196,33 @@
         }
     });
 
-    function updateOnEdit(event) {
-        if (event.target.matches('[name="fecha_recoleccion"], [name="hora_recoleccion"]')) {
+    document.addEventListener('focusin', event => {
+        if (event.target.matches('[name="hora_recoleccion"]')) {
             updateSchedule(event.target.closest('[data-recoleccion]'));
         }
-    }
-
-    document.addEventListener('focusin', updateOnEdit);
-    document.addEventListener('input', updateOnEdit);
-    document.addEventListener('change', updateOnEdit);
+    });
 
     document.addEventListener('submit', event => {
         if (!event.submitter?.matches('[data-envia-requisicion]')) return;
 
         const schedule = event.target.querySelector('[data-recoleccion]');
-        updateSchedule(schedule);
-        for (const field of schedule.querySelectorAll('input')) {
-            const required = field.required;
-            field.required = true;
-            const valid = field.reportValidity();
-            field.required = required;
-            if (!valid) {
-                event.preventDefault();
-                return;
-            }
+        const date = schedule.querySelector('[name="fecha_recoleccion"]').value;
+        const calendar = schedule.querySelector('[data-recoleccion-calendario]');
+        if (!date || unavailable(schedule, date, localNow(schedule))) {
+            event.preventDefault();
+            schedule.querySelector('[data-recoleccion-error]').textContent = 'Selecciona un día hábil disponible.';
+            calendar.open = true;
+            renderCalendar(schedule);
+            calendar.querySelector('summary').focus();
+            return;
         }
+
+        updateSchedule(schedule);
+        const time = schedule.querySelector('[name="hora_recoleccion"]');
+        const required = time.required;
+        time.required = true;
+        const valid = time.reportValidity();
+        time.required = required;
+        if (!valid) event.preventDefault();
     });
 })();

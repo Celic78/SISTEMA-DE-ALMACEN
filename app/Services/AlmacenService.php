@@ -30,6 +30,7 @@ class AlmacenService
         $hora = $momento->format('H:i');
 
         return $momento->isWeekday()
+            && ! in_array($momento->toDateString(), config('almacen.dias_inhabiles', []), true)
             && $hora >= self::HORA_APERTURA_RECOLECCION
             && $hora <= self::HORA_CIERRE_RECOLECCION
             && $momento->isAfter(now(self::ZONA_RECOLECCION));

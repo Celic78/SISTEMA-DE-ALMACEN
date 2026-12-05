@@ -106,5 +106,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-materiales.js').'?v=4' }}" defer></script>
+    <script src="{{ asset('mantresc-materiales.js').'?v=6' }}" defer></script>
 @endpush

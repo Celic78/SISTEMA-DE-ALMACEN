@@ -10,6 +10,7 @@ use App\Controllers\UbicacionController;
 use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\EvidenciaController;
 use App\Http\Middleware\RequirePersonalPassword;
+use App\Http\Requests\AgendaRecoleccionRequest;
 use App\Models\BitacoraSistema;
 use App\Models\CategoriaSolicitud;
 use App\Models\Existencia;
@@ -257,13 +258,12 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
             return back()->with('status', 'Orden reasignada. Se conservó el avance.');
         })->name('coordinacion.ordenes.reasignar');
 
-        Route::post('/coordinacion/ordenes/{orden}/preaviso', function (Request $request, OrdenTrabajo $orden, AlmacenService $almacen): RedirectResponse {
+        Route::post('/coordinacion/ordenes/{orden}/preaviso', function (AgendaRecoleccionRequest $request, OrdenTrabajo $orden, AlmacenService $almacen): RedirectResponse {
             $datos = $request->validate([
-                'recoleccion' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'],
                 'instrucciones' => ['required', 'string', 'max:500'],
             ]);
             abort_unless($orden->tecnico !== null && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true), 409);
-            $almacen->registrarPreavisoCoordinacion($orden, $request->user(), $datos['recoleccion'], $datos['instrucciones']);
+            $almacen->registrarPreavisoCoordinacion($orden, $request->user(), $request->momento(), $datos['instrucciones']);
 
             return back()->with('status', 'Preaviso enviado a Almacén.');
         })->name('coordinacion.ordenes.preaviso');
@@ -395,15 +395,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
 
     Route::middleware('role:Tecnico')->group(function (): void {
         Route::get('/cuadrillas', [TecnicoController::class, 'misOrdenes'])->name('cuadrillas.index');
-        Route::post('/tecnico/ordenes/{orden}/material', function (Request $request, OrdenTrabajo $orden, TecnicoService $tecnicoService, AlmacenService $almacen): RedirectResponse {
-            if ($request->hasAny(['fecha_recoleccion', 'hora_recoleccion'])) {
-                $agenda = $request->validate([
-                    'fecha_recoleccion' => ['required', 'date_format:Y-m-d'],
-                    'hora_recoleccion' => ['required', 'date_format:H:i'],
-                ]);
-                $request->merge(['recoleccion' => $agenda['fecha_recoleccion'].'T'.$agenda['hora_recoleccion']]);
-            }
-
+        Route::post('/tecnico/ordenes/{orden}/material', function (AgendaRecoleccionRequest $request, OrdenTrabajo $orden, TecnicoService $tecnicoService): RedirectResponse {
             $porLista = $request->has('insumos');
             $reglas = $porLista
                 ? [
@@ -417,22 +409,16 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     'cantidad' => ['required', 'numeric', 'min:0.01', 'max:999999'],
                 ];
             $datos = $request->validate($reglas + [
-                'recoleccion' => ['required', 'date_format:Y-m-d\TH:i'],
                 'nota' => ['nullable', 'string', 'max:500'],
             ]);
-            $recoleccion = Carbon::createFromFormat('!Y-m-d\TH:i', $datos['recoleccion'], AlmacenService::ZONA_RECOLECCION);
-            if (! $almacen->admiteRecoleccionEn($recoleccion)) {
-                throw ValidationException::withMessages([
-                    'recoleccion' => 'Elige una fecha y hora futura, de lunes a viernes entre las 07:00 y las 19:00.',
-                ]);
-            }
+            $recoleccion = $request->momento()->format('Y-m-d\TH:i');
 
             $insumos = $porLista ? $datos['insumos'] : [['id_material' => $datos['id_material'], 'cantidad' => $datos['cantidad']]];
             $cantidades = collect($insumos)->mapWithKeys(fn (array $insumo): array => [
                 (int) $insumo['id_material'] => round((float) $insumo['cantidad'], 2),
             ]);
 
-            DB::transaction(function () use ($datos, $cantidades, $porLista, $orden, $request, $tecnicoService): void {
+            DB::transaction(function () use ($datos, $cantidades, $porLista, $orden, $request, $tecnicoService, $recoleccion): void {
                 $orden = OrdenTrabajo::whereKey($orden->getKey())->lockForUpdate()->firstOrFail();
                 abort_unless((int) $orden->id_tecnico === (int) $request->user()->getKey()
                     && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true), 403);
@@ -486,7 +472,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                         'descripcion' => json_encode([
                             'id_orden' => $orden->getKey(),
                             'reservada' => true,
-                            'fecha_estimada_recoleccion' => $datos['recoleccion'],
+                            'fecha_estimada_recoleccion' => $recoleccion,
                             'instrucciones' => $datos['nota'] ?? null,
                             'insumos' => [[
                                 'id_material' => $materialId,
