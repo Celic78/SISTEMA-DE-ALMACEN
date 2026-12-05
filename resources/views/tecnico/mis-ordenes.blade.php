@@ -44,7 +44,7 @@
                             <label class="technical-order-estimate">Tiempo estimado (horas)
                                 <input class="block w-full rounded border p-2" name="horas_estimadas_sla" type="number" min="1" max="168" required>
                             </label>
-                            <div><button class="button button-primary" type="submit">Aceptar sin material</button></div>
+                            <div><button class="button button-primary" type="submit" formnovalidate>Aceptar sin material</button></div>
                             <details class="technical-order-material">
                                 <summary>Solicitar material al aceptar</summary>
                                 @if ($materiales->isEmpty())
@@ -106,5 +106,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-materiales.js').'?v=3' }}" defer></script>
+    <script src="{{ asset('mantresc-materiales.js').'?v=4' }}" defer></script>
 @endpush

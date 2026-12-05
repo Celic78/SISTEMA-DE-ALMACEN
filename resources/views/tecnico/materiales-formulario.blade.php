@@ -10,20 +10,21 @@
         $zona = \App\Services\AlmacenService::ZONA_RECOLECCION;
         $apertura = \App\Services\AlmacenService::HORA_APERTURA_RECOLECCION;
         $cierre = \App\Services\AlmacenService::HORA_CIERRE_RECOLECCION;
+        $ahora = now($zona);
+        $primerDia = $ahora->isWeekend() || $ahora->format('H:i') >= $cierre
+            ? $ahora->copy()->nextWeekday()
+            : $ahora;
     @endphp
-    <div class="material-request-schedule" data-recoleccion data-reloj="{{ now($zona)->getTimestampMs() }}"
+    <div class="material-request-schedule" data-recoleccion data-reloj="{{ $ahora->getTimestampMs() }}"
         data-zona="{{ $zona }}" data-apertura="{{ $apertura }}" data-cierre="{{ $cierre }}">
         <label>Fecha de recolección
-            <select class="block rounded border p-2" name="fecha_recoleccion" @required($materialObligatorio)>
-                <option value="">Selecciona una fecha</option>
-            </select>
+            <input class="block rounded border p-2" type="date" name="fecha_recoleccion"
+                min="{{ $primerDia->toDateString() }}" @required($materialObligatorio)>
         </label>
         <label>Hora de recolección
-            <select class="block rounded border p-2" name="hora_recoleccion" @required($materialObligatorio)>
-                <option value="">Selecciona una fecha primero</option>
-            </select>
+            <input class="block rounded border p-2" type="time" name="hora_recoleccion"
+                min="{{ $apertura }}" max="{{ $cierre }}" @required($materialObligatorio)>
         </label>
-        <button type="button" class="button button-secondary" data-recoleccion-mas>Ver más fechas</button>
         <small>Lunes a viernes, de {{ $apertura }} a {{ $cierre }} (centro de México).</small>
     </div>
     <label class="material-request-note">Nota para Almacén (opcional) <input class="block rounded border p-2" name="nota" maxlength="500"></label>

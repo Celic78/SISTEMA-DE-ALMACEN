@@ -824,6 +824,9 @@ class ExampleTest extends TestCase
             ->assertSee('Agregar otro artículo')
             ->assertSeeInOrder(['data-material-dropdown', 'data-material-search', 'Materiales', 'Bisagra pesada', 'Herramientas', 'Taladro de mano'], false)
             ->assertSee('Lunes a viernes, de 07:00 a 19:00')
+            ->assertSee('type="date" name="fecha_recoleccion"', false)
+            ->assertSee('type="time" name="hora_recoleccion"', false)
+            ->assertDontSee('Ver más fechas')
             ->assertDontSee('37.00 pieza')->assertDontSee('37.00 disponibles');
         foreach ([
             ['2026-12-03', '18:00'],
