@@ -793,6 +793,66 @@ class ExampleTest extends TestCase
             ->assertSee('Reporte desactivado')->assertSee($motivo);
     }
 
+    public function test_technician_requests_materials_and_tools_together_without_seeing_stock(): void
+    {
+        $this->travelTo(now('America/Mexico_City')->setDate(2026, 12, 4)->setTime(14, 0));
+        $this->seed();
+        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
+        $tecnico = User::where('email_tipo', 'tecnico')->firstOrFail();
+        $almacenista = User::where('email_tipo', 'almacen')->firstOrFail();
+        $bisagra = SeccionAlmacen::where('nombre_seccion', 'Insumos')->firstOrFail()->materiales()
+            ->create(['nombre_material' => 'Bisagra pesada', 'unidad_medida' => 'pieza']);
+        $taladro = SeccionAlmacen::where('nombre_seccion', 'Herramientas')->firstOrFail()->materiales()
+            ->create(['nombre_material' => 'Taladro de mano', 'unidad_medida' => 'pieza']);
+        foreach ([$bisagra, $taladro] as $articulo) {
+            $articulo->existencia()->create(['cantidad_disponible' => 37, 'stock_minimo' => 0]);
+        }
+        $solicitud = app(SolicitudService::class)->crearSolicitud([
+            'ubicacion_libre' => 'Laboratorio 3',
+            'id_categoria' => CategoriaSolicitud::firstOrFail()->getKey(),
+            'descripcion_falla' => 'Se debe reparar la puerta del laboratorio.',
+        ], $coordinadora);
+        $orden = $solicitud->ordenTrabajo;
+        app(CoordinacionService::class)->asignarTecnicoAOrden($orden, $tecnico, $coordinadora);
+
+        $url = route('cuadrillas.material', $orden);
+        $datos = ['fecha_recoleccion' => '2026-12-04', 'hora_recoleccion' => '14:01', 'horas_estimadas_sla' => 3];
+        $material = ['id_material' => $bisagra->getKey(), 'cantidad' => 2];
+        $herramienta = ['id_material' => $taladro->getKey(), 'cantidad' => 1];
+
+        $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()
+            ->assertSee('Agregar otro artículo')
+            ->assertSeeInOrder(['data-material-dropdown', 'data-material-search', 'Materiales', 'Bisagra pesada', 'Herramientas', 'Taladro de mano'], false)
+            ->assertSee('Lunes a viernes, de 07:00 a 19:00')
+            ->assertDontSee('37.00 pieza')->assertDontSee('37.00 disponibles');
+        foreach ([
+            ['2026-12-03', '18:00'],
+            ['2026-12-04', '14:00'],
+            ['2026-12-04', '19:01'],
+            ['2026-12-05', '10:00'],
+            ['2026-12-06', '10:00'],
+            ['2026-12-07', '06:59'],
+        ] as [$fecha, $hora]) {
+            $this->post($url, array_replace($datos + ['insumos' => [$material, $herramienta]], [
+                'fecha_recoleccion' => $fecha, 'hora_recoleccion' => $hora,
+            ]))->assertSessionHasErrors('recoleccion');
+        }
+        $this->post($url, $datos + ['insumos' => [$material, $material]])->assertSessionHasErrors();
+        $this->post($url, $datos + ['insumos' => [$material, array_replace($herramienta, ['cantidad' => 38])]])
+            ->assertSessionHasErrors('insumos');
+        $this->assertEquals(0, $bisagra->existencia()->firstOrFail()->cantidad_reservada);
+        $this->assertSame('asignada', $orden->refresh()->estado);
+
+        $this->post($url, $datos + ['insumos' => [$material, $herramienta]])->assertSessionHasNoErrors();
+        $this->assertSame('en_proceso', $orden->refresh()->estado);
+        $this->assertEquals(2, $bisagra->existencia()->firstOrFail()->cantidad_reservada);
+        $this->assertEquals(1, $taladro->existencia()->firstOrFail()->cantidad_reservada);
+        $registros = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')->get();
+        $this->assertCount(2, $registros);
+        $this->actingAs($almacenista)->get(route('almacen.requisiciones'))->assertOk()
+            ->assertSee('Bisagra pesada')->assertSee('Taladro de mano');
+    }
+
     public function test_material_can_be_reserved_dispatched_once_and_partially_returned(): void
     {
         $this->seed();
@@ -821,7 +881,7 @@ class ExampleTest extends TestCase
         $requisicion = [
             'id_material' => $material->getKey(),
             'cantidad' => 4,
-            'recoleccion' => now()->addDay()->format('Y-m-d\TH:i'),
+            'recoleccion' => now('America/Mexico_City')->nextWeekday()->setTime(10, 0)->format('Y-m-d\TH:i'),
             'horas_estimadas_sla' => 3,
         ];
 

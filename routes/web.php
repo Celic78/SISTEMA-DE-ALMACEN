@@ -395,14 +395,44 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
 
     Route::middleware('role:Tecnico')->group(function (): void {
         Route::get('/cuadrillas', [TecnicoController::class, 'misOrdenes'])->name('cuadrillas.index');
-        Route::post('/tecnico/ordenes/{orden}/material', function (Request $request, OrdenTrabajo $orden, TecnicoService $tecnicoService): RedirectResponse {
-            $datos = $request->validate([
-                'id_material' => ['required', 'integer', 'exists:materiales,id_material'],
-                'cantidad' => ['required', 'numeric', 'min:0.01', 'max:999999'],
-                'recoleccion' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'],
+        Route::post('/tecnico/ordenes/{orden}/material', function (Request $request, OrdenTrabajo $orden, TecnicoService $tecnicoService, AlmacenService $almacen): RedirectResponse {
+            if ($request->hasAny(['fecha_recoleccion', 'hora_recoleccion'])) {
+                $agenda = $request->validate([
+                    'fecha_recoleccion' => ['required', 'date_format:Y-m-d'],
+                    'hora_recoleccion' => ['required', 'date_format:H:i'],
+                ]);
+                $request->merge(['recoleccion' => $agenda['fecha_recoleccion'].'T'.$agenda['hora_recoleccion']]);
+            }
+
+            $porLista = $request->has('insumos');
+            $reglas = $porLista
+                ? [
+                    'insumos' => ['required', 'array', 'min:1', 'max:15'],
+                    'insumos.*' => ['required', 'array:id_material,cantidad'],
+                    'insumos.*.id_material' => ['required', 'integer', 'distinct', 'exists:materiales,id_material'],
+                    'insumos.*.cantidad' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999'],
+                ]
+                : [
+                    'id_material' => ['required', 'integer', 'exists:materiales,id_material'],
+                    'cantidad' => ['required', 'numeric', 'min:0.01', 'max:999999'],
+                ];
+            $datos = $request->validate($reglas + [
+                'recoleccion' => ['required', 'date_format:Y-m-d\TH:i'],
                 'nota' => ['nullable', 'string', 'max:500'],
             ]);
-            DB::transaction(function () use ($datos, $orden, $request, $tecnicoService): void {
+            $recoleccion = Carbon::createFromFormat('!Y-m-d\TH:i', $datos['recoleccion'], AlmacenService::ZONA_RECOLECCION);
+            if (! $almacen->admiteRecoleccionEn($recoleccion)) {
+                throw ValidationException::withMessages([
+                    'recoleccion' => 'Elige una fecha y hora futura, de lunes a viernes entre las 07:00 y las 19:00.',
+                ]);
+            }
+
+            $insumos = $porLista ? $datos['insumos'] : [['id_material' => $datos['id_material'], 'cantidad' => $datos['cantidad']]];
+            $cantidades = collect($insumos)->mapWithKeys(fn (array $insumo): array => [
+                (int) $insumo['id_material'] => round((float) $insumo['cantidad'], 2),
+            ]);
+
+            DB::transaction(function () use ($datos, $cantidades, $porLista, $orden, $request, $tecnicoService): void {
                 $orden = OrdenTrabajo::whereKey($orden->getKey())->lockForUpdate()->firstOrFail();
                 abort_unless((int) $orden->id_tecnico === (int) $request->user()->getKey()
                     && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true), 403);
@@ -413,7 +443,6 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     $estimacion = $request->validate(['horas_estimadas_sla' => ['required', 'integer', 'min:1', 'max:168']]);
                 }
 
-                $materialId = (int) $datos['id_material'];
                 $pendientes = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')
                     ->whereIn('descripcion->id_orden', [$orden->getKey(), (string) $orden->getKey()])
                     ->cursor();
@@ -425,38 +454,49 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                         continue;
                     }
 
-                    if (collect($detalle['insumos'] ?? [])->contains(fn (array $insumo): bool => (int) $insumo['id_material'] === $materialId)) {
-                        throw ValidationException::withMessages(['id_material' => 'Ya existe una requisición pendiente de este material para la orden.']);
+                    if (collect($detalle['insumos'] ?? [])->contains(fn (array $insumo): bool => $cantidades->has((int) $insumo['id_material']))) {
+                        throw ValidationException::withMessages([
+                            $porLista ? 'insumos' : 'id_material' => 'Ya existe una requisición pendiente de este material para la orden.',
+                        ]);
                     }
                 }
 
-                $cantidad = round((float) $datos['cantidad'], 2);
-                $existencia = Existencia::where('id_material', $materialId)->lockForUpdate()->first();
-                if ($existencia === null || round((float) $existencia->cantidad_disponible - (float) $existencia->cantidad_reservada, 2) < $cantidad) {
-                    throw ValidationException::withMessages(['cantidad' => 'La cantidad solicitada supera el stock libre.']);
+                $existencias = Existencia::whereIn('id_material', $cantidades->keys())->orderBy('id_material')
+                    ->lockForUpdate()->get()->keyBy('id_material');
+                $materiales = Material::whereKey($cantidades->keys()->all())->pluck('nombre_material', 'id_material');
+
+                foreach ($cantidades as $materialId => $cantidad) {
+                    $existencia = $existencias->get($materialId);
+                    if ($existencia === null || round((float) $existencia->cantidad_disponible - (float) $existencia->cantidad_reservada, 2) < $cantidad) {
+                        throw ValidationException::withMessages([
+                            $porLista ? 'insumos' : 'cantidad' => 'Almacén no pudo reservar todos los artículos solicitados. Revisa tu solicitud o consulta con Almacén.',
+                        ]);
+                    }
                 }
+
                 if ($porAceptar) {
                     $tecnicoService->iniciarOrdenConCompromiso($orden, $request->user(), (int) $estimacion['horas_estimadas_sla']);
                 }
 
-                $existencia->increment('cantidad_reservada', $cantidad);
-
-                BitacoraSistema::create([
-                    'id_usuario' => $request->user()->getKey(),
-                    'accion' => 'REQUISICION_MATERIALES_ALMACEN',
-                    'descripcion' => json_encode([
-                        'id_orden' => $orden->getKey(),
-                        'reservada' => true,
-                        'fecha_estimada_recoleccion' => $datos['recoleccion'],
-                        'instrucciones' => $datos['nota'] ?? null,
-                        'insumos' => [[
-                            'id_material' => $materialId,
-                            'nombre' => Material::findOrFail($materialId)->nombre_material,
-                            'cantidad' => $cantidad,
-                        ]],
-                    ], JSON_THROW_ON_ERROR),
-                    'fecha' => now(),
-                ]);
+                foreach ($cantidades as $materialId => $cantidad) {
+                    $existencias->get($materialId)->increment('cantidad_reservada', $cantidad);
+                    BitacoraSistema::create([
+                        'id_usuario' => $request->user()->getKey(),
+                        'accion' => 'REQUISICION_MATERIALES_ALMACEN',
+                        'descripcion' => json_encode([
+                            'id_orden' => $orden->getKey(),
+                            'reservada' => true,
+                            'fecha_estimada_recoleccion' => $datos['recoleccion'],
+                            'instrucciones' => $datos['nota'] ?? null,
+                            'insumos' => [[
+                                'id_material' => $materialId,
+                                'nombre' => $materiales->get($materialId),
+                                'cantidad' => $cantidad,
+                            ]],
+                        ], JSON_THROW_ON_ERROR),
+                        'fecha' => now(),
+                    ]);
+                }
             });
 
             return redirect()->route('cuadrillas.index', ['estado' => 'proceso'])->with('status', 'Solicitud enviada a Almacén.');

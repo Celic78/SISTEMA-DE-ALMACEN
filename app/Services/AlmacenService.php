@@ -19,6 +19,22 @@ use Illuminate\Support\Facades\DB;
 
 class AlmacenService
 {
+    public const ZONA_RECOLECCION = 'America/Mexico_City';
+
+    public const HORA_APERTURA_RECOLECCION = '07:00';
+
+    public const HORA_CIERRE_RECOLECCION = '19:00';
+
+    public function admiteRecoleccionEn(Carbon $momento): bool
+    {
+        $hora = $momento->format('H:i');
+
+        return $momento->isWeekday()
+            && $hora >= self::HORA_APERTURA_RECOLECCION
+            && $hora <= self::HORA_CIERRE_RECOLECCION
+            && $momento->isAfter(now(self::ZONA_RECOLECCION));
+    }
+
     public function registrarSalidaInventario(Material $material, float $cantidad, User $usuario, string $motivo, ?string $prestadoA): void
     {
         DB::transaction(function () use ($material, $cantidad, $usuario, $motivo, $prestadoA): void {

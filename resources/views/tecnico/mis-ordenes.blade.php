@@ -48,10 +48,10 @@
                             <details class="technical-order-material">
                                 <summary>Solicitar material al aceptar</summary>
                                 @if ($materiales->isEmpty())
-                                    <p>Almacén todavía no tiene materiales con stock libre.</p>
+                                    <p>Almacén todavía no ha registrado artículos en el catálogo.</p>
                                 @else
                                     @include('tecnico.materiales-formulario', ['materialObligatorio' => false])
-                                    <button type="submit" class="button button-secondary" formaction="{{ route('cuadrillas.material', $orden) }}">Aceptar y enviar solicitud a Almacén</button>
+                                    <button type="submit" class="button button-secondary" data-envia-requisicion formaction="{{ route('cuadrillas.material', $orden) }}">Aceptar y enviar solicitud a Almacén</button>
                                 @endif
                             </details>
                         </form>
@@ -82,12 +82,12 @@
                     <details class="technical-order-material mt-3">
                         <summary>Solicitar material</summary>
                         @if ($materiales->isEmpty())
-                            <p>Almacén todavía no tiene materiales con stock libre.</p>
+                            <p>Almacén todavía no ha registrado artículos en el catálogo.</p>
                         @else
                             <form method="POST" action="{{ route('cuadrillas.material', $orden) }}">
                                 @csrf
                                 @include('tecnico.materiales-formulario', ['materialObligatorio' => true])
-                                <button type="submit" class="button button-secondary">Enviar solicitud a Almacén</button>
+                                <button type="submit" class="button button-secondary" data-envia-requisicion>Enviar solicitud a Almacén</button>
                             </form>
                         @endif
                     </details>
@@ -106,5 +106,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-materiales.js') }}" defer></script>
+    <script src="{{ asset('mantresc-materiales.js').'?v=3' }}" defer></script>
 @endpush
