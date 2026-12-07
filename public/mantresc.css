@@ -526,9 +526,46 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
 @media (max-width: 900px) {
     .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .workspace-sidebar { padding: .75rem 1rem; border-right: 0; border-bottom: 1px solid var(--dark-teal); gap: .9rem; }
+    .workspace-sidebar-header { flex-wrap: wrap; }
+    .workspace-sidebar-header .brand-mark { width: 3.25rem; height: 3.25rem; }
+    .workspace-sidebar-header .workspace-topbar {
+        flex: 0 0 100%;
+        margin: 0;
+        padding: .6rem 0 0;
+        border: 0;
+        border-top: 1px solid var(--air-force-blue);
+        border-radius: 0;
+        box-shadow: none;
+    }
     .workspace-sidebar nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     .workspace-sidebar nav a { display: flex; align-items: center; min-height: 2.75rem; }
     .workspace-controls { margin-top: 0; }
+
+    .workspace-drawer {
+        position: fixed;
+        inset: 0 auto 0 0;
+        margin: 0;
+        width: min(19rem, 88vw);
+        max-width: none;
+        height: 100dvh;
+        max-height: 100dvh;
+        padding: 1rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--ink-black);
+        color: var(--beige);
+        border: 0;
+        border-inline-end: 1px solid var(--air-force-blue);
+    }
+    .workspace-drawer::backdrop { background: rgb(1 22 30 / 65%); }
+    .workspace-drawer-close {
+        margin-bottom: .75rem;
+        color: var(--beige);
+        background: var(--dark-teal);
+        border-color: var(--air-force-blue);
+    }
+    .workspace-drawer nav { grid-template-columns: minmax(0, 1fr); }
+    .workspace-body:has(.workspace-drawer[open]) { overflow: hidden; }
 }
 
 @media (max-width: 760px) {

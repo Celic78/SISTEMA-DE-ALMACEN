@@ -148,7 +148,8 @@ class ExampleTest extends TestCase
             $url = route('almacen.index', ['categoria' => $clave]);
             $this->get($url)->assertOk()->assertSee($categoria['etiqueta'])
                 ->assertSee('Agregar material')->assertSee('Eliminar material')
-                ->assertSee('aria-controls="workspace-menu"', false)
+                ->assertSee('aria-controls="workspace-drawer"', false)
+                ->assertSee('<dialog class="workspace-drawer"', false)
                 ->assertDontSee('warehouse-sidebar', false)
                 ->assertDontSee('Papelería')
                 ->assertDontSee($almacenista->email)

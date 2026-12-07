@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Panel') · SIRE-M</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=ordenes-1' }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=menu-lateral-1' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
 </head>
@@ -38,7 +38,7 @@
                         <small class="workspace-role-label">{{ $rolPerfil }}</small>
                     </span>
                 </div>
-                <button class="button workspace-menu-toggle" type="button" aria-controls="workspace-menu" aria-expanded="true" hidden>Menú</button>
+                <button class="button workspace-menu-toggle" type="button" aria-controls="workspace-drawer" aria-haspopup="dialog" aria-expanded="false" hidden>Menú</button>
             </div>
             <div class="workspace-menu" id="workspace-menu">
                 <nav aria-label="Módulos">
@@ -72,6 +72,9 @@
                     </form>
                 </div>
             </div>
+            <dialog class="workspace-drawer" id="workspace-drawer" aria-label="Menú de módulos">
+                <button class="button workspace-drawer-close" type="button" autofocus>Cerrar menú</button>
+            </dialog>
         </aside>
         <main class="workspace-content">
             <header class="workspace-topbar">
@@ -125,7 +128,7 @@
             @yield('content')
         </main>
     </div>
-    <script src="{{ asset('mantresc-menu.js') }}" defer></script>
+    <script src="{{ asset('mantresc-menu.js').'?v=menu-lateral-1' }}" defer></script>
     <script src="{{ asset('mantresc-visor.js') }}" defer></script>
     <script type="module" src="{{ asset('mantresc-live.js').'?v=3' }}"></script>
     @stack('scripts')
