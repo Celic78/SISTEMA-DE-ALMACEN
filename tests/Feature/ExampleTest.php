@@ -293,7 +293,7 @@ class ExampleTest extends TestCase
             'id_espacio' => $aula->getKey(),
             'id_categoria' => CategoriaSolicitud::firstOrFail()->getKey(),
             'descripcion_falla' => 'La puerta del aula no cierra correctamente.',
-            'fecha_hallazgo' => $hoy->copy()->subDays(7)->format('Y-m-d').'T07:00',
+            'fecha_hallazgo' => $hoy->format('Y-m-d').'T07:00',
         ];
 
         $this->actingAs($alumna)->get(route('reportes.create'))->assertOk()
@@ -306,7 +306,7 @@ class ExampleTest extends TestCase
             ->assertSee('name="hora_hallazgo"', false)
             ->assertSee('max="13:20"', false)
             ->assertDontSee('name="id_categoria"', false);
-        foreach ([$hoy->copy()->subDays(8), $hoy->copy()->addDays(2)] as $fechaInvalida) {
+        foreach ([$hoy->copy()->subDay(), $hoy->copy()->addDay()] as $fechaInvalida) {
             $this->post(route('reportes.store'), array_replace($datos, [
                 'fecha_hallazgo' => $fechaInvalida->format('Y-m-d').'T12:00',
                 'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
@@ -325,7 +325,7 @@ class ExampleTest extends TestCase
         }
         $this->assertDatabaseCount('solicitudes', 0);
         $this->post(route('reportes.store'), array_replace($datos, [
-            'fecha_hallazgo' => $hoy->copy()->subDays(7)->toDateString(),
+            'fecha_hallazgo' => $hoy->toDateString(),
             'hora_hallazgo' => '07:00',
             'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
         ]))->assertSessionHasNoErrors()->assertRedirect(route('reportes.index'));
@@ -438,6 +438,7 @@ class ExampleTest extends TestCase
 
     public function test_report_uses_the_selected_inventory_unit_or_an_unlisted_item(): void
     {
+        $this->travelTo(now('America/Mexico_City')->setTime(13, 0));
         $this->seed();
         Storage::fake('local');
         $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
@@ -451,7 +452,7 @@ class ExampleTest extends TestCase
         $datos = [
             'id_edificio' => $edificio->getKey(),
             'id_espacio' => $aula->getKey(),
-            'fecha_hallazgo' => now('America/Mexico_City')->subDay()->format('Y-m-d').'T10:00',
+            'fecha_hallazgo' => now('America/Mexico_City')->format('Y-m-d').'T10:00',
             'descripcion_falla' => 'El pupitre tiene la cubierta floja.',
         ];
 

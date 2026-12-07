@@ -17,8 +17,6 @@ use Illuminate\Validation\ValidationException;
 
 class ReporteController extends Controller
 {
-    private const DIAS_DE_ANTIGUEDAD = 7;
-
     private const HORA_MINIMA = '07:00';
 
     private const HORA_MAXIMA = '19:00';
@@ -44,7 +42,6 @@ class ReporteController extends Controller
 
         return view('reportes.crear', [
             'momentoDelReporte' => $momentoDelReporte,
-            'fechaMinima' => $momentoDelReporte->copy()->subDays(self::DIAS_DE_ANTIGUEDAD),
             'edificios' => $edificios,
             'horaMinima' => self::HORA_MINIMA,
             'horaMaxima' => self::HORA_MAXIMA,
@@ -85,9 +82,9 @@ class ReporteController extends Controller
 
         $hoy = now('America/Mexico_City');
         $dia = substr($datos['fecha_hallazgo'], 0, 10);
-        if ($dia < $hoy->copy()->subDays(self::DIAS_DE_ANTIGUEDAD)->toDateString() || $dia > $hoy->toDateString()) {
+        if ($dia !== $hoy->toDateString()) {
             throw ValidationException::withMessages([
-                'fecha_hallazgo' => 'Selecciona hoy o uno de los siete días anteriores.',
+                'fecha_hallazgo' => 'Solo puedes reportar hallazgos del día actual.',
             ]);
         }
 

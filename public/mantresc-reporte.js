@@ -133,9 +133,15 @@
         const sinHorasHoy = hoy && horaActual < apertura;
 
         horaHallazgo.max = hoy && horaActual < cierre ? (sinHorasHoy ? apertura : horaActual) : cierre;
-        horaHallazgo.setCustomValidity(sinHorasHoy ? 'El horario de hoy empieza a las 07:00. Selecciona un día anterior si corresponde.' : '');
+        if (!hoy) {
+            const mensaje = 'La fecha cambió. Recarga la página para reportar el día actual.';
+            horaHallazgo.setCustomValidity(mensaje);
+            document.getElementById('limite-hora-hallazgo').textContent = mensaje;
+            return;
+        }
+        horaHallazgo.setCustomValidity(sinHorasHoy ? 'El horario de hoy empieza a las 07:00. Podrás registrar un reporte a partir de esa hora.' : '');
         document.getElementById('limite-hora-hallazgo').textContent = sinHorasHoy
-            ? 'El horario de hoy empieza a las 07:00. Selecciona un día anterior si corresponde.'
+            ? 'El horario de hoy empieza a las 07:00. Podrás registrar un reporte a partir de esa hora.'
             : (hoy ? 'Para hoy, la última hora disponible es ' + horaHallazgo.max + '.' : '');
     }
 
