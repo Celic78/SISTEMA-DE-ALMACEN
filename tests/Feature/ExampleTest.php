@@ -19,6 +19,7 @@ use Database\Seeders\InventarioDemoSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -198,6 +199,62 @@ class ExampleTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'ana.torres@alumno.mx']);
     }
 
+    public function test_public_registration_accepts_only_thirty_requests_per_mexico_city_day(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $ahora = now('America/Mexico_City')->setDate(2026, 12, 7)->setTime(23, 59);
+        $this->travelTo($ahora);
+        $datos = [
+            'nombres' => 'Ana', 'apellido_paterno' => 'Torres', 'apellido_materno' => 'Reyes',
+            'password' => 'AccesoSeguro43!', 'password_confirmation' => 'AccesoSeguro43!',
+        ];
+
+        for ($indice = 0; $indice < 30; $indice++) {
+            $email = 'solicitud.'.chr(97 + intdiv($indice, 26)).chr(97 + $indice % 26).'@alumno.mx';
+            $this->post(route('register.store'), $datos + ['email' => $email])->assertSessionHasNoErrors()
+                ->assertRedirect(route('login'));
+        }
+
+        User::where('email', 'solicitud.aa@alumno.mx')->update(['estado_registro' => 'aprobado']);
+        $siguiente = $datos + ['email' => 'solicitud.extra@alumno.mx'];
+        $this->post(route('register.store'), $siguiente)->assertSessionHasErrors([
+            'email' => 'Se alcanzó el límite diario de 30 solicitudes de cuenta. Intenta mañana.',
+        ]);
+        $this->assertDatabaseCount('users', 30);
+
+        $this->travelTo($ahora->copy()->addMinute());
+        $this->post(route('register.store'), $siguiente)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('cupos_diarios_registro', ['fecha' => '2026-12-07', 'solicitudes' => 30]);
+        $this->assertDatabaseHas('cupos_diarios_registro', ['fecha' => '2026-12-08', 'solicitudes' => 1]);
+    }
+
+    public function test_coordinator_can_create_an_approved_student_account_with_temporary_password(): void
+    {
+        $this->seed();
+        $coordinadora = User::where('email', User::CORREO_COORDINADORA)->firstOrFail();
+        $alumno = User::where('email_tipo', 'alumno')->firstOrFail();
+        $datos = [
+            'name' => 'Alicia Pérez', 'email' => 'alicia.perez@alumno.mx',
+            'rol' => 'alumno', 'password' => 'Temporal43!',
+        ];
+
+        $this->actingAs($alumno)->post(route('coordinacion.personal.store'), $datos)->assertForbidden();
+        $this->actingAs($coordinadora)->get(route('coordinacion.registros'))->assertOk()
+            ->assertSee('value="alumno"', false);
+        $this->post(route('coordinacion.personal.store'), $datos)
+            ->assertSessionHasNoErrors()->assertRedirect(route('coordinacion.registros'));
+
+        $cuenta = User::where('email', $datos['email'])->firstOrFail();
+        $this->assertTrue($cuenta->hasRol('Alumno'));
+        $this->assertSame('aprobado', $cuenta->estado_registro);
+        $this->assertTrue($cuenta->debe_cambiar_password);
+        $this->assertDatabaseCount('cupos_diarios_registro', 0);
+
+        $this->post(route('logout'));
+        $this->post(route('login.store'), ['email' => $datos['email'], 'password' => $datos['password']])
+            ->assertRedirect(route('password.initial.edit'));
+    }
+
     public function test_only_approved_users_can_sign_in(): void
     {
         $this->seed();
@@ -294,7 +351,7 @@ class ExampleTest extends TestCase
             'id_espacio' => $aula->getKey(),
             'id_categoria' => CategoriaSolicitud::firstOrFail()->getKey(),
             'descripcion_falla' => 'La puerta del aula no cierra correctamente.',
-            'fecha_hallazgo' => $hoy->copy()->subDays(7)->format('Y-m-d').'T07:00',
+            'fecha_hallazgo' => $hoy->format('Y-m-d').'T07:00',
         ];
 
         $this->actingAs($alumna)->get(route('reportes.create'))->assertOk()
@@ -307,7 +364,7 @@ class ExampleTest extends TestCase
             ->assertSee('name="hora_hallazgo"', false)
             ->assertSee('max="13:20"', false)
             ->assertDontSee('name="id_categoria"', false);
-        foreach ([$hoy->copy()->subDays(8), $hoy->copy()->addDays(2)] as $fechaInvalida) {
+        foreach ([$hoy->copy()->subDay(), $hoy->copy()->addDay()] as $fechaInvalida) {
             $this->post(route('reportes.store'), array_replace($datos, [
                 'fecha_hallazgo' => $fechaInvalida->format('Y-m-d').'T12:00',
                 'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
@@ -326,7 +383,7 @@ class ExampleTest extends TestCase
         }
         $this->assertDatabaseCount('solicitudes', 0);
         $this->post(route('reportes.store'), array_replace($datos, [
-            'fecha_hallazgo' => $hoy->copy()->subDays(7)->toDateString(),
+            'fecha_hallazgo' => $hoy->toDateString(),
             'hora_hallazgo' => '07:00',
             'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
         ]))->assertSessionHasNoErrors()->assertRedirect(route('reportes.index'));
@@ -437,8 +494,48 @@ class ExampleTest extends TestCase
         $this->get($lista)->assertOk()->assertSee('Dado de baja');
     }
 
+    public function test_each_person_can_submit_three_reports_per_mexico_city_day(): void
+    {
+        $ahora = now('America/Mexico_City')->setDate(2026, 12, 7)->setTime(16, 0);
+        $this->travelTo($ahora);
+        $this->seed();
+        Storage::fake('local');
+
+        $alumnos = User::where('email_tipo', 'alumno')->orderBy('id')->get();
+        $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
+        $aula = $edificio->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
+        $foto = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXwAAAABJRU5ErkJggg==');
+        $enviar = fn (string $descripcion, string $fecha) => $this->post(route('reportes.store'), [
+            'id_edificio' => $edificio->getKey(),
+            'id_espacio' => $aula->getKey(),
+            'fecha_hallazgo' => $fecha,
+            'hora_hallazgo' => '10:00',
+            'descripcion_falla' => $descripcion,
+            'evidencia' => UploadedFile::fake()->createWithContent('evidencia.png', $foto),
+        ]);
+
+        $this->actingAs($alumnos[0]);
+        foreach (['La puerta no cierra bien.', 'La ventana tiene el vidrio roto.', 'La mesa tiene floja una pata.'] as $descripcion) {
+            $enviar($descripcion, '2026-12-07')->assertSessionHasNoErrors()->assertRedirect(route('reportes.index'));
+        }
+        $enviar('El pizarrón está flojo.', '2026-12-07')->assertSessionHasErrors([
+            'reporte' => 'Ya registraste 3 reportes hoy. Podrás enviar otro mañana.',
+        ]);
+        $this->assertSame(3, $alumnos[0]->solicitudes()->count());
+
+        $this->actingAs($alumnos[1]);
+        $enviar('El pizarrón está flojo.', '2026-12-07')->assertSessionHasNoErrors();
+        $this->assertSame(1, $alumnos[1]->solicitudes()->count());
+
+        $this->travelTo($ahora->copy()->addDay());
+        $this->actingAs($alumnos[0]);
+        $enviar('El pizarrón está flojo.', '2026-12-08')->assertSessionHasNoErrors();
+        $this->assertSame(4, $alumnos[0]->solicitudes()->count());
+    }
+
     public function test_report_uses_the_selected_inventory_unit_or_an_unlisted_item(): void
     {
+        $this->travelTo(now('America/Mexico_City')->setTime(13, 0));
         $this->seed();
         Storage::fake('local');
         $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
@@ -452,7 +549,7 @@ class ExampleTest extends TestCase
         $datos = [
             'id_edificio' => $edificio->getKey(),
             'id_espacio' => $aula->getKey(),
-            'fecha_hallazgo' => now('America/Mexico_City')->subDay()->format('Y-m-d').'T10:00',
+            'fecha_hallazgo' => now('America/Mexico_City')->format('Y-m-d').'T10:00',
             'descripcion_falla' => 'El pupitre tiene la cubierta floja.',
         ];
 
@@ -557,7 +654,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($tecnico)->patch($url, ['estado' => 'desactivado'])->assertForbidden();
         $this->actingAs($coordinadora)->get(route('coordinacion.registros'))
-            ->assertOk()->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta de personal', 'Cuentas del sistema'])
+            ->assertOk()->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta', 'Cuentas del sistema'])
             ->assertSee('Selecciona un rol para ver sus cuentas.')
             ->assertDontSee($alumna->email)->assertDontSee($tecnico->email);
         $this->get($directorioTecnico)->assertOk()
@@ -794,6 +891,87 @@ class ExampleTest extends TestCase
             ->assertSee('Reporte desactivado')->assertSee($motivo);
     }
 
+    public function test_technician_requests_materials_and_tools_together_without_seeing_stock(): void
+    {
+        $this->travelTo(now('America/Mexico_City')->setDate(2026, 12, 4)->setTime(14, 0));
+        $this->seed();
+        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
+        $tecnico = User::where('email_tipo', 'tecnico')->firstOrFail();
+        $almacenista = User::where('email_tipo', 'almacen')->firstOrFail();
+        $bisagra = SeccionAlmacen::where('nombre_seccion', 'Insumos')->firstOrFail()->materiales()
+            ->create(['nombre_material' => 'Bisagra pesada', 'unidad_medida' => 'pieza']);
+        $taladro = SeccionAlmacen::where('nombre_seccion', 'Herramientas')->firstOrFail()->materiales()
+            ->create(['nombre_material' => 'Taladro de mano', 'unidad_medida' => 'pieza']);
+        foreach ([$bisagra, $taladro] as $articulo) {
+            $articulo->existencia()->create(['cantidad_disponible' => 37, 'stock_minimo' => 0]);
+        }
+        $solicitud = app(SolicitudService::class)->crearSolicitud([
+            'ubicacion_libre' => 'Laboratorio 3',
+            'id_categoria' => CategoriaSolicitud::firstOrFail()->getKey(),
+            'descripcion_falla' => 'Se debe reparar la puerta del laboratorio.',
+        ], $coordinadora);
+        $orden = $solicitud->ordenTrabajo;
+        app(CoordinacionService::class)->asignarTecnicoAOrden($orden, $tecnico, $coordinadora);
+
+        $url = route('cuadrillas.material', $orden);
+        $datos = ['fecha_recoleccion' => '2026-12-04', 'hora_recoleccion' => '14:01', 'horas_estimadas_sla' => 3];
+        $material = ['id_material' => $bisagra->getKey(), 'cantidad' => 2];
+        $herramienta = ['id_material' => $taladro->getKey(), 'cantidad' => 1];
+
+        config(['almacen.dias_inhabiles' => ['2026-12-08']]);
+        $preaviso = route('coordinacion.ordenes.preaviso', $orden);
+        $this->actingAs($coordinadora)->get(route('coordinacion.index'))->assertOk()
+            ->assertSee('data-recoleccion-calendario', false)->assertSee('2026-12-08');
+        foreach (['2026-12-03', '2026-12-05', '2026-12-06', '2026-12-08'] as $diaInvalido) {
+            $this->post($preaviso, [
+                'fecha_recoleccion' => $diaInvalido, 'hora_recoleccion' => '15:00', 'instrucciones' => 'Preparar material.',
+            ])->assertSessionHasErrors('recoleccion');
+        }
+        $this->post($preaviso, [
+            'fecha_recoleccion' => '2026-12-04', 'hora_recoleccion' => '14:00', 'instrucciones' => 'Preparar material.',
+        ])->assertSessionHasErrors('recoleccion');
+        $this->post($preaviso, [
+            'fecha_recoleccion' => '2026-12-04', 'hora_recoleccion' => '15:00', 'instrucciones' => 'Preparar material.',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()
+            ->assertSee('Agregar otro artículo')
+            ->assertSee('2026-12-08')
+            ->assertSeeInOrder(['data-material-dropdown', 'data-material-search', 'Materiales', 'Bisagra pesada', 'Herramientas', 'Taladro de mano'], false)
+            ->assertSee('Lunes a viernes, de 07:00 a 19:00')
+            ->assertSee('data-recoleccion-calendario', false)
+            ->assertSee('type="time" name="hora_recoleccion"', false)
+            ->assertDontSee('Ver más fechas')
+            ->assertDontSee('37.00 pieza')->assertDontSee('37.00 disponibles');
+        foreach ([
+            ['2026-12-03', '18:00'],
+            ['2026-12-08', '10:00'],
+            ['2026-12-04', '14:00'],
+            ['2026-12-04', '19:01'],
+            ['2026-12-05', '10:00'],
+            ['2026-12-06', '10:00'],
+            ['2026-12-07', '06:59'],
+        ] as [$fecha, $hora]) {
+            $this->post($url, array_replace($datos + ['insumos' => [$material, $herramienta]], [
+                'fecha_recoleccion' => $fecha, 'hora_recoleccion' => $hora,
+            ]))->assertSessionHasErrors('recoleccion');
+        }
+        $this->post($url, $datos + ['insumos' => [$material, $material]])->assertSessionHasErrors();
+        $this->post($url, $datos + ['insumos' => [$material, array_replace($herramienta, ['cantidad' => 38])]])
+            ->assertSessionHasErrors('insumos');
+        $this->assertEquals(0, $bisagra->existencia()->firstOrFail()->cantidad_reservada);
+        $this->assertSame('asignada', $orden->refresh()->estado);
+
+        $this->post($url, $datos + ['insumos' => [$material, $herramienta]])->assertSessionHasNoErrors();
+        $this->assertSame('en_proceso', $orden->refresh()->estado);
+        $this->assertEquals(2, $bisagra->existencia()->firstOrFail()->cantidad_reservada);
+        $this->assertEquals(1, $taladro->existencia()->firstOrFail()->cantidad_reservada);
+        $registros = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')->get();
+        $this->assertCount(2, $registros);
+        $this->actingAs($almacenista)->get(route('almacen.requisiciones'))->assertOk()
+            ->assertSee('Bisagra pesada')->assertSee('Taladro de mano');
+    }
+
     public function test_material_can_be_reserved_dispatched_once_and_partially_returned(): void
     {
         $this->seed();
@@ -822,7 +1000,7 @@ class ExampleTest extends TestCase
         $requisicion = [
             'id_material' => $material->getKey(),
             'cantidad' => 4,
-            'recoleccion' => now()->addDay()->format('Y-m-d\TH:i'),
+            'recoleccion' => now('America/Mexico_City')->nextWeekday()->setTime(10, 0)->format('Y-m-d\TH:i'),
             'horas_estimadas_sla' => 3,
         ];
 
@@ -893,11 +1071,11 @@ class ExampleTest extends TestCase
         $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
         $fecha = now()->addDay()->startOfMinute();
         $this->actingAs($coordinadora)->get(route('coordinacion.registros'))->assertOk()
-            ->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta de personal'])
+            ->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta'])
             ->assertDontSee('Publicar aviso de mantenimiento');
         $this->get(route('coordinacion.avisos.index'))->assertOk()
             ->assertSee('Publicar aviso de mantenimiento')
-            ->assertDontSee('Crear cuenta de personal')->assertDontSee('Electrónico');
+            ->assertDontSee('Crear cuenta')->assertDontSee('Electrónico');
         $aviso = [
             'titulo' => 'Revisión mensual de instalaciones',
             'fecha' => $fecha->format('Y-m-d\TH:i'),

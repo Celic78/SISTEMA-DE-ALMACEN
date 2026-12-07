@@ -226,9 +226,9 @@
                 @if ($orden->tecnico && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true))
                     <form action="{{ route('coordinacion.ordenes.preaviso', $orden) }}" method="POST" class="mt-3 flex flex-wrap items-end gap-2">
                         @csrf
-                        <label>Recolección <input type="datetime-local" class="block rounded border p-2" name="recoleccion" required></label>
+                        @include('partials.agenda-recoleccion', ['recoleccionObligatoria' => true])
                         <label>Material e instrucciones <input class="block rounded border p-2" name="instrucciones" maxlength="500" required></label>
-                        <button class="button button-secondary">Avisar a Almacén</button>
+                        <button class="button button-secondary" type="submit" data-envia-requisicion>Avisar a Almacén</button>
                     </form>
                 @endif
                 @if ($orden->motivo_desactivacion)
@@ -256,3 +256,7 @@
     </div>
     {{ $ordenes->links() }}
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('mantresc-materiales.js').'?v=6' }}" defer></script>
+@endpush

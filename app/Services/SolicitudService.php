@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\DB;
 
 class SolicitudService
 {
+    public const LIMITE_DIARIO_REPORTES = 3;
+
     public function __construct(
         protected ?EvidenciaService $evidenciaService = null
     ) {
@@ -116,7 +118,7 @@ class SolicitudService
      * @throws BusinessRuleException
      * @throws DuplicateSolicitudException
      */
-    public function crearSolicitud(array $datos, User $usuario): Solicitud
+    public function crearSolicitud(array $datos, User $usuario, bool $limitarReportesDiarios = false): Solicitud
     {
         $idEdificio = (int) ($datos['id_edificio'] ?? 0);
         $idEspacio = (int) ($datos['id_espacio'] ?? 0);
@@ -150,16 +152,29 @@ class SolicitudService
         // Procesamiento de evidencia física/digital si se adjuntó un archivo
         $evidenciaUrl = $datos['evidencia_url'] ?? null;
 
-        return DB::transaction(function () use ($datos, $usuario, $idEspacio, $idCategoria, $idPrioridad, $evidenciaUrl, $ubicacionLibre, $huella): Solicitud {
+        return DB::transaction(function () use ($datos, $usuario, $idEspacio, $idCategoria, $idPrioridad, $evidenciaUrl, $ubicacionLibre, $huella, $limitarReportesDiarios): Solicitud {
             if ($idEspacio > 0) {
                 Espacio::whereKey($idEspacio)->lockForUpdate()->firstOrFail();
             }
 
-            if ($huella !== null) {
+            if ($huella !== null || $limitarReportesDiarios) {
                 User::whereKey($usuario->getKey())->lockForUpdate()->firstOrFail();
+            }
 
-                if ($usuario->solicitudes()->where('huella_reporte', $huella)->exists()) {
-                    throw new DuplicateSolicitudException('Ya registraste un reporte con los mismos datos y evidencia.');
+            if ($huella !== null && $usuario->solicitudes()->where('huella_reporte', $huella)->exists()) {
+                throw new DuplicateSolicitudException('Ya registraste un reporte con los mismos datos y evidencia.');
+            }
+
+            if ($limitarReportesDiarios) {
+                $inicio = now('America/Mexico_City')->startOfDay();
+                $zonaBase = config('app.timezone');
+                $reportes = $usuario->solicitudes()
+                    ->where('created_at', '>=', $inicio->copy()->setTimezone($zonaBase))
+                    ->where('created_at', '<', $inicio->copy()->addDay()->setTimezone($zonaBase))
+                    ->count();
+
+                if ($reportes >= self::LIMITE_DIARIO_REPORTES) {
+                    throw new BusinessRuleException('Ya registraste 3 reportes hoy. Podrás enviar otro mañana.');
                 }
             }
 

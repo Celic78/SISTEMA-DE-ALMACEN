@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Panel') · SIRE-M</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=menu-lateral-1' }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=ordenes-4-menu-lateral-1' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
 </head>
@@ -130,7 +130,7 @@
     </div>
     <script src="{{ asset('mantresc-menu.js').'?v=menu-lateral-1' }}" defer></script>
     <script src="{{ asset('mantresc-visor.js') }}" defer></script>
-    <script type="module" src="{{ asset('mantresc-live.js').'?v=3' }}"></script>
+    <script type="module" src="{{ asset('mantresc-live.js').'?v=4' }}"></script>
     @stack('scripts')
 </body>
 </html>

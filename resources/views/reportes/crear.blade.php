@@ -5,6 +5,7 @@
 @section('content')
     <section class="access-card">
         <h1>Nuevo reporte</h1>
+        <p>Puedes registrar hasta {{ \App\Services\SolicitudService::LIMITE_DIARIO_REPORTES }} reportes por día.</p>
         @include('partials.alerts')
         <form method="POST" action="{{ route('reportes.store') }}" enctype="multipart/form-data" data-report-wizard>
             @csrf
@@ -59,58 +60,50 @@
             <div data-step>
                 <h2>2. Descripción</h2>
                 @php
-                    $minima = $fechaMinima->toDateString();
                     $hoy = $momentoDelReporte->toDateString();
-                    $seleccionada = old('fecha_hallazgo', $hoy);
-                    $seleccionada = is_string($seleccionada) ? substr($seleccionada, 0, 10) : '';
-                    if ($seleccionada < $minima || $seleccionada > $hoy) {
-                        $seleccionada = $hoy;
-                    }
                     $horaActual = $momentoDelReporte->format('H:i');
-                    $sinHorasHoy = $seleccionada === $hoy && $horaActual < $horaMinima;
-                    $limiteHora = $seleccionada === $hoy ? max($horaMinima, min($horaActual, $horaMaxima)) : $horaMaxima;
-                    $meses = collect([$fechaMinima, $momentoDelReporte])->unique(fn ($fecha) => $fecha->format('Y-m'));
+                    $sinHorasHoy = $horaActual < $horaMinima;
+                    $limiteHora = max($horaMinima, min($horaActual, $horaMaxima));
+                    $mes = $momentoDelReporte;
+                    $primerDia = $mes->copy()->startOfMonth()->dayOfWeekIso;
                 @endphp
                 <details class="report-calendar" data-report-calendar>
-                    <summary>Fecha del hallazgo · <span data-report-calendar-date>{{ \Illuminate\Support\Carbon::parse($seleccionada)->format('d/m/Y') }}</span></summary>
-                    @foreach ($meses as $mes)
-                        @php($primerDia = $mes->copy()->startOfMonth()->dayOfWeekIso)
-                        <table>
-                            <caption>{{ $mes->copy()->locale('es')->translatedFormat('F Y') }}</caption>
-                            <thead>
-                                <tr>
-                                    @foreach (['L', 'M', 'X', 'J', 'V', 'S', 'D'] as $diaSemana)
-                                        <th scope="col">{{ $diaSemana }}</th>
-                                    @endforeach
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (array_chunk(range(2 - $primerDia, 43 - $primerDia), 7) as $semana)
-                                    @if ($semana[0] <= $mes->daysInMonth)
-                                        <tr>
-                                            @foreach ($semana as $dia)
-                                                <td>
-                                                    @if ($dia > 0 && $dia <= $mes->daysInMonth)
-                                                        @php($fecha = $mes->copy()->day($dia))
-                                                        @php($valor = $fecha->toDateString())
-                                                        @if ($valor >= $minima && $valor <= $hoy)
-                                                            <label class="report-calendar-option">
-                                                                <input type="radio" name="fecha_hallazgo" value="{{ $valor }}" data-date-label="{{ $fecha->format('d/m/Y') }}" aria-label="{{ $fecha->format('d/m/Y') }}" @checked($seleccionada === $valor) required>
-                                                                <span @if ($valor === $hoy) aria-current="date" @endif>{{ $dia }}</span>
-                                                            </label>
-                                                        @else
-                                                            <span class="report-calendar-disabled" aria-disabled="true">{{ $dia }}</span>
-                                                        @endif
-                                                    @endif
-                                                </td>
-                                            @endforeach
-                                        </tr>
-                                    @endif
+                    <summary>Fecha del hallazgo · <span data-report-calendar-date>{{ $momentoDelReporte->format('d/m/Y') }}</span></summary>
+                    <table>
+                        <caption>{{ $mes->copy()->locale('es')->translatedFormat('F Y') }}</caption>
+                        <thead>
+                            <tr>
+                                @foreach (['L', 'M', 'X', 'J', 'V', 'S', 'D'] as $diaSemana)
+                                    <th scope="col">{{ $diaSemana }}</th>
                                 @endforeach
-                            </tbody>
-                        </table>
-                    @endforeach
-                    <p>Puedes elegir hoy o cualquiera de los siete días anteriores.</p>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (array_chunk(range(2 - $primerDia, 43 - $primerDia), 7) as $semana)
+                                @if ($semana[0] <= $mes->daysInMonth)
+                                    <tr>
+                                        @foreach ($semana as $dia)
+                                            <td>
+                                                @if ($dia > 0 && $dia <= $mes->daysInMonth)
+                                                    @php($fecha = $mes->copy()->day($dia))
+                                                    @php($valor = $fecha->toDateString())
+                                                    @if ($valor === $hoy)
+                                                        <label class="report-calendar-option">
+                                                            <input type="radio" name="fecha_hallazgo" value="{{ $valor }}" data-date-label="{{ $fecha->format('d/m/Y') }}" aria-label="{{ $fecha->format('d/m/Y') }}" checked required>
+                                                            <span aria-current="date">{{ $dia }}</span>
+                                                        </label>
+                                                    @else
+                                                        <span class="report-calendar-disabled" aria-disabled="true">{{ $dia }}</span>
+                                                    @endif
+                                                @endif
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                @endif
+                            @endforeach
+                        </tbody>
+                    </table>
+                    <p>Solo puedes reportar hallazgos de hoy.</p>
                 </details>
                 <label>Hora del hallazgo (07:00 a 19:00, centro de México)
                     <input type="time" name="hora_hallazgo" min="{{ $horaMinima }}" max="{{ $limiteHora }}"
@@ -118,8 +111,8 @@
                         data-hora-cierre="{{ $horaMaxima }}" data-reloj-servidor="{{ $momentoDelReporte->getTimestampMs() }}"
                         aria-describedby="limite-hora-hallazgo">
                     <small id="limite-hora-hallazgo">{{ $sinHorasHoy
-                        ? 'El horario de hoy empieza a las 07:00. Selecciona un día anterior si corresponde.'
-                        : ($seleccionada === $hoy ? 'Si seleccionas hoy, puedes indicar una hora hasta el momento actual.' : '') }}</small>
+                        ? 'El horario de hoy empieza a las 07:00. Podrás registrar un reporte a partir de esa hora.'
+                        : 'Puedes indicar una hora hasta el momento actual.' }}</small>
                 </label>
                 <label>Describe la falla del inmueble
                     <textarea name="descripcion_falla" rows="4" placeholder="Ej. La puerta del aula no cierra correctamente." minlength="10" maxlength="2000" class="rounded-lg border border-slate-300 p-2" required>{{ old('descripcion_falla') }}</textarea>
@@ -143,5 +136,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-reporte.js').'?v=5' }}"></script>
+    <script src="{{ asset('mantresc-reporte.js').'?v=6' }}"></script>
 @endpush

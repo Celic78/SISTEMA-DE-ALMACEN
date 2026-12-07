@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    private const LIMITE_DIARIO_SOLICITUDES = 30;
+
     public function __construct(protected AuthService $authService) {}
 
     public function login(): View|RedirectResponse
@@ -60,7 +62,7 @@ class AuthController extends Controller
         $datos = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'max:254'],
-            'rol' => ['required', 'in:tecnico,profesor,almacen'],
+            'rol' => ['required', 'in:alumno,tecnico,profesor,almacen'],
             'password' => ['required', 'string', 'min:8', 'max:20'],
         ]);
         $email = mb_strtolower($datos['email']);
@@ -134,6 +136,20 @@ class AuthController extends Controller
         $datos = $this->credenciales($request, true);
 
         DB::transaction(function () use ($datos): void {
+            $fecha = now('America/Mexico_City')->toDateString();
+
+            DB::table('cupos_diarios_registro')->insertOrIgnore(['fecha' => $fecha, 'solicitudes' => 0]);
+            $cupoReservado = DB::table('cupos_diarios_registro')
+                ->where('fecha', $fecha)
+                ->where('solicitudes', '<', self::LIMITE_DIARIO_SOLICITUDES)
+                ->increment('solicitudes');
+
+            if ($cupoReservado === 0) {
+                throw ValidationException::withMessages([
+                    'email' => 'Se alcanzó el límite diario de 30 solicitudes de cuenta. Intenta mañana.',
+                ]);
+            }
+
             $rol = Rol::firstOrCreate(['nombre_rol' => 'Alumno']);
             $usuario = new User([
                 'name' => implode(' ', [$datos['nombres'], $datos['apellido_paterno'], $datos['apellido_materno']]),
@@ -144,7 +160,7 @@ class AuthController extends Controller
             $usuario->estado_registro = 'pendiente';
             $usuario->save();
             $usuario->roles()->attach($rol->getKey());
-        });
+        }, 3);
 
         return redirect()->route('login')->with('status', 'Tu solicitud de registro está siendo procesada.');
     }
