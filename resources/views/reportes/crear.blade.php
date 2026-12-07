@@ -5,6 +5,7 @@
 @section('content')
     <section class="access-card">
         <h1>Nuevo reporte</h1>
+        <p>Puedes registrar hasta {{ \App\Services\SolicitudService::LIMITE_DIARIO_REPORTES }} reportes por día.</p>
         @include('partials.alerts')
         <form method="POST" action="{{ route('reportes.store') }}" enctype="multipart/form-data" data-report-wizard>
             @csrf

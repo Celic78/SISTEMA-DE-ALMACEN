@@ -19,6 +19,7 @@ use Database\Seeders\InventarioDemoSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -195,6 +196,62 @@ class ExampleTest extends TestCase
         ])->assertSessionHasErrors('rol');
 
         $this->assertDatabaseMissing('users', ['email' => 'ana.torres@alumno.mx']);
+    }
+
+    public function test_public_registration_accepts_only_thirty_requests_per_mexico_city_day(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $ahora = now('America/Mexico_City')->setDate(2026, 12, 7)->setTime(23, 59);
+        $this->travelTo($ahora);
+        $datos = [
+            'nombres' => 'Ana', 'apellido_paterno' => 'Torres', 'apellido_materno' => 'Reyes',
+            'password' => 'AccesoSeguro43!', 'password_confirmation' => 'AccesoSeguro43!',
+        ];
+
+        for ($indice = 0; $indice < 30; $indice++) {
+            $email = 'solicitud.'.chr(97 + intdiv($indice, 26)).chr(97 + $indice % 26).'@alumno.mx';
+            $this->post(route('register.store'), $datos + ['email' => $email])->assertSessionHasNoErrors()
+                ->assertRedirect(route('login'));
+        }
+
+        User::where('email', 'solicitud.aa@alumno.mx')->update(['estado_registro' => 'aprobado']);
+        $siguiente = $datos + ['email' => 'solicitud.extra@alumno.mx'];
+        $this->post(route('register.store'), $siguiente)->assertSessionHasErrors([
+            'email' => 'Se alcanzó el límite diario de 30 solicitudes de cuenta. Intenta mañana.',
+        ]);
+        $this->assertDatabaseCount('users', 30);
+
+        $this->travelTo($ahora->copy()->addMinute());
+        $this->post(route('register.store'), $siguiente)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('cupos_diarios_registro', ['fecha' => '2026-12-07', 'solicitudes' => 30]);
+        $this->assertDatabaseHas('cupos_diarios_registro', ['fecha' => '2026-12-08', 'solicitudes' => 1]);
+    }
+
+    public function test_coordinator_can_create_an_approved_student_account_with_temporary_password(): void
+    {
+        $this->seed();
+        $coordinadora = User::where('email', User::CORREO_COORDINADORA)->firstOrFail();
+        $alumno = User::where('email_tipo', 'alumno')->firstOrFail();
+        $datos = [
+            'name' => 'Alicia Pérez', 'email' => 'alicia.perez@alumno.mx',
+            'rol' => 'alumno', 'password' => 'Temporal43!',
+        ];
+
+        $this->actingAs($alumno)->post(route('coordinacion.personal.store'), $datos)->assertForbidden();
+        $this->actingAs($coordinadora)->get(route('coordinacion.registros'))->assertOk()
+            ->assertSee('value="alumno"', false);
+        $this->post(route('coordinacion.personal.store'), $datos)
+            ->assertSessionHasNoErrors()->assertRedirect(route('coordinacion.registros'));
+
+        $cuenta = User::where('email', $datos['email'])->firstOrFail();
+        $this->assertTrue($cuenta->hasRol('Alumno'));
+        $this->assertSame('aprobado', $cuenta->estado_registro);
+        $this->assertTrue($cuenta->debe_cambiar_password);
+        $this->assertDatabaseCount('cupos_diarios_registro', 0);
+
+        $this->post(route('logout'));
+        $this->post(route('login.store'), ['email' => $datos['email'], 'password' => $datos['password']])
+            ->assertRedirect(route('password.initial.edit'));
     }
 
     public function test_only_approved_users_can_sign_in(): void
@@ -436,6 +493,45 @@ class ExampleTest extends TestCase
         $this->get($lista)->assertOk()->assertSee('Dado de baja');
     }
 
+    public function test_each_person_can_submit_three_reports_per_mexico_city_day(): void
+    {
+        $ahora = now('America/Mexico_City')->setDate(2026, 12, 7)->setTime(16, 0);
+        $this->travelTo($ahora);
+        $this->seed();
+        Storage::fake('local');
+
+        $alumnos = User::where('email_tipo', 'alumno')->orderBy('id')->get();
+        $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
+        $aula = $edificio->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
+        $foto = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXwAAAABJRU5ErkJggg==');
+        $enviar = fn (string $descripcion, string $fecha) => $this->post(route('reportes.store'), [
+            'id_edificio' => $edificio->getKey(),
+            'id_espacio' => $aula->getKey(),
+            'fecha_hallazgo' => $fecha,
+            'hora_hallazgo' => '10:00',
+            'descripcion_falla' => $descripcion,
+            'evidencia' => UploadedFile::fake()->createWithContent('evidencia.png', $foto),
+        ]);
+
+        $this->actingAs($alumnos[0]);
+        foreach (['La puerta no cierra bien.', 'La ventana tiene el vidrio roto.', 'La mesa tiene floja una pata.'] as $descripcion) {
+            $enviar($descripcion, '2026-12-07')->assertSessionHasNoErrors()->assertRedirect(route('reportes.index'));
+        }
+        $enviar('El pizarrón está flojo.', '2026-12-07')->assertSessionHasErrors([
+            'reporte' => 'Ya registraste 3 reportes hoy. Podrás enviar otro mañana.',
+        ]);
+        $this->assertSame(3, $alumnos[0]->solicitudes()->count());
+
+        $this->actingAs($alumnos[1]);
+        $enviar('El pizarrón está flojo.', '2026-12-07')->assertSessionHasNoErrors();
+        $this->assertSame(1, $alumnos[1]->solicitudes()->count());
+
+        $this->travelTo($ahora->copy()->addDay());
+        $this->actingAs($alumnos[0]);
+        $enviar('El pizarrón está flojo.', '2026-12-08')->assertSessionHasNoErrors();
+        $this->assertSame(4, $alumnos[0]->solicitudes()->count());
+    }
+
     public function test_report_uses_the_selected_inventory_unit_or_an_unlisted_item(): void
     {
         $this->travelTo(now('America/Mexico_City')->setTime(13, 0));
@@ -557,7 +653,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($tecnico)->patch($url, ['estado' => 'desactivado'])->assertForbidden();
         $this->actingAs($coordinadora)->get(route('coordinacion.registros'))
-            ->assertOk()->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta de personal', 'Cuentas del sistema'])
+            ->assertOk()->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta', 'Cuentas del sistema'])
             ->assertSee('Selecciona un rol para ver sus cuentas.')
             ->assertDontSee($alumna->email)->assertDontSee($tecnico->email);
         $this->get($directorioTecnico)->assertOk()
@@ -974,11 +1070,11 @@ class ExampleTest extends TestCase
         $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
         $fecha = now()->addDay()->startOfMinute();
         $this->actingAs($coordinadora)->get(route('coordinacion.registros'))->assertOk()
-            ->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta de personal'])
+            ->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta'])
             ->assertDontSee('Publicar aviso de mantenimiento');
         $this->get(route('coordinacion.avisos.index'))->assertOk()
             ->assertSee('Publicar aviso de mantenimiento')
-            ->assertDontSee('Crear cuenta de personal')->assertDontSee('Electrónico');
+            ->assertDontSee('Crear cuenta')->assertDontSee('Electrónico');
         $aviso = [
             'titulo' => 'Revisión mensual de instalaciones',
             'fecha' => $fecha->format('Y-m-d\TH:i'),

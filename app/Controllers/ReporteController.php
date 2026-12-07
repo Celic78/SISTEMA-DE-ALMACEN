@@ -134,7 +134,7 @@ class ReporteController extends Controller
         $datos['archivo_evidencia'] = $archivo;
 
         try {
-            $solicitud = $this->solicitudService->crearSolicitud($datos, $request->user());
+            $solicitud = $this->solicitudService->crearSolicitud($datos, $request->user(), limitarReportesDiarios: true);
         } catch (BusinessRuleException $exception) {
             throw ValidationException::withMessages(['reporte' => $exception->getMessage()]);
         }
