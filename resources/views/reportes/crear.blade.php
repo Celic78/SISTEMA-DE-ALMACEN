@@ -59,61 +59,13 @@
             </div>
             <div data-step>
                 <h2>2. Descripción</h2>
-                @php
-                    $hoy = $momentoDelReporte->toDateString();
-                    $horaActual = $momentoDelReporte->format('H:i');
-                    $sinHorasHoy = $horaActual < $horaMinima;
-                    $limiteHora = max($horaMinima, min($horaActual, $horaMaxima));
-                    $mes = $momentoDelReporte;
-                    $primerDia = $mes->copy()->startOfMonth()->dayOfWeekIso;
-                @endphp
-                <details class="report-calendar" data-report-calendar>
-                    <summary>Fecha del hallazgo · <span data-report-calendar-date>{{ $momentoDelReporte->format('d/m/Y') }}</span></summary>
-                    <table>
-                        <caption>{{ $mes->copy()->locale('es')->translatedFormat('F Y') }}</caption>
-                        <thead>
-                            <tr>
-                                @foreach (['L', 'M', 'X', 'J', 'V', 'S', 'D'] as $diaSemana)
-                                    <th scope="col">{{ $diaSemana }}</th>
-                                @endforeach
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (array_chunk(range(2 - $primerDia, 43 - $primerDia), 7) as $semana)
-                                @if ($semana[0] <= $mes->daysInMonth)
-                                    <tr>
-                                        @foreach ($semana as $dia)
-                                            <td>
-                                                @if ($dia > 0 && $dia <= $mes->daysInMonth)
-                                                    @php($fecha = $mes->copy()->day($dia))
-                                                    @php($valor = $fecha->toDateString())
-                                                    @if ($valor === $hoy)
-                                                        <label class="report-calendar-option">
-                                                            <input type="radio" name="fecha_hallazgo" value="{{ $valor }}" data-date-label="{{ $fecha->format('d/m/Y') }}" aria-label="{{ $fecha->format('d/m/Y') }}" checked required>
-                                                            <span aria-current="date">{{ $dia }}</span>
-                                                        </label>
-                                                    @else
-                                                        <span class="report-calendar-disabled" aria-disabled="true">{{ $dia }}</span>
-                                                    @endif
-                                                @endif
-                                            </td>
-                                        @endforeach
-                                    </tr>
-                                @endif
-                            @endforeach
-                        </tbody>
-                    </table>
-                    <p>Solo puedes reportar hallazgos de hoy.</p>
-                </details>
-                <label>Hora del hallazgo (07:00 a 19:00, centro de México)
-                    <input type="time" name="hora_hallazgo" min="{{ $horaMinima }}" max="{{ $limiteHora }}"
-                        value="{{ $sinHorasHoy ? '' : old('hora_hallazgo', $horaPredeterminada) }}" required
-                        data-hora-cierre="{{ $horaMaxima }}" data-reloj-servidor="{{ $momentoDelReporte->getTimestampMs() }}"
-                        aria-describedby="limite-hora-hallazgo">
-                    <small id="limite-hora-hallazgo">{{ $sinHorasHoy
-                        ? 'El horario de hoy empieza a las 07:00. Podrás registrar un reporte a partir de esa hora.'
-                        : 'Puedes indicar una hora hasta el momento actual.' }}</small>
-                </label>
+                <div class="report-timestamp">
+                    <strong>Fecha y hora del reporte</strong>
+                    <time datetime="{{ $momentoDelReporte->toIso8601String() }}"
+                        data-report-time="{{ $momentoDelReporte->getTimestampMs() }}">{{ $momentoDelReporte->format('d/m/Y · H:i') }}</time>
+                    <small>Hora del centro de México. Se registra automáticamente al enviar.</small>
+                </div>
+
                 <label>Describe la falla del inmueble
                     <textarea name="descripcion_falla" rows="4" placeholder="Ej. La puerta del aula no cierra correctamente." minlength="10" maxlength="2000" class="rounded-lg border border-slate-300 p-2" required>{{ old('descripcion_falla') }}</textarea>
                 </label>
@@ -136,5 +88,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-reporte.js').'?v=6' }}"></script>
+    <script src="{{ asset('mantresc-reporte.js').'?v=7' }}"></script>
 @endpush

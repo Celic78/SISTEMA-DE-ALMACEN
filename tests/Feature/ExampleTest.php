@@ -335,7 +335,7 @@ class ExampleTest extends TestCase
 
     public function test_a_report_can_be_assigned_and_started_only_after_required_approval(): void
     {
-        $this->travelTo(Carbon::parse('2026-12-03 13:20:00', 'America/Mexico_City'));
+        $this->travelTo(Carbon::parse('2026-12-03 06:15:23', 'America/Mexico_City'));
         $this->seed();
         Storage::fake('local');
         $alumna = User::where('email', 'ana.torres@alumno.mx')->firstOrFail();
@@ -351,7 +351,6 @@ class ExampleTest extends TestCase
             'id_espacio' => $aula->getKey(),
             'id_categoria' => CategoriaSolicitud::firstOrFail()->getKey(),
             'descripcion_falla' => 'La puerta del aula no cierra correctamente.',
-            'fecha_hallazgo' => $hoy->format('Y-m-d').'T07:00',
         ];
 
         $this->actingAs($alumna)->get(route('reportes.create'))->assertOk()
@@ -359,32 +358,19 @@ class ExampleTest extends TestCase
             ->assertSee('data-open-camera', false)
             ->assertSee('data-evidence-previews', false)
             ->assertSee('Describe la falla del inmueble')
-            ->assertSee('class="report-calendar-disabled"', false)
-            ->assertSee('aria-current="date"', false)
-            ->assertSee('name="hora_hallazgo"', false)
-            ->assertSee('max="13:20"', false)
+            ->assertSee('Fecha y hora del reporte')
+            ->assertSee($hoy->format('d/m/Y · H:i'))
+            ->assertDontSee('name="fecha_hallazgo"', false)
+            ->assertDontSee('name="hora_hallazgo"', false)
             ->assertDontSee('name="id_categoria"', false);
-        foreach ([$hoy->copy()->subDay(), $hoy->copy()->addDay()] as $fechaInvalida) {
-            $this->post(route('reportes.store'), array_replace($datos, [
-                'fecha_hallazgo' => $fechaInvalida->format('Y-m-d').'T12:00',
-                'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
-            ]))->assertSessionHasErrors('fecha_hallazgo');
-        }
         $this->post(route('reportes.store'), array_replace($datos, [
             'id_espacio' => $laboratorio->getKey(),
             'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
         ]))->assertSessionHasErrors('id_espacio');
-        foreach (['06:59', '13:21', '19:01'] as $horaInvalida) {
-            $this->post(route('reportes.store'), array_replace($datos, [
-                'fecha_hallazgo' => $hoy->toDateString(),
-                'hora_hallazgo' => $horaInvalida,
-                'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
-            ]))->assertSessionHasErrors('hora_hallazgo');
-        }
         $this->assertDatabaseCount('solicitudes', 0);
         $this->post(route('reportes.store'), array_replace($datos, [
-            'fecha_hallazgo' => $hoy->toDateString(),
-            'hora_hallazgo' => '07:00',
+            'fecha_hallazgo' => $hoy->copy()->subDay()->toDateString(),
+            'hora_hallazgo' => '18:00',
             'evidencia' => UploadedFile::fake()->createWithContent('falla.png', $imagen),
         ]))->assertSessionHasNoErrors()->assertRedirect(route('reportes.index'));
         $this->post(route('reportes.store'), $datos + [
@@ -392,6 +378,7 @@ class ExampleTest extends TestCase
         ])->assertSessionHasErrors('reporte');
 
         $orden = OrdenTrabajo::firstOrFail();
+        $this->assertSame($hoy->toDateTimeString(), $orden->solicitud->fecha_hallazgo->toDateTimeString());
         $this->assertSame($aula->getKey(), $orden->solicitud->id_espacio);
         $rutaFoto = route('evidencias.solicitud', $orden->solicitud);
         $this->get($rutaFoto)->assertOk()->assertHeader('Content-Type', 'image/png');
@@ -889,6 +876,22 @@ class ExampleTest extends TestCase
             ->assertDontSee($reporte->descripcion_falla);
         $this->actingAs($alumna)->get(route('reportes.index'))->assertOk()
             ->assertSee('Reporte desactivado')->assertSee($motivo);
+        $reporteActivo = app(SolicitudService::class)->crearSolicitud([
+            'ubicacion_libre' => 'Aula 2',
+            'id_categoria' => $reporte->id_categoria,
+            'descripcion_falla' => 'La puerta del salón se atasca.',
+        ], $alumna);
+        $aviso = 'Se desactivó el reporte ya que no cumple con los requisitos solicitados.';
+        $estado = $this->get(route('reportes.estado'))->assertOk()
+            ->assertSeeInOrder([
+                'Reporte #'.$reporteActivo->getKey(),
+                'Reporte recibido',
+                'Reporte #'.$reporte->getKey(),
+                'Se desactivó tu reporte',
+                $aviso,
+            ])->assertDontSee($motivo)->assertDontSee($reporte->descripcion_falla)
+            ->assertSee($reporteActivo->descripcion_falla);
+        $this->assertSame(1, substr_count($estado->getContent(), $aviso));
     }
 
     public function test_technician_requests_materials_and_tools_together_without_seeing_stock(): void
