@@ -75,7 +75,7 @@ class ServicesBusinessLogicTest extends TestCase
     public function test_auth_service_authenticates_and_resolves_rbac_route(): void
     {
         $user = User::factory()->create([
-            'email' => 'clara.ruiz@coordinador.mx',
+            'email' => '9000001@coordinador.uptex.edu.mx',
             'password' => 'secret123',
             'email_tipo' => 'coordinador',
         ]);
@@ -83,7 +83,7 @@ class ServicesBusinessLogicTest extends TestCase
         $user->roles()->attach($rol->id_rol);
 
         $resultado = $this->authService->autenticar(
-            'clara.ruiz@coordinador.mx',
+            '9000001@coordinador.uptex.edu.mx',
             'secret123',
             'Coordinador'
         );

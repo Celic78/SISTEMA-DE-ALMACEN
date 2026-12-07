@@ -37,11 +37,11 @@ class SimicDemoSeeder extends Seeder
             MatrizPrioridad::firstOrCreate(['nivel' => $level], ['tiempo_respuesta_hrs' => $hours]);
         }
         $accounts = [
-            'alumno' => ['Alumno de demostración', 'demo@alumnos.edu.mx', 'Alumno'],
-            'profesor' => ['Profesor de demostración', 'demo@profesores.edu.mx', 'Profesor'],
+            'alumno' => ['Alumno de demostración', '9100002@alumno.uptex.edu.mx', 'Alumno'],
+            'profesor' => ['Profesor de demostración', '9100004@profesor.uptex.edu.mx', 'Profesor'],
             'coordinador' => ['Clara Ruiz', User::CORREO_COORDINADORA, 'Coordinador'],
-            'tecnico' => ['Técnico de demostración', 'demo@tecnicos.edu.mx', 'Tecnico'],
-            'almacen' => ['Almacén de demostración', 'almacen@univ.edu.mx', 'Almacen'],
+            'tecnico' => ['Técnico de demostración', '9100006@tecnico.uptex.edu.mx', 'Tecnico'],
+            'almacen' => ['Almacén de demostración', '9100008@almacen.uptex.edu.mx', 'Almacen'],
         ];
         $users = [];
         foreach ($accounts as $type => [$name, $email, $roleName]) {

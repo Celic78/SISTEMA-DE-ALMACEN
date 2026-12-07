@@ -113,7 +113,7 @@ class AuthServiceTest extends TestCase
     public function test_clara_puede_migrar_su_correo_sin_otorgar_acceso_a_otro_coordinador(): void
     {
         $email = '1234567@coordinador.uptex.edu.mx';
-        config(['auth.correo_coordinadora' => $email, 'auth.permitir_correo_anterior' => false]);
+        config(['auth.correo_coordinadora' => $email]);
 
         $clara = User::factory()->create(['email' => $email, 'email_tipo' => 'coordinador']);
         $rol = Rol::create(['nombre_rol' => 'Coordinador']);
@@ -123,7 +123,28 @@ class AuthServiceTest extends TestCase
 
         $this->assertFalse($clara->tieneAccesoPrivilegiadoRestringido());
         $this->assertTrue($otra->tieneAccesoPrivilegiadoRestringido());
-        $this->assertNull($this->authService->obtenerTipoCuentaDesdeEmail(User::CORREO_COORDINADORA, permitirAnterior: true));
+        $this->assertNull($this->authService->obtenerTipoCuentaDesdeEmail('clara.ruiz@coordinador.mx'));
+    }
+
+    public function test_la_migracion_demo_conserva_el_id_y_la_password_y_el_correo_anterior_ya_no_entra(): void
+    {
+        $anterior = 'clara.ruiz@coordinador.mx';
+        $clara = User::factory()->create(['email' => $anterior, 'email_tipo' => 'coordinador', 'password' => 'Prueba43!']);
+        $clara->roles()->attach(Rol::create(['nombre_rol' => 'Coordinador']));
+        $id = $clara->getKey();
+        $hash = $clara->password;
+
+        $migration = require database_path('migrations/2026_12_07_112305_migrar_correos_demo_a_matriculas.php');
+        $migration->up();
+
+        $clara->refresh();
+        $this->assertSame($id, $clara->getKey());
+        $this->assertSame($hash, $clara->password);
+        $this->assertSame(User::CORREO_COORDINADORA, $clara->email);
+        $this->assertSame($id, $this->authService->autenticar($clara->email, 'Prueba43!')['user']->getKey());
+
+        $this->expectException(InvalidInstitutionalEmailException::class);
+        $this->authService->autenticar($anterior, 'Prueba43!');
     }
 
     public function test_autenticar_exitoso_y_retorna_usuario_con_ruta_rbac(): void
@@ -151,7 +172,7 @@ class AuthServiceTest extends TestCase
     public function test_autenticar_falla_si_contrasena_es_incorrecta(): void
     {
         User::factory()->create([
-            'email' => 'docente.ciencias@profesor.mx',
+            'email' => '9000010@profesor.uptex.edu.mx',
             'password' => 'claveCorrecta',
             'email_tipo' => 'profesor',
         ]);
@@ -160,7 +181,7 @@ class AuthServiceTest extends TestCase
         $this->expectExceptionMessage('Credenciales inválidas');
 
         $this->authService->autenticar(
-            'docente.ciencias@profesor.mx',
+            '9000010@profesor.uptex.edu.mx',
             'claveErronea',
             'Profesor'
         );

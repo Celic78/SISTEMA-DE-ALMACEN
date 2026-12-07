@@ -197,7 +197,7 @@ class AuthController extends Controller
         $datos = $request->validate(['email' => ['required', 'string', 'max:254']]);
         $email = mb_strtolower($datos['email']);
 
-        if ($this->authService->obtenerTipoCuentaDesdeEmail($email, permitirAnterior: true) !== null) {
+        if ($this->authService->obtenerTipoCuentaDesdeEmail($email) !== null) {
             Password::sendResetLink(['email' => $email]);
         }
 
@@ -212,7 +212,7 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'max:20', 'confirmed'],
         ]);
         $datos['email'] = mb_strtolower($datos['email']);
-        if ($this->authService->obtenerTipoCuentaDesdeEmail($datos['email'], permitirAnterior: true) === null) {
+        if ($this->authService->obtenerTipoCuentaDesdeEmail($datos['email']) === null) {
             throw ValidationException::withMessages(['email' => 'El enlace de recuperación no es válido o ha caducado.']);
         }
 

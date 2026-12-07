@@ -5,8 +5,6 @@ use App\Models\User;
 return [
     'correo_coordinadora' => env('COORDINADORA_CORREO', User::CORREO_COORDINADORA),
 
-    'permitir_correo_anterior' => env('PERMITIR_CORREO_ANTERIOR', true),
-
     /*
     |--------------------------------------------------------------------------
     | Authentication Defaults
