@@ -19,7 +19,7 @@ class RememberAuthenticationTest extends TestCase
         $this->createUser();
 
         $response = $this->post(route('login.store'), [
-            'email' => 'ana.lopez@alumno.mx',
+            'email' => '1234567@alumno.uptex.edu.mx',
             'password' => 'password',
             'remember' => '1',
         ]);
@@ -34,7 +34,7 @@ class RememberAuthenticationTest extends TestCase
         $this->createUser();
 
         $response = $this->post(route('login.store'), [
-            'email' => 'ana.lopez@alumno.mx',
+            'email' => '1234567@alumno.uptex.edu.mx',
             'password' => 'password',
         ]);
 
@@ -47,7 +47,7 @@ class RememberAuthenticationTest extends TestCase
     {
         $this->createUser();
         $loginResponse = $this->post(route('login.store'), [
-            'email' => 'ana.lopez@alumno.mx',
+            'email' => '1234567@alumno.uptex.edu.mx',
             'password' => 'password',
             'remember' => '1',
         ]);
@@ -86,7 +86,7 @@ class RememberAuthenticationTest extends TestCase
     private function createUser(array $overrides = []): User
     {
         $user = User::factory()->create(array_merge([
-            'email' => 'ana.lopez@alumno.mx',
+            'email' => '1234567@alumno.uptex.edu.mx',
             'password' => 'password',
             'email_tipo' => 'alumno',
             'estado_registro' => 'aprobado',

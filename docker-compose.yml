@@ -14,6 +14,7 @@ x-app: &app
     DB_USERNAME: app_user
     DB_PASSWORD: ${DB_DOCKER_PASSWORD:-app_password}
     MAIL_MAILER: log
+    COORDINADORA_CORREO: "${COORDINADORA_CORREO:-9000001@coordinador.uptex.edu.mx}"
     RECOLECCION_DIAS_INHABILES: "${RECOLECCION_DIAS_INHABILES:-}"
   volumes:
     - laravel_storage:/var/www/html/storage

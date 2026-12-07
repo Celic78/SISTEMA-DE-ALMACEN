@@ -190,13 +190,13 @@ class ExampleTest extends TestCase
     {
         $this->from(route('register'))->post(route('register.store'), [
             'nombres' => 'Ana', 'apellido_paterno' => 'Torres', 'apellido_materno' => 'Reyes',
-            'email' => 'ana.torres@alumno.mx',
+            'email' => '9000002@alumno.uptex.edu.mx',
             'rol' => 'profesor',
             'password' => 'MantrescPrueba123!',
             'password_confirmation' => 'MantrescPrueba123!',
         ])->assertSessionHasErrors('rol');
 
-        $this->assertDatabaseMissing('users', ['email' => 'ana.torres@alumno.mx']);
+        $this->assertDatabaseMissing('users', ['email' => '9000002@alumno.uptex.edu.mx']);
     }
 
     public function test_public_registration_accepts_only_thirty_requests_per_mexico_city_day(): void
@@ -210,13 +210,13 @@ class ExampleTest extends TestCase
         ];
 
         for ($indice = 0; $indice < 30; $indice++) {
-            $email = 'solicitud.'.chr(97 + intdiv($indice, 26)).chr(97 + $indice % 26).'@alumno.mx';
+            $email = (7000000 + $indice).'@alumno.uptex.edu.mx';
             $this->post(route('register.store'), $datos + ['email' => $email])->assertSessionHasNoErrors()
                 ->assertRedirect(route('login'));
         }
 
-        User::where('email', 'solicitud.aa@alumno.mx')->update(['estado_registro' => 'aprobado']);
-        $siguiente = $datos + ['email' => 'solicitud.extra@alumno.mx'];
+        User::where('email', '7000000@alumno.uptex.edu.mx')->update(['estado_registro' => 'aprobado']);
+        $siguiente = $datos + ['email' => '7000030@alumno.uptex.edu.mx'];
         $this->post(route('register.store'), $siguiente)->assertSessionHasErrors([
             'email' => 'Se alcanzó el límite diario de 30 solicitudes de cuenta. Intenta mañana.',
         ]);
@@ -234,7 +234,7 @@ class ExampleTest extends TestCase
         $coordinadora = User::where('email', User::CORREO_COORDINADORA)->firstOrFail();
         $alumno = User::where('email_tipo', 'alumno')->firstOrFail();
         $datos = [
-            'name' => 'Alicia Pérez', 'email' => 'alicia.perez@alumno.mx',
+            'name' => 'Alicia Pérez', 'email' => '7123456@alumno.uptex.edu.mx',
             'rol' => 'alumno', 'password' => 'Temporal43!',
         ];
 
@@ -258,7 +258,7 @@ class ExampleTest extends TestCase
     public function test_only_approved_users_can_sign_in(): void
     {
         $this->seed();
-        $email = 'nueva.alumna@alumno.mx';
+        $email = '7123457@alumno.uptex.edu.mx';
         $password = 'MantrescPrueba123!';
 
         $this->post(route('register.store'), [
@@ -272,7 +272,7 @@ class ExampleTest extends TestCase
             ->assertSessionHasErrors('email');
         $this->assertGuest();
 
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
         $alumna = User::where('email', $email)->firstOrFail();
         $this->assertSame('Ana María Torres Reyes', $alumna->name);
         $this->actingAs($coordinadora)->get(route('coordinacion.registros'))->assertOk()
@@ -295,7 +295,7 @@ class ExampleTest extends TestCase
 
         $this->get(route('login'))->assertOk()->assertDontSee('Rol institucional');
         $this->post(route('login.store'), [
-            'email' => 'ana.torres@alumno.mx',
+            'email' => '9000002@alumno.uptex.edu.mx',
             'password' => 'MantrescDemo2026!',
         ])->assertRedirect(route('reportes.index'));
         $this->assertAuthenticated();
@@ -313,7 +313,7 @@ class ExampleTest extends TestCase
             ->assertDontSee('name="rol"', false);
 
         $this->post(route('register.store'), [
-            'email' => 'nueva.alumna@alumno.mx',
+            'email' => '7123457@alumno.uptex.edu.mx',
             'password' => 'MantrescPrueba123!',
             'password_confirmation' => 'MantrescPrueba123!',
         ])->assertSessionHasErrors(['nombres', 'apellido_paterno', 'apellido_materno']);
@@ -325,12 +325,12 @@ class ExampleTest extends TestCase
             'nombres' => 'Ana',
             'apellido_paterno' => 'Torres',
             'apellido_materno' => 'Reyes',
-            'email' => 'ana.torres@tecnico.mx',
+            'email' => '7123458@tecnico.uptex.edu.mx',
             'password' => 'MantrescPrueba123!',
             'password_confirmation' => 'MantrescPrueba123!',
         ])->assertSessionHasErrors('email');
 
-        $this->assertDatabaseMissing('users', ['email' => 'ana.torres@tecnico.mx']);
+        $this->assertDatabaseMissing('users', ['email' => '7123458@tecnico.uptex.edu.mx']);
     }
 
     public function test_a_report_can_be_assigned_and_started_only_after_required_approval(): void
@@ -338,9 +338,9 @@ class ExampleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-03 06:15:23', 'America/Mexico_City'));
         $this->seed();
         Storage::fake('local');
-        $alumna = User::where('email', 'ana.torres@alumno.mx')->firstOrFail();
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
-        $tecnico = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
+        $alumna = User::where('email', '9000002@alumno.uptex.edu.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
+        $tecnico = User::where('email', '9000006@tecnico.uptex.edu.mx')->firstOrFail();
         $imagen = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXwAAAABJRU5ErkJggg==');
         $hoy = now('America/Mexico_City');
         $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
@@ -603,9 +603,12 @@ class ExampleTest extends TestCase
         $this->actingAs($diego)->get(route('coordinacion.index'))->assertRedirect(route('login'));
         $this->assertGuest();
 
+        $clara->update(['email' => 'clara.ruiz@coordinador.mx']);
         $migration = require database_path('migrations/2026_12_03_145701_dejar_una_sola_cuenta_de_coordinacion.php');
         $migration->up();
         $this->assertSame('desactivado', $diego->refresh()->estado_registro);
+        $migracionCorreo = require database_path('migrations/2026_12_07_112305_migrar_correos_demo_a_matriculas.php');
+        $migracionCorreo->up();
         $this->assertSame('aprobado', $clara->refresh()->estado_registro);
 
         $this->actingAs($clara)->patch(route('coordinacion.cuentas.estado', $diego), ['estado' => 'aprobado'])
@@ -616,8 +619,8 @@ class ExampleTest extends TestCase
     public function test_coordinator_can_manage_technical_profiles(): void
     {
         $this->seed();
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
-        $tecnico = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
+        $tecnico = User::where('email', '9000006@tecnico.uptex.edu.mx')->firstOrFail();
         $datos = ['turno_tecnico' => 'vespertino'];
 
         $this->actingAs($tecnico)->patch(route('coordinacion.cuadrillas.actualizar', $tecnico), $datos)->assertForbidden();
@@ -629,9 +632,9 @@ class ExampleTest extends TestCase
     public function test_coordinator_can_deactivate_and_reactivate_accounts_in_profiles_and_crews(): void
     {
         $this->seed();
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
-        $tecnico = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
-        $alumna = User::where('email', 'ana.torres@alumno.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
+        $tecnico = User::where('email', '9000006@tecnico.uptex.edu.mx')->firstOrFail();
+        $alumna = User::where('email', '9000002@alumno.uptex.edu.mx')->firstOrFail();
         $admin = User::factory()->create();
         $admin->roles()->attach(Rol::firstOrCreate(['nombre_rol' => 'Admin']));
         $url = route('coordinacion.cuentas.estado', $tecnico);
@@ -655,14 +658,14 @@ class ExampleTest extends TestCase
             ->assertRedirect($directorioTecnico)->assertSessionHasNoErrors();
         $this->assertSame('desactivado', $tecnico->refresh()->estado_registro);
         $this->get(route('coordinacion.cuadrillas'))->assertOk()
-            ->assertSeeInOrder(['sofia.reyes@tecnico.mx', $tecnico->email])
+            ->assertSeeInOrder(['9000007@tecnico.uptex.edu.mx', $tecnico->email])
             ->assertSee('Cuenta desactivada')->assertSee('Reactivar cuenta');
         $this->get($directorioTecnico)->assertOk()
-            ->assertSeeInOrder(['sofia.reyes@tecnico.mx', $tecnico->email]);
+            ->assertSeeInOrder(['9000007@tecnico.uptex.edu.mx', $tecnico->email]);
         $this->get(route('coordinacion.registros', ['rol_directorio' => $rolAlumno, 'buscar' => 'Ana Torres']))
             ->assertOk()->assertSee($alumna->email)->assertDontSee($tecnico->email);
-        $this->get(route('coordinacion.cuadrillas', ['buscar' => 'PABLO.CRUZ']))
-            ->assertOk()->assertSee($tecnico->email)->assertDontSee('sofia.reyes@tecnico.mx');
+        $this->get(route('coordinacion.cuadrillas', ['buscar' => '9000006']))
+            ->assertOk()->assertSee($tecnico->email)->assertDontSee('9000007@tecnico.uptex.edu.mx');
 
         $this->actingAs($tecnico)->get(route('perfil.show'))->assertRedirect(route('login'));
         $this->assertGuest();
@@ -683,7 +686,7 @@ class ExampleTest extends TestCase
     public function test_duplicate_filter_matches_reports_from_the_same_location_and_category(): void
     {
         $this->seed();
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
         $servicio = app(SolicitudService::class);
         $categoria = CategoriaSolicitud::firstOrFail()->getKey();
 
@@ -802,9 +805,9 @@ class ExampleTest extends TestCase
     public function test_two_technicians_see_each_other_in_a_shared_assignment(): void
     {
         $this->seed();
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
-        $responsable = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
-        $apoyo = User::where('email', 'sofia.reyes@tecnico.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
+        $responsable = User::where('email', '9000006@tecnico.uptex.edu.mx')->firstOrFail();
+        $apoyo = User::where('email', '9000007@tecnico.uptex.edu.mx')->firstOrFail();
         $reporte = app(SolicitudService::class)->crearSolicitud([
             'ubicacion_libre' => 'Aula 1',
             'id_categoria' => CategoriaSolicitud::where('nombre_categoria', CategoriaSolicitud::INMUEBLE)->firstOrFail()->getKey(),
@@ -979,9 +982,9 @@ class ExampleTest extends TestCase
     {
         $this->seed();
 
-        $almacenista = User::where('email', 'rosa.silva@almacen.mx')->firstOrFail();
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
-        $tecnico = User::where('email', 'pablo.cruz@tecnico.mx')->firstOrFail();
+        $almacenista = User::where('email', '9000008@almacen.uptex.edu.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
+        $tecnico = User::where('email', '9000006@tecnico.uptex.edu.mx')->firstOrFail();
 
         $this->actingAs($almacenista)->post(route('almacen.material.store'), [
             'nombre_material' => 'Cable de prueba',
@@ -1024,7 +1027,7 @@ class ExampleTest extends TestCase
             'id_material' => 'Ya existe una requisición pendiente de este material para la orden.',
         ]);
 
-        $reemplazo = User::where('email', 'sofia.reyes@tecnico.mx')->firstOrFail();
+        $reemplazo = User::where('email', '9000007@tecnico.uptex.edu.mx')->firstOrFail();
         $reasignar = route('coordinacion.ordenes.reasignar', $orden);
         $inicio = $orden->fecha_inicio;
         $this->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertForbidden();
@@ -1071,7 +1074,7 @@ class ExampleTest extends TestCase
     {
         $this->seed();
 
-        $coordinadora = User::where('email', 'clara.ruiz@coordinador.mx')->firstOrFail();
+        $coordinadora = User::where('email', '9000001@coordinador.uptex.edu.mx')->firstOrFail();
         $fecha = now()->addDay()->startOfMinute();
         $this->actingAs($coordinadora)->get(route('coordinacion.registros'))->assertOk()
             ->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta'])
@@ -1108,7 +1111,7 @@ class ExampleTest extends TestCase
         $this->seed();
         Notification::fake();
 
-        $alumna = User::where('email', 'ana.torres@alumno.mx')->firstOrFail();
+        $alumna = User::where('email', '9000002@alumno.uptex.edu.mx')->firstOrFail();
         $this->get(route('login'))->assertSee('¿Olvidaste tu contraseña?');
         $this->post(route('password.email'), ['email' => $alumna->email])->assertRedirect();
         Notification::assertSentTo($alumna, ResetPassword::class);

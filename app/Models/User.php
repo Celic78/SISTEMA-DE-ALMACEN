@@ -18,7 +18,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public const CORREO_COORDINADORA = 'clara.ruiz@coordinador.mx';
+    public const CORREO_COORDINADORA = '9000001@coordinador.uptex.edu.mx';
 
     /**
      * The attributes that are mass assignable.
@@ -137,7 +137,7 @@ class User extends Authenticatable
 
     public function tieneAccesoPrivilegiadoRestringido(): bool
     {
-        return $this->email !== self::CORREO_COORDINADORA && $this->isCoordinador();
+        return $this->email !== config('auth.correo_coordinadora') && $this->isCoordinador();
     }
 
     /**

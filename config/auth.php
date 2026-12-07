@@ -3,6 +3,7 @@
 use App\Models\User;
 
 return [
+    'correo_coordinadora' => env('COORDINADORA_CORREO', User::CORREO_COORDINADORA),
 
     /*
     |--------------------------------------------------------------------------

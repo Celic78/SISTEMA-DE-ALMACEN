@@ -53,6 +53,9 @@
         @if (session('status'))
             <p class="form-message" role="status">{{ session('status') }}</p>
         @endif
+        @if ($registro)
+            <p class="registration-notice">Usa tu matrícula de 7 a 11 dígitos seguida de @alumno.uptex.edu.mx.</p>
+        @endif
         <form method="POST" action="{{ route($destino) }}">
             @csrf
             @if ($restablecer)

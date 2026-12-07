@@ -33,19 +33,19 @@ class DatabaseSeeder extends Seeder
         }
 
         $cuentas = [
-            'alumno' => ['Ana Torres', 'Luis Vega'],
-            'profesor' => ['Elena Rojas', 'Mario Luna'],
-            'coordinador' => ['Clara Ruiz'],
-            'tecnico' => ['Pablo Cruz', 'Sofia Reyes'],
-            'almacen' => ['Rosa Silva', 'Hugo Leon'],
+            'alumno' => ['9000002' => 'Ana Torres', '9000003' => 'Luis Vega'],
+            'profesor' => ['9000004' => 'Elena Rojas', '9000005' => 'Mario Luna'],
+            'coordinador' => ['9000001' => 'Clara Ruiz'],
+            'tecnico' => ['9000006' => 'Pablo Cruz', '9000007' => 'Sofia Reyes'],
+            'almacen' => ['9000008' => 'Rosa Silva', '9000009' => 'Hugo Leon'],
         ];
 
         DB::transaction(function () use ($cuentas): void {
             foreach ($cuentas as $tipo => $nombres) {
                 $rol = Rol::firstOrCreate(['nombre_rol' => ucfirst($tipo)]);
 
-                foreach ($nombres as $indice => $nombre) {
-                    $correo = str_replace(' ', '.', strtolower($nombre)).'@'.$tipo.'.mx';
+                foreach ($nombres as $matricula => $nombre) {
+                    $correo = $matricula.'@'.$tipo.'.uptex.edu.mx';
 
                     $usuario = User::firstOrCreate(['email' => $correo], [
                         'name' => $nombre,
@@ -54,7 +54,7 @@ class DatabaseSeeder extends Seeder
                     ]);
                     if ($usuario->wasRecentlyCreated) {
                         $usuario->roles()->attach($rol->getKey(), $tipo === 'tecnico' ? [
-                            'turno_tecnico' => $indice === 0 ? 'matutino' : 'vespertino',
+                            'turno_tecnico' => $matricula === array_key_first($nombres) ? 'matutino' : 'vespertino',
                         ] : []);
                     }
                 }

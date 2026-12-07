@@ -27,7 +27,7 @@ class AuthServiceTest extends TestCase
     public function test_validar_coincidencia_correo_rol_permite_alumno_con_correo_valido(): void
     {
         $valido = $this->authService->validarCoincidenciaCorreoRol(
-            'maria.gonzalez@alumno.mx',
+            '0123456@alumno.uptex.edu.mx',
             'Alumno'
         );
 
@@ -37,7 +37,7 @@ class AuthServiceTest extends TestCase
     public function test_validar_coincidencia_correo_rol_permite_profesor_con_correo_valido(): void
     {
         $valido = $this->authService->validarCoincidenciaCorreoRol(
-            'roberto.gomez@profesor.mx',
+            '12345678901@profesor.uptex.edu.mx',
             'Profesor'
         );
 
@@ -47,7 +47,7 @@ class AuthServiceTest extends TestCase
     public function test_validar_coincidencia_correo_rol_permite_coordinador_con_correo_valido(): void
     {
         $valido = $this->authService->validarCoincidenciaCorreoRol(
-            'ana.ruiz@coordinador.mx',
+            '1234567@coordinador.uptex.edu.mx',
             'Coordinador'
         );
 
@@ -57,7 +57,7 @@ class AuthServiceTest extends TestCase
     public function test_validar_coincidencia_correo_rol_permite_tecnico_con_correo_valido(): void
     {
         $valido = $this->authService->validarCoincidenciaCorreoRol(
-            'carlos.mantenimiento@tecnico.mx',
+            '12345678@tecnico.uptex.edu.mx',
             'Técnico'
         );
 
@@ -67,7 +67,7 @@ class AuthServiceTest extends TestCase
     public function test_validar_coincidencia_correo_rol_permite_almacen_con_correo_valido(): void
     {
         $valido = $this->authService->validarCoincidenciaCorreoRol(
-            'rosa.silva@almacen.mx',
+            '123456789@almacen.uptex.edu.mx',
             'Almacén'
         );
 
@@ -81,7 +81,7 @@ class AuthServiceTest extends TestCase
 
         // Regla: estudiante intentando ingresar como Técnico
         $this->authService->validarCoincidenciaCorreoRol(
-            'juan.perez@alumno.mx',
+            '1234567@alumno.uptex.edu.mx',
             'Técnico'
         );
     }
@@ -95,6 +95,56 @@ class AuthServiceTest extends TestCase
             'usuario.personal@gmail.com',
             'Alumno'
         );
+    }
+
+    public function test_el_correo_nuevo_requiere_siete_a_once_digitos_y_dominio_exacto(): void
+    {
+        foreach ([
+            '123456@alumno.uptex.edu.mx',
+            '123456789012@alumno.uptex.edu.mx',
+            '12345a7@alumno.uptex.edu.mx',
+            '1234567@alumno.uptex.edu.mx.ejemplo.com',
+            'nombre.apellido@alumno.mx',
+        ] as $email) {
+            $this->assertNull($this->authService->obtenerTipoCuentaDesdeEmail($email));
+        }
+    }
+
+    public function test_clara_puede_migrar_su_correo_sin_otorgar_acceso_a_otro_coordinador(): void
+    {
+        $email = '1234567@coordinador.uptex.edu.mx';
+        config(['auth.correo_coordinadora' => $email]);
+
+        $clara = User::factory()->create(['email' => $email, 'email_tipo' => 'coordinador']);
+        $rol = Rol::create(['nombre_rol' => 'Coordinador']);
+        $clara->roles()->attach($rol);
+        $otra = User::factory()->create(['email' => '7654321@coordinador.uptex.edu.mx', 'email_tipo' => 'coordinador']);
+        $otra->roles()->attach($rol);
+
+        $this->assertFalse($clara->tieneAccesoPrivilegiadoRestringido());
+        $this->assertTrue($otra->tieneAccesoPrivilegiadoRestringido());
+        $this->assertNull($this->authService->obtenerTipoCuentaDesdeEmail('clara.ruiz@coordinador.mx'));
+    }
+
+    public function test_la_migracion_demo_conserva_el_id_y_la_password_y_el_correo_anterior_ya_no_entra(): void
+    {
+        $anterior = 'clara.ruiz@coordinador.mx';
+        $clara = User::factory()->create(['email' => $anterior, 'email_tipo' => 'coordinador', 'password' => 'Prueba43!']);
+        $clara->roles()->attach(Rol::create(['nombre_rol' => 'Coordinador']));
+        $id = $clara->getKey();
+        $hash = $clara->password;
+
+        $migration = require database_path('migrations/2026_12_07_112305_migrar_correos_demo_a_matriculas.php');
+        $migration->up();
+
+        $clara->refresh();
+        $this->assertSame($id, $clara->getKey());
+        $this->assertSame($hash, $clara->password);
+        $this->assertSame(User::CORREO_COORDINADORA, $clara->email);
+        $this->assertSame($id, $this->authService->autenticar($clara->email, 'Prueba43!')['user']->getKey());
+
+        $this->expectException(InvalidInstitutionalEmailException::class);
+        $this->authService->autenticar($anterior, 'Prueba43!');
     }
 
     public function test_autenticar_exitoso_y_retorna_usuario_con_ruta_rbac(): void
@@ -122,7 +172,7 @@ class AuthServiceTest extends TestCase
     public function test_autenticar_falla_si_contrasena_es_incorrecta(): void
     {
         User::factory()->create([
-            'email' => 'docente.ciencias@profesor.mx',
+            'email' => '9000010@profesor.uptex.edu.mx',
             'password' => 'claveCorrecta',
             'email_tipo' => 'profesor',
         ]);
@@ -131,7 +181,7 @@ class AuthServiceTest extends TestCase
         $this->expectExceptionMessage('Credenciales inválidas');
 
         $this->authService->autenticar(
-            'docente.ciencias@profesor.mx',
+            '9000010@profesor.uptex.edu.mx',
             'claveErronea',
             'Profesor'
         );
