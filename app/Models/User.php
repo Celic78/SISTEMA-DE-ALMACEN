@@ -137,7 +137,7 @@ class User extends Authenticatable
 
     public function tieneAccesoPrivilegiadoRestringido(): bool
     {
-        return $this->email !== self::CORREO_COORDINADORA && $this->isCoordinador();
+        return $this->email !== config('auth.correo_coordinadora') && $this->isCoordinador();
     }
 
     /**

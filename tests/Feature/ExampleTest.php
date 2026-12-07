@@ -210,13 +210,13 @@ class ExampleTest extends TestCase
         ];
 
         for ($indice = 0; $indice < 30; $indice++) {
-            $email = 'solicitud.'.chr(97 + intdiv($indice, 26)).chr(97 + $indice % 26).'@alumno.mx';
+            $email = (7000000 + $indice).'@alumno.uptex.edu.mx';
             $this->post(route('register.store'), $datos + ['email' => $email])->assertSessionHasNoErrors()
                 ->assertRedirect(route('login'));
         }
 
-        User::where('email', 'solicitud.aa@alumno.mx')->update(['estado_registro' => 'aprobado']);
-        $siguiente = $datos + ['email' => 'solicitud.extra@alumno.mx'];
+        User::where('email', '7000000@alumno.uptex.edu.mx')->update(['estado_registro' => 'aprobado']);
+        $siguiente = $datos + ['email' => '7000030@alumno.uptex.edu.mx'];
         $this->post(route('register.store'), $siguiente)->assertSessionHasErrors([
             'email' => 'Se alcanzó el límite diario de 30 solicitudes de cuenta. Intenta mañana.',
         ]);
@@ -234,7 +234,7 @@ class ExampleTest extends TestCase
         $coordinadora = User::where('email', User::CORREO_COORDINADORA)->firstOrFail();
         $alumno = User::where('email_tipo', 'alumno')->firstOrFail();
         $datos = [
-            'name' => 'Alicia Pérez', 'email' => 'alicia.perez@alumno.mx',
+            'name' => 'Alicia Pérez', 'email' => '7123456@alumno.uptex.edu.mx',
             'rol' => 'alumno', 'password' => 'Temporal43!',
         ];
 
@@ -258,7 +258,7 @@ class ExampleTest extends TestCase
     public function test_only_approved_users_can_sign_in(): void
     {
         $this->seed();
-        $email = 'nueva.alumna@alumno.mx';
+        $email = '7123457@alumno.uptex.edu.mx';
         $password = 'MantrescPrueba123!';
 
         $this->post(route('register.store'), [
@@ -313,7 +313,7 @@ class ExampleTest extends TestCase
             ->assertDontSee('name="rol"', false);
 
         $this->post(route('register.store'), [
-            'email' => 'nueva.alumna@alumno.mx',
+            'email' => '7123457@alumno.uptex.edu.mx',
             'password' => 'MantrescPrueba123!',
             'password_confirmation' => 'MantrescPrueba123!',
         ])->assertSessionHasErrors(['nombres', 'apellido_paterno', 'apellido_materno']);
@@ -325,12 +325,12 @@ class ExampleTest extends TestCase
             'nombres' => 'Ana',
             'apellido_paterno' => 'Torres',
             'apellido_materno' => 'Reyes',
-            'email' => 'ana.torres@tecnico.mx',
+            'email' => '7123458@tecnico.uptex.edu.mx',
             'password' => 'MantrescPrueba123!',
             'password_confirmation' => 'MantrescPrueba123!',
         ])->assertSessionHasErrors('email');
 
-        $this->assertDatabaseMissing('users', ['email' => 'ana.torres@tecnico.mx']);
+        $this->assertDatabaseMissing('users', ['email' => '7123458@tecnico.uptex.edu.mx']);
     }
 
     public function test_a_report_can_be_assigned_and_started_only_after_required_approval(): void

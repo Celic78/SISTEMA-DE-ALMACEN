@@ -11,18 +11,7 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthService
 {
-    /**
-     * Institutional domain regex patterns mapped to internal email account types.
-     *
-     * @var array<string, string>
-     */
-    protected array $patronesRegex = [
-        'alumno' => '/\A[a-z]+\.[a-z]+@alumno\.mx\z/i',
-        'profesor' => '/\A[a-z]+\.[a-z]+@profesor\.mx\z/i',
-        'coordinador' => '/\A[a-z]+\.[a-z]+@coordinador\.mx\z/i',
-        'tecnico' => '/\A[a-z]+\.[a-z]+@tecnico\.mx\z/i',
-        'almacen' => '/\A[a-z]+\.[a-z]+@almacen\.mx\z/i',
-    ];
+    private const ROLES_CORREO = 'alumno|profesor|coordinador|tecnico|almacen';
 
     /**
      * Map human-readable role names or form values to the internal account type.
@@ -59,13 +48,7 @@ class AuthService
     {
         $tipoEsperado = $this->normalizarRolATipo($rolSeleccionado);
 
-        if ($tipoEsperado === null) {
-            throw new InvalidInstitutionalEmailException('Error, los datos ingresados no coinciden');
-        }
-
-        $pattern = $this->patronesRegex[$tipoEsperado] ?? null;
-
-        if ($pattern === null || preg_match($pattern, $email) !== 1) {
+        if ($tipoEsperado === null || $this->obtenerTipoCuentaDesdeEmail($email) !== $tipoEsperado) {
             throw new InvalidInstitutionalEmailException('Error, los datos ingresados no coinciden');
         }
 
@@ -82,13 +65,11 @@ class AuthService
      */
     public function autenticar(string $email, string $password, ?string $rolSeleccionado = null): array
     {
-        $rolSeleccionado ??= $this->obtenerTipoCuentaDesdeEmail($email);
-        if ($rolSeleccionado === null) {
+        $tipoCorreo = $this->obtenerTipoCuentaDesdeEmail($email, permitirAnterior: true);
+        $tipoEsperado = $rolSeleccionado === null ? $tipoCorreo : $this->normalizarRolATipo($rolSeleccionado);
+        if ($tipoCorreo === null || $tipoCorreo !== $tipoEsperado) {
             throw new InvalidInstitutionalEmailException('Error, los datos ingresados no coinciden');
         }
-
-        // PASO 1: Validación estricta Correo vs Rol antes de tocar la contraseña
-        $this->validarCoincidenciaCorreoRol($email, $rolSeleccionado);
 
         // PASO 2: Búsqueda del usuario en base de datos
         $user = User::where('email', mb_strtolower($email))->first();
@@ -110,7 +91,6 @@ class AuthService
             throw new BusinessRuleException($mensaje, 403);
         }
 
-        $tipoEsperado = $this->normalizarRolATipo($rolSeleccionado);
         $tieneRol = $user->hasRol($tipoEsperado) && $user->email_tipo === $tipoEsperado;
 
         if (! $tieneRol) {
@@ -162,7 +142,7 @@ class AuthService
             return false;
         }
 
-        $tipoDesdeCorreo = $this->obtenerTipoCuentaDesdeEmail((string) $user->email);
+        $tipoDesdeCorreo = $this->obtenerTipoCuentaDesdeEmail((string) $user->email, permitirAnterior: true);
 
         if ($tipoDesdeCorreo === null || $user->email_tipo !== $tipoDesdeCorreo) {
             return false;
@@ -174,13 +154,15 @@ class AuthService
     /**
      * Extract the institutional email category from an email address using regex.
      */
-    public function obtenerTipoCuentaDesdeEmail(string $email): ?string
+    public function obtenerTipoCuentaDesdeEmail(string $email, bool $permitirAnterior = false): ?string
     {
+        if (preg_match('/\A[0-9]{7,11}@('.self::ROLES_CORREO.')\.uptex\.edu\.mx\z/i', $email, $partes) === 1) {
+            return strtolower($partes[1]);
+        }
 
-        foreach ($this->patronesRegex as $tipo => $pattern) {
-            if (preg_match($pattern, $email) === 1) {
-                return $tipo;
-            }
+        if ($permitirAnterior && config('auth.permitir_correo_anterior')
+            && preg_match('/\A[a-z]+\.[a-z]+@('.self::ROLES_CORREO.')\.mx\z/i', $email, $partes) === 1) {
+            return strtolower($partes[1]);
         }
 
         return null;

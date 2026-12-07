@@ -23,7 +23,7 @@ class PasswordRegistrationTest extends TestCase
         ]));
 
         $response->assertSessionHasErrors('password');
-        $this->assertDatabaseMissing('users', ['email' => 'ana.lopez@alumno.mx']);
+        $this->assertDatabaseMissing('users', ['email' => '1234567@alumno.uptex.edu.mx']);
     }
 
     /** @return array<string, array{0: string}> */
@@ -49,7 +49,7 @@ class PasswordRegistrationTest extends TestCase
             'password_confirmation' => $password,
         ]))->assertRedirectToRoute('login');
 
-        $user = User::where('email', 'ana.lopez@alumno.mx')->firstOrFail();
+        $user = User::where('email', '1234567@alumno.uptex.edu.mx')->firstOrFail();
         $this->assertSame('alumno', $user->email_tipo);
         $this->assertSame('pendiente', $user->estado_registro);
         $this->assertTrue(Hash::check($password, $user->password));
@@ -70,12 +70,12 @@ class PasswordRegistrationTest extends TestCase
         ]));
 
         $response->assertSessionHasErrors('rol');
-        $this->assertDatabaseMissing('users', ['email' => 'ana.lopez@alumno.mx']);
+        $this->assertDatabaseMissing('users', ['email' => '1234567@alumno.uptex.edu.mx']);
     }
 
     public function test_registration_rejects_duplicate_email(): void
     {
-        User::factory()->create(['email' => 'ana.lopez@alumno.mx']);
+        User::factory()->create(['email' => '1234567@alumno.uptex.edu.mx']);
 
         $this->post(route('register.store'), $this->registrationData())
             ->assertSessionHasErrors('email');
@@ -88,7 +88,7 @@ class PasswordRegistrationTest extends TestCase
             'nombres' => 'Ana',
             'apellido_paterno' => 'Lopez',
             'apellido_materno' => 'Garcia',
-            'email' => 'ana.lopez@alumno.mx',
+            'email' => '1234567@alumno.uptex.edu.mx',
             'password' => 'A!b72mQ',
             'password_confirmation' => 'A!b72mQ',
         ], $overrides);

@@ -70,7 +70,7 @@ class AuthController extends Controller
             $this->authService->validarCoincidenciaCorreoRol($email, $datos['rol']);
         } catch (BusinessRuleException) {
             throw ValidationException::withMessages([
-                'email' => 'Usa el formato nombre.apellido@'.$datos['rol'].'.mx para el perfil elegido.',
+                'email' => 'Usa de 7 a 11 dígitos antes de @'.$datos['rol'].'.uptex.edu.mx para el perfil elegido.',
             ]);
         }
 
@@ -197,7 +197,7 @@ class AuthController extends Controller
         $datos = $request->validate(['email' => ['required', 'string', 'max:254']]);
         $email = mb_strtolower($datos['email']);
 
-        if ($this->authService->obtenerTipoCuentaDesdeEmail($email) !== null) {
+        if ($this->authService->obtenerTipoCuentaDesdeEmail($email, permitirAnterior: true) !== null) {
             Password::sendResetLink(['email' => $email]);
         }
 
@@ -212,6 +212,10 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'max:20', 'confirmed'],
         ]);
         $datos['email'] = mb_strtolower($datos['email']);
+        if ($this->authService->obtenerTipoCuentaDesdeEmail($datos['email'], permitirAnterior: true) === null) {
+            throw ValidationException::withMessages(['email' => 'El enlace de recuperación no es válido o ha caducado.']);
+        }
+
         $estado = Password::reset($datos, function (User $usuario, string $password): void {
             $usuario->password = $password;
             $usuario->debe_cambiar_password = false;

@@ -26,12 +26,12 @@ class PersonalPrimerAccesoTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
         $coordinador = User::where('email_tipo', 'coordinador')->firstOrFail();
-        $email = 'persona.nueva@'.$rol.'.mx';
+        $email = '1234567@'.$rol.'.uptex.edu.mx';
         $temporal = 'Temporal2026!';
         $personal = 'Personal2026!';
 
         $this->actingAs($coordinador)->get(route('coordinacion.registros'))
-            ->assertOk()->assertSee('Crear cuenta de personal');
+            ->assertOk()->assertSee('Crear cuenta');
         $this->post(route('coordinacion.personal.store'), [
             'name' => 'Persona Nueva',
             'email' => $email,
@@ -69,10 +69,10 @@ class PersonalPrimerAccesoTest extends TestCase
 
         $this->actingAs($alumno)->post(route('coordinacion.personal.store'), [
             'name' => 'Persona Nueva',
-            'email' => 'persona.nueva@tecnico.mx',
+            'email' => '1234567@tecnico.uptex.edu.mx',
             'rol' => 'tecnico',
             'password' => 'Temporal2026!',
         ])->assertForbidden();
-        $this->assertDatabaseMissing('users', ['email' => 'persona.nueva@tecnico.mx']);
+        $this->assertDatabaseMissing('users', ['email' => '1234567@tecnico.uptex.edu.mx']);
     }
 }

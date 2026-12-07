@@ -67,7 +67,7 @@ class ServicesBusinessLogicTest extends TestCase
 
         // Alumno email attempting to log in as Técnico
         $this->authService->validarCoincidenciaCorreoRol(
-            'juan.perez@alumno.mx',
+            '1234567@alumno.uptex.edu.mx',
             'Técnico'
         );
     }
