@@ -8,6 +8,37 @@
     const submit = form.querySelector('[type="submit"]');
     let index = 0;
 
+    function showStep(focus) {
+        steps.forEach((step, position) => { step.hidden = position !== index; });
+        previous.hidden = index === 0;
+        const ultimoPaso = index === steps.length - 1;
+        next.hidden = ultimoPaso;
+        submit.hidden = !ultimoPaso;
+        submit.disabled = !ultimoPaso;
+        if (focus) steps[index].querySelector('input, select, textarea')?.focus();
+    }
+
+    next.addEventListener('click', () => {
+        if (index < steps.length - 1 && Array.from(steps[index].querySelectorAll('input, select, textarea')).every(field => field.reportValidity())) {
+            index += 1;
+            showStep(true);
+        }
+    });
+    previous.addEventListener('click', () => {
+        if (index === 0) return;
+        index -= 1;
+        showStep(true);
+    });
+    form.addEventListener('invalid', event => {
+        if (submit.disabled) return;
+        const position = steps.findIndex(step => step.contains(event.target));
+        if (position !== -1 && steps[position].hidden) {
+            index = position;
+            showStep(false);
+        }
+    }, true);
+    showStep(false);
+
     const building = form.querySelector('[data-report-building]');
     const kind = form.querySelector('[data-report-space-kind]');
     const kindWrapper = form.querySelector('[data-report-space-kind-wrapper]');
@@ -129,31 +160,4 @@
         window.setInterval(refreshTime, 1000);
     }
 
-    function showStep(focus) {
-        steps.forEach((step, position) => { step.hidden = position !== index; });
-        previous.hidden = index === 0;
-        next.hidden = index === steps.length - 1;
-        submit.hidden = index !== steps.length - 1;
-        if (focus) steps[index].querySelector('input, select, textarea')?.focus();
-    }
-
-    next.addEventListener('click', () => {
-        if (Array.from(steps[index].querySelectorAll('input, select, textarea')).every(field => field.reportValidity())) {
-            index += 1;
-            showStep(true);
-        }
-    });
-    previous.addEventListener('click', () => {
-        index -= 1;
-        showStep(true);
-    });
-    form.addEventListener('invalid', event => {
-        const position = steps.findIndex(step => step.contains(event.target));
-        if (position !== -1 && steps[position].hidden) {
-            index = position;
-            showStep(false);
-        }
-    }, true);
-
-    showStep(false);
 })();

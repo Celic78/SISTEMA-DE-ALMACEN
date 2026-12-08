@@ -57,7 +57,7 @@
                 </div>
                 <noscript>Activa JavaScript para seleccionar el espacio del reporte.</noscript>
             </div>
-            <div data-step>
+            <div data-step hidden>
                 <h2>2. Descripción</h2>
                 <div class="report-timestamp">
                     <strong>Fecha y hora del reporte</strong>
@@ -70,7 +70,7 @@
                     <textarea name="descripcion_falla" rows="4" placeholder="Ej. La puerta del aula no cierra correctamente." minlength="10" maxlength="2000" class="rounded-lg border border-slate-300 p-2" required>{{ old('descripcion_falla') }}</textarea>
                 </label>
             </div>
-            <div data-step>
+            <div data-step hidden>
                 <h2>3. Evidencia</h2>
                 @include('partials.adjuntar-evidencia', [
                     'etiqueta' => 'Fotografía del fallo',
@@ -81,12 +81,12 @@
             <div class="actions">
                 <button type="button" class="button button-secondary" data-previous hidden>Atrás</button>
                 <button type="button" class="button button-primary" data-next hidden>Siguiente</button>
-                <button type="submit" class="button button-primary">Enviar reporte</button>
+                <button type="submit" class="button button-primary" hidden disabled>Enviar reporte</button>
             </div>
         </form>
     </section>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-reporte.js').'?v=7' }}"></script>
+    <script src="{{ asset('mantresc-reporte.js').'?v=8' }}" defer></script>
 @endpush
