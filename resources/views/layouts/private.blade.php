@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Panel') · SIRE-M</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=ordenes-4-menu-lateral-2' }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=ordenes-4-menu-lateral-3' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
 </head>
@@ -38,43 +38,21 @@
                         <small class="workspace-role-label">{{ $rolPerfil }}</small>
                     </span>
                 </div>
-                <button class="button workspace-menu-toggle" type="button" aria-controls="workspace-drawer" aria-haspopup="dialog" aria-expanded="false" hidden>Menú</button>
+                <details class="workspace-mobile-menu">
+                    <summary class="button workspace-menu-toggle">
+                        <span class="workspace-menu-open">Menú</span>
+                        <span class="workspace-menu-close">Cerrar menú</span>
+                    </summary>
+                    <div class="workspace-drawer">
+                        <div class="workspace-menu">
+                            @include('partials.menu-modulos')
+                        </div>
+                    </div>
+                </details>
             </div>
-            <div class="workspace-menu" id="workspace-menu">
-                <nav aria-label="Módulos">
-                    @if ($persona->email_tipo === 'almacen')
-                        @include('almacen.navegacion')
-                    @endif
-                    @foreach ($enlaces as $nombreRuta => $etiqueta)
-                        @php
-                            $filtrosPropios = match ($nombreRuta) {
-                                'coordinacion.index' => ['duplicados', 'autorizaciones'],
-                                'cuadrillas.index' => ['proceso', 'terminadas'],
-                                default => [],
-                            };
-                        @endphp
-                        <a href="{{ route($nombreRuta) }}" @if (request()->routeIs($nombreRuta) && ! in_array(request('estado'), $filtrosPropios, true)) aria-current="page" @endif>{{ $etiqueta }}</a>
-                        @if ($nombreRuta === 'coordinacion.index')
-                            @foreach (['duplicados' => 'Posibles duplicados', 'autorizaciones' => 'Autorizaciones'] as $estado => $seccion)
-                                <a href="{{ route($nombreRuta, ['estado' => $estado]) }}" @if (request()->routeIs($nombreRuta) && request('estado') === $estado) aria-current="page" @endif>{{ $seccion }}</a>
-                            @endforeach
-                        @endif
-                    @endforeach
-                    @if ($persona->email_tipo === 'tecnico')
-                        <a href="{{ route('cuadrillas.index', ['estado' => 'proceso']) }}" @if (request()->routeIs('cuadrillas.index') && request('estado') === 'proceso') aria-current="page" @endif>Proceso de trabajo</a>
-                        <a href="{{ route('cuadrillas.index', ['estado' => 'terminadas']) }}" @if (request()->routeIs('cuadrillas.index') && request('estado') === 'terminadas') aria-current="page" @endif>Trabajos terminados</a>
-                    @endif
-                </nav>
-                <div class="workspace-controls">
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="button button-secondary">Cerrar sesión</button>
-                    </form>
-                </div>
+            <div class="workspace-menu workspace-desktop-menu">
+                @include('partials.menu-modulos')
             </div>
-            <dialog class="workspace-drawer" id="workspace-drawer" aria-label="Menú de módulos">
-                <button class="button workspace-drawer-close" type="button" autofocus>Cerrar menú</button>
-            </dialog>
         </aside>
         <main class="workspace-content">
             <header class="workspace-topbar">
@@ -128,7 +106,7 @@
             @yield('content')
         </main>
     </div>
-    <script src="{{ asset('mantresc-menu.js').'?v=menu-lateral-1' }}" defer></script>
+    <script src="{{ asset('mantresc-menu.js').'?v=menu-lateral-2' }}" defer></script>
     <script src="{{ asset('mantresc-visor.js') }}" defer></script>
     <script type="module" src="{{ asset('mantresc-live.js').'?v=4' }}"></script>
     @stack('scripts')
