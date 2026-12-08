@@ -13,8 +13,7 @@
             @php
                 $ordenSeguimiento = $solicitud->solicitudPadre?->ordenTrabajo ?? $solicitud->ordenTrabajo;
                 $estadoSeguimiento = $ordenSeguimiento?->estado ?? $solicitud->estado;
-                $mostrarAvisoDesactivacion = request()->routeIs('reportes.estado')
-                    && $solicitud->estado === 'cancelada'
+                $mostrarAvisoDesactivacion = $solicitud->estado === 'cancelada'
                     && $estadoSeguimiento === 'cancelada'
                     && filled($ordenSeguimiento?->motivo_desactivacion);
                 $interrumpido = in_array($estadoSeguimiento, ['cancelada', 'cancelada_duplicada', 'rechazada'], true);

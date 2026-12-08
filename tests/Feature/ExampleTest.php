@@ -877,24 +877,25 @@ class ExampleTest extends TestCase
             ->assertSee($reporte->descripcion_falla)->assertSee($motivo);
         $this->get(route('coordinacion.index', ['estado' => 'nuevas']))->assertOk()
             ->assertDontSee($reporte->descripcion_falla);
-        $this->actingAs($alumna)->get(route('reportes.index'))->assertOk()
-            ->assertSee('Reporte desactivado')->assertSee($motivo);
         $reporteActivo = app(SolicitudService::class)->crearSolicitud([
             'ubicacion_libre' => 'Aula 2',
             'id_categoria' => $reporte->id_categoria,
             'descripcion_falla' => 'La puerta del salón se atasca.',
         ], $alumna);
         $aviso = 'Se desactivó el reporte ya que no cumple con los requisitos solicitados.';
-        $estado = $this->get(route('reportes.estado'))->assertOk()
-            ->assertSeeInOrder([
-                'Reporte #'.$reporteActivo->getKey(),
-                'Reporte recibido',
-                'Reporte #'.$reporte->getKey(),
-                'Se desactivó tu reporte',
-                $aviso,
-            ])->assertDontSee($motivo)->assertDontSee($reporte->descripcion_falla)
-            ->assertSee($reporteActivo->descripcion_falla);
-        $this->assertSame(1, substr_count($estado->getContent(), $aviso));
+        $this->actingAs($alumna);
+        foreach (['reportes.estado', 'reportes.index'] as $rutaReportes) {
+            $estado = $this->get(route($rutaReportes))->assertOk()
+                ->assertSeeInOrder([
+                    'Reporte #'.$reporteActivo->getKey(),
+                    'Reporte recibido',
+                    'Reporte #'.$reporte->getKey(),
+                    'Se desactivó tu reporte',
+                    $aviso,
+                ])->assertDontSee($motivo)->assertDontSee($reporte->descripcion_falla)
+                ->assertSee($reporteActivo->descripcion_falla);
+            $this->assertSame(1, substr_count($estado->getContent(), $aviso));
+        }
     }
 
     public function test_technician_requests_materials_and_tools_together_without_seeing_stock(): void
