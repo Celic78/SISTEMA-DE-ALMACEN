@@ -14,7 +14,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
@@ -198,36 +199,94 @@ class AuthController extends Controller
         $email = mb_strtolower($datos['email']);
 
         if ($this->authService->obtenerTipoCuentaDesdeEmail($email) !== null) {
-            Password::sendResetLink(['email' => $email]);
+            $codigo = DB::transaction(function () use ($email): ?string {
+                $usuario = User::where('email', $email)->lockForUpdate()->first();
+                if ($usuario?->estado_registro !== 'aprobado') {
+                    return null;
+                }
+
+                $tabla = DB::table(config('auth.passwords.users.table'))->where('email', $email);
+                $anterior = $tabla->first();
+                if ($anterior?->created_at && now()->lt(Carbon::parse($anterior->created_at)->addMinute())) {
+                    return null;
+                }
+
+                $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                $tabla->updateOrInsert(['email' => $email], [
+                    'token' => '0:'.$this->firmaCodigo($email, $codigo),
+                    'created_at' => now(),
+                ]);
+
+                return $codigo;
+            }, 3);
+
+            if ($codigo !== null) {
+                try {
+                    Mail::raw("Tu código de recuperación de SIRE-M es: {$codigo}.\n\nEs válido durante 5 minutos.", function ($mensaje) use ($email): void {
+                        $mensaje->to($email)->subject('Código de recuperación de SIRE-M');
+                    });
+                } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+                    report($exception);
+                }
+            }
         }
 
-        return back()->with('status', 'Si el correo está registrado, recibirás un enlace de recuperación.');
+        return redirect()->route('password.reset')
+            ->with('correo_recuperacion', $email)
+            ->with('status', 'Si el correo está registrado y habilitado, recibirás un código válido durante 5 minutos.');
     }
 
     public function restablecer(Request $request): RedirectResponse
     {
         $datos = $request->validate([
             'email' => ['required', 'email', 'max:254'],
-            'token' => ['required', 'string'],
+            'codigo' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
             'password' => ['required', 'string', 'min:8', 'max:20', 'confirmed'],
         ]);
-        $datos['email'] = mb_strtolower($datos['email']);
-        if ($this->authService->obtenerTipoCuentaDesdeEmail($datos['email']) === null) {
-            throw ValidationException::withMessages(['email' => 'El enlace de recuperación no es válido o ha caducado.']);
-        }
+        $email = mb_strtolower($datos['email']);
 
-        $estado = Password::reset($datos, function (User $usuario, string $password): void {
-            $usuario->password = $password;
+        $actualizada = DB::transaction(function () use ($email, $datos): bool {
+            $usuario = User::where('email', $email)->lockForUpdate()->first();
+            if ($usuario?->estado_registro !== 'aprobado') {
+                return false;
+            }
+
+            $tabla = DB::table(config('auth.passwords.users.table'))->where('email', $email);
+            $registro = $tabla->first();
+            if (! $registro?->created_at || now()->gte(Carbon::parse($registro->created_at)->addMinutes(5))) {
+                return false;
+            }
+
+            [$intentos, $firma] = array_pad(explode(':', $registro->token, 2), 2, '');
+            if ($firma === '' || (int) $intentos >= 5) {
+                return false;
+            }
+
+            if (! hash_equals($firma, $this->firmaCodigo($email, $datos['codigo']))) {
+                $tabla->update(['token' => ((int) $intentos + 1).':'.$firma]);
+
+                return false;
+            }
+
+            $usuario->password = $datos['password'];
             $usuario->debe_cambiar_password = false;
             $usuario->setRememberToken(Str::random(60));
             $usuario->save();
-        });
+            $tabla->delete();
 
-        if ($estado !== Password::PasswordReset) {
-            throw ValidationException::withMessages(['email' => 'El enlace de recuperación no es válido o ha caducado.']);
+            return true;
+        }, 3);
+
+        if (! $actualizada) {
+            throw ValidationException::withMessages(['codigo' => 'El código no es válido o ha caducado. Si necesitas otro, vuelve a solicitarlo.']);
         }
 
         return redirect()->route('login')->with('status', 'Contraseña actualizada.');
+    }
+
+    private function firmaCodigo(string $email, string $codigo): string
+    {
+        return hash_hmac('sha256', $email.':'.$codigo, config('app.key'));
     }
 
     public function logout(Request $request): RedirectResponse
