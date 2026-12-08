@@ -24,6 +24,8 @@ class AuthController extends Controller
 {
     private const LIMITE_DIARIO_SOLICITUDES = 30;
 
+    private const LIMITE_DIARIO_CORREOS_RECUPERACION = 10;
+
     public function __construct(protected AuthService $authService) {}
 
     public function login(): View|RedirectResponse
@@ -210,6 +212,19 @@ class AuthController extends Controller
                 if ($anterior?->created_at && now()->lt(Carbon::parse($anterior->created_at)->addMinute())) {
                     return null;
                 }
+
+                $fecha = now('America/Mexico_City')->toDateString();
+                $cupos = DB::table('cupos_correo_recuperacion')->where('user_id', $usuario->getKey());
+                $cupo = $cupos->first();
+                $envios = $cupo?->fecha === $fecha ? $cupo->envios : 0;
+                if ($envios >= self::LIMITE_DIARIO_CORREOS_RECUPERACION) {
+                    return null;
+                }
+
+                $cupos->updateOrInsert(['user_id' => $usuario->getKey()], [
+                    'fecha' => $fecha,
+                    'envios' => $envios + 1,
+                ]);
 
                 $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
                 $tabla->updateOrInsert(['email' => $email], [

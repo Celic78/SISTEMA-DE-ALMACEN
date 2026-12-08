@@ -1131,6 +1131,30 @@ class ExampleTest extends TestCase
         $this->assertSame($alumna->password, $alumna->fresh()->password);
     }
 
+    public function test_institutional_password_recovery_limits_daily_email_per_account(): void
+    {
+        $this->seed();
+        $ana = ['email' => '9000002@alumno.uptex.edu.mx'];
+        $luis = ['email' => '9000003@alumno.uptex.edu.mx'];
+        $transporte = Mail::mailer('array')->getSymfonyTransport();
+        $this->travelTo(now('America/Mexico_City')->setTime(23, 40));
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->post(route('password.email'), $ana)->assertRedirectToRoute('password.reset');
+            $this->travel(61)->seconds();
+        }
+
+        $this->post(route('password.email'), $ana)->assertRedirectToRoute('password.reset');
+        $this->assertCount(10, $transporte->messages());
+
+        $this->post(route('password.email'), $luis)->assertRedirectToRoute('password.reset');
+        $this->assertCount(11, $transporte->messages());
+
+        $this->travelTo(now('America/Mexico_City')->addDay()->startOfDay());
+        $this->post(route('password.email'), $ana)->assertRedirectToRoute('password.reset');
+        $this->assertCount(12, $transporte->messages());
+    }
+
     /** @return array{email: string, codigo: string, password: string, password_confirmation: string} */
     private function solicitarCodigoDeRecuperacion(User $alumna): array
     {
