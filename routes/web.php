@@ -50,7 +50,7 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/registro', [AuthController::class, 'registrar'])->middleware('throttle:5,1')->name('register.store');
     Route::view('/recuperar', 'auth.login')->name('password.request');
     Route::post('/recuperar', [AuthController::class, 'enviarRecuperacion'])->middleware('throttle:5,1')->name('password.email');
-    Route::get('/restablecer/{token}', fn (): View => view('auth.login'))->name('password.reset');
+    Route::view('/restablecer', 'auth.login')->name('password.reset');
     Route::post('/restablecer', [AuthController::class, 'restablecer'])->middleware('throttle:5,1')->name('password.update');
 });
 

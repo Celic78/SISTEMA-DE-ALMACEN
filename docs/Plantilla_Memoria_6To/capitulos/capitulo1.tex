@@ -1,58 +1,110 @@
 \chapter{Marco de Referencia}
 
- Desde finales del siglo pasado, los avances tecnológicos en la miniaturización de la electrónica y los componentes mecánicos han allanado el camino para la creación y desarrollo de objetos voladores de pequeñas dimensiones, tales como aviones y helicópteros, los cuales están adquiriendo cada vez más habilidades para realizar vuelos de forma autónoma. Estos dispositivos son popularmente conocidos como drones, un término derivado del inglés \say{abejorros}, y se consideran máquinas voladoras autónomas o semi-autónomas capaces de llevar a cabo misiones de vuelo. En el ámbito internacional, se les conoce como UAVs del ingles \say{Unmanned Aerial Vehicles}, y representan una tecnología compleja cuyo control presenta desafíos, dado que sus características aerodinámicas son similares a las de las aeronaves convencionales \cite{eisenbeiss2004mini}.
+\section{Contexto del proyecto}
 
-El estudio de estos dispositivos despierta un gran interés debido a su versatilidad y capacidad de maniobra, lo que les permite llevar a cabo una amplia gama de tareas en diversas aplicaciones, tales como el uso civil, militar y aeroespacial \cite{nawaz2019applications, shakhatreh2019unmanned, xiaoning2020analysis}. En la figura \ref{fig1_aplicacion_UAV}, se presenta una clasificación detallada de las aplicaciones más importantes de los UAVs.
+El mantenimiento escolar comprende la atención de fallas y las actividades planeadas para conservar las instalaciones en condiciones de servicio. Quien detecta una falla aporta la información inicial, Coordinación organiza la atención, el personal técnico ejecuta el trabajo y almacén suministra los materiales o herramientas necesarios.
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=16cm, height=7.5cm]{imagenes/Aplicaciones_UAV.png}
-    \caption{Áreas de aplicación UAVS.}
-    \label{fig1_aplicacion_UAV}
-\end{figure}
+El \textbf{Sistema de Reportes Escolares y Mantenimiento (SIRE-M)} es una aplicación web para el plantel principal. Su elemento central es la orden de trabajo. La orden relaciona el reporte de una falla o una actividad preventiva programada con su asignación, avance, evidencia de cierre y requisiciones de almacén. El catálogo de bienes por espacio identifica lo que se atiende. El inventario de almacén registra los recursos disponibles para la atención.
 
-\section{Antecedentes.}
+\section{Planteamiento del problema}
 
-Los drones han atraído la atención de la comunidad investigadora que trabaja tanto en el campo militar como en el civil, con una gran cantidad de usos que han sido propuestos por los grupos de investigación, debido a sus características como capacidad y configuraciones, donde el helicóptero de cuatro rotores tiene el mayor número de citas en la literatura de control y ha sido ampliamente investigado para pruebas tanto en interiores como en exteriores . 
-\section{Objetivo General}
+Dar seguimiento a una falla requiere vincular su ubicación y descripción con el técnico responsable, las decisiones de Coordinación, los artículos solicitados y el resultado de la atención. Si varias personas reportan una misma falla, la gestión debe permitir identificar un caso principal y conservar los reportes relacionados. También es necesario separar los casos cuando Coordinación determina que corresponden a problemas distintos.
 
-Desarrollar un sistema web de gestión de recursos materiales y mantenimiento escolar para un plantel universitario, mediante una arquitectura MVC, con el fin de que el desarrollo de las fallas sea mas accesible, dándole menos tiempo de respuestas a incidencias, previniendo la duplicidad de reportes y dando garantía a la trazabilidad operativa del campus.
-
-\section{Objetivos Específicos}
-\begin{enumerate}
-    \item Analizar los problemas que se ocurren dentro de la institución, identificando los procesos de reporte de fallas por parte de profesores y estudiantes para asi darle control y seguimiento a las fallas.
-    \item Desarrollar la lógica de negocio y el control de acceso de la aplicación, implementando la validación del inicio de sesión por correo institucional y la verificación de roles para restringir permisos y desplegar avisos de inconsistencia de datos.
-    \item Crear la base de datos MariaDB y la arquitectura MVC definiendo las entidades y tablas necesarias para controlar usuarios, roles, edificios, espacios, reportes e inventarios.
-    \item Construir los módulos operativos de la interfaz web, facilitando a los usuarios el levantamiento de reportes con evidencia fotográfica y proporcionando al coordinador herramientas para la revisión de incidencias, prevención de duplicados, aprobación de trabajos y asignación de técnicos por especialidad y turno.
-    \item Implementar la gestión de almacén e inventario, permitiendo a los técnicos la solicitud de materiales para reparaciones y asegurando el registro detallado en bitácora de las entregas de equipo, herramientas y suministros.
-    \item Realizar las pruebas integrales de software (funcionales, de seguridad y de flujo por rol) para validar que el sistema cumpla con la correcta trazabilidad operativa y el tiempo de respuesta esperado antes de su presentación final.
-\end{enumerate}
-
-\end{enumerate}
-
-\section{Alcance}
-El proyecto comprenderá el diseño, desarrollo y validación de una aplicación web para la gestión de recursos materiales y de incidencias de mantenimiento e infraestructura en un plantel universitario. Su organización seguirá la arquitectura Modelo–Vista–Controlador (MVC), con Laravel y una base de datos MariaDB. El acceso se realizará mediante cuentas de correo institucional y permisos diferenciados para solicitantes, coordinación, personal técnico y personal de almacén; la administración de usuarios y roles quedará reservada al personal autorizado.
-El sistema contemplará el registro de fallas asociadas a edificios y espacios del plantel, con descripción y evidencia fotográfica; la consulta y el seguimiento de los reportes; y su revisión por parte de coordinación. Se incluirán mecanismos para prevenir reportes repetidos y agrupar aquellos que correspondan a una misma incidencia, así como la asignación de técnicos considerando especialidad y turno y la autorización de trabajos que lo requieran por su costo o riesgo.
-La gestión operativa abarcará las órdenes de trabajo, el registro de tareas y estados de atención, la solicitud y entrega de materiales, las entradas y salidas de inventario y la consulta de existencias. Las operaciones relevantes se registrarán en bitácora para relacionar reportes, responsables, movimientos de materiales y evidencias de cierre. El cierre de una orden contemplará la comprobación de tareas y el registro de evidencia del trabajo realizado.
-La entrega incluirá la documentación técnica y de uso, el modelo de base de datos y las pruebas funcionales, de seguridad y de flujo por rol necesarias para demostrar el proceso de atención de una incidencia. Las funciones descritas constituyen el alcance previsto del proyecto y su cumplimiento se verificará durante las pruebas.
-
-
-\section{Limitación}
-\begin{enumerate}
-\item \textbf{Cobertura institucional.} La primera versión se delimitará a un plantel universitario y a los edificios, espacios, usuarios y materiales incorporados a sus catálogos. No se contempla la administración centralizada de múltiples instituciones.
-
-\item \textbf{Entorno de operación.} El uso del sistema dependerá de la disponibilidad de un servidor con PHP y Laravel, una base de datos MariaDB, almacenamiento para las evidencias y acceso a la red desde un navegador compatible. No se contempla una aplicación móvil nativa ni el registro y la sincronización de operaciones sin conexión.
-
-\item \textbf{Dependencia de los datos y de la operación humana.} La calidad del seguimiento dependerá de la captura correcta y oportuna de reportes, asignaciones, movimientos y evidencias por parte de los usuarios autorizados. La identificación de posibles duplicados requerirá revisión de coordinación; el sistema no garantizará la detección automática de todas las incidencias repetidas.
-
-\item \textbf{Integraciones y procesos externos.} No se incluyen integraciones con sistemas institucionales externos, compras, pagos, contabilidad, dispositivos biométricos ni firma electrónica certificada. El control de almacén se enfocará en existencias y movimientos vinculados con la atención de incidencias; no abarcará la gestión completa del ciclo de vida de los activos.
-
-\item \textbf{Validación y tiempos de atención.} Las pruebas se efectuarán con los recursos y escenarios disponibles durante el desarrollo académico. Los resultados de rendimiento se limitarán al entorno y a la carga evaluados. La aplicación apoyará la coordinación y el seguimiento, pero no garantizará un plazo fijo de reparación, ya que este dependerá de la disponibilidad de personal, materiales y autorizaciones.
-\end{enumerate}
-
-
-\section{Problemática}
-
+En almacén, la solicitud, la reserva y la entrega de un artículo son operaciones diferentes. Registrar cada una permite identificar qué está pendiente, qué se entregó y qué puede devolverse. Las actividades preventivas presentan otro punto de partida. Una revisión periódica de la iluminación puede requerir una orden aunque todavía no exista una falla reportada. En ese caso se necesita registrar dónde y cuándo se realizará la actividad y dar seguimiento a su ejecución.
 
 \section{Justificación}
 
+SIRE-M ofrece al solicitante un medio para registrar una falla y consultar su estado. Coordinación puede organizar la atención, revisar coincidencias y resolver autorizaciones. El técnico puede documentar la estimación, el avance y el cierre. Almacén puede vincular los movimientos con la orden que originó la requisición. La programación preventiva incorpora las revisiones planeadas al mismo flujo de trabajo.
+
+Los registros ofrecen una base para evaluar posteriormente los tiempos de atención, la frecuencia de las incidencias y el uso de materiales, con datos de operación de un periodo definido.
+
+\section{Objetivo general}
+
+Desarrollar el Sistema de Reportes Escolares y Mantenimiento (SIRE-M) para gestionar el mantenimiento escolar del plantel principal mediante órdenes de trabajo que den seguimiento a los reportes de fallas y a las actividades preventivas programadas, documenten la atención técnica y vinculen las solicitudes de materiales y herramientas con las operaciones de almacén.
+
+\section{Objetivos específicos}
+
+\begin{enumerate}
+    \item Implementar el acceso por perfiles para que solicitantes, Coordinación, técnicos y almacén realicen las operaciones que les corresponden.
+    \item Registrar y dar seguimiento a reportes con ubicación, descripción, evidencia fotográfica e identificación del bien cuando corresponda.
+    \item Facilitar la revisión de incidencias, la gestión de duplicados, la asignación y reasignación de órdenes, el registro de costos y las autorizaciones.
+    \item Programar actividades preventivas y generar órdenes de trabajo a partir de sus fechas previstas e intervalos de repetición.
+    \item Permitir al personal técnico registrar estimaciones y avances, solicitar artículos de almacén y documentar el cierre con evidencia.
+    \item Gestionar existencias y movimientos de almacén y vincular las reservas y entregas con las órdenes correspondientes.
+\end{enumerate}
+
+\section{Alcance}
+
+\subsection{Acceso, perfiles y cuentas}
+
+El sistema cuenta con un portal público y áreas de trabajo diferenciadas por perfil. El registro público de alumnos queda pendiente de aprobación. Coordinación puede gestionar solicitudes y estados de cuenta y crear cuentas con contraseña temporal. La aplicación admite correos institucionales basados en matrícula, el cambio de contraseña en el primer acceso cuando corresponde y el restablecimiento para cuentas elegibles mediante un código de seis dígitos válido durante cinco minutos.
+
+Los alumnos y profesores pueden levantar y consultar sus reportes. Coordinación también puede registrar reportes, administrar ubicaciones, gestionar cuentas y organizar la atención. El perfil técnico consulta sus asignaciones y almacén administra existencias, requisiciones y movimientos.
+
+\subsection{Ubicaciones y bienes}
+
+El formulario utiliza el catálogo de edificios y espacios del plantel principal y valida que el espacio pertenezca al edificio elegido. Coordinación puede incorporar edificios, espacios y bienes. Al levantar un reporte, la persona puede seleccionar un bien activo del espacio o describir un bien que todavía no figure en el catálogo.
+
+\subsection{Mantenimiento correctivo}
+
+El flujo comienza con el reporte de una falla que incluye ubicación, descripción y fotografía. SIRE-M crea la orden asociada y permite consultar el avance y la evidencia disponible desde Mis reportes.
+
+Cuando existe un caso activo que coincide en espacio, categoría, bien y descripción normalizada, el sistema puede agrupar el reporte bajo ese caso. Coordinación puede revisar las coincidencias, vincular reportes relacionados o separar los que correspondan a fallas diferentes.
+
+\subsection{Mantenimiento preventivo programado}
+
+Coordinación registra la fecha, ubicación y categoría de una actividad preventiva. Cuando llega la fecha, el proceso programado de SIRE-M genera una orden. Si se definió un intervalo de repetición, también se registra la siguiente ocurrencia. La orden puede pasar a asignación, atención técnica y cierre.
+
+Cambiar un foco fundido corresponde al mantenimiento correctivo porque la falla ya ocurrió. Revisar periódicamente la iluminación antes de recibir un reporte de falla corresponde a una actividad preventiva. SIRE-M permite calendarizar esa revisión y generar la orden. El personal técnico lleva a cabo la inspección y registra el resultado.
+
+\subsection{Coordinación y atención técnica}
+
+Coordinación revisa los casos, establece prioridades, asigna o reasigna al técnico responsable, registra costos y personal de apoyo y resuelve las autorizaciones requeridas. Puede desactivar con un motivo un reporte principal cuyo trabajo aún no haya comenzado.
+
+El técnico responsable puede registrar una estimación, actualizar el estado de la orden, solicitar materiales o herramientas y programar su recolección. El cierre requiere evidencia del trabajo y que se hayan completado las tareas pendientes registradas en la orden.
+
+\subsection{Almacén y requisiciones}
+
+Almacén consulta existencias y movimientos y registra entradas, salidas, préstamos y devoluciones de préstamos. Un préstamo pendiente también puede marcarse como no devuelto.
+
+La solicitud técnica puede incluir varios artículos y generar reservas si existe disponibilidad para todos. Almacén registra el despacho asociado con la orden o cancela la requisición pendiente y libera las cantidades reservadas. Cuando una requisición entregada contiene un solo artículo, se puede registrar su consumo o devolución parcial o total.
+
+\section{Limitaciones y condiciones de operación}
+
+\subsection{Cobertura y acceso}
+
+\begin{itemize}
+    \item El formulario se restringe a los edificios y espacios del plantel principal. Incluir otros planteles requiere adaptar las ubicaciones habilitadas y su validación.
+    \item Los solicitantes consultan sus propios reportes. El acceso a evidencia depende del perfil y de la relación con el caso. La actualización de estado y el cierre en el flujo técnico corresponden al técnico responsable.
+    \item El acceso requiere un navegador, conexión con el servidor y almacenamiento disponible para las evidencias. La entrega del código de recuperación depende de la configuración del servicio de correo.
+\end{itemize}
+
+\subsection{Reportes, evidencias y autorizaciones}
+
+\begin{itemize}
+    \item La captura registra el momento del envío en la zona horaria de Ciudad de México. Se permiten hasta tres reportes por persona al día y existe un cupo general de 30 solicitudes públicas de cuenta diarias.
+    \item La fotografía inicial admite JPG, JPEG, PNG o WEBP de hasta 10 MB. Para el cierre se permiten hasta cinco archivos de hasta 20 MB cada uno en los formatos de imagen o video admitidos. Las tareas incompletas bloquean el cierre.
+    \item La agrupación automática utiliza coincidencias de espacio, categoría, bien y descripción normalizada con un caso activo. Las descripciones diferentes de una misma falla pueden requerir revisión de Coordinación.
+    \item Los trabajos de alto riesgo o con monto estimado de 15\,000 MXN o más requieren autorización según la regla de la aplicación. La desactivación exige un motivo y se restringe a reportes principales cuyo trabajo todavía no haya comenzado.
+\end{itemize}
+
+\subsection{Programación preventiva}
+
+\begin{itemize}
+    \item Coordinación determina qué revisar, dónde, cuándo y con qué frecuencia. SIRE-M carece de monitoreo continuo y de predicción automática de fallas.
+    \item La generación automática de órdenes requiere el programador de tareas activo en el servidor. El comando se configura para ejecutarse cada 15 minutos.
+    \item La inspección, el diagnóstico y la comprobación física corresponden al personal. La orden conserva el resultado y la evidencia que se registraron.
+\end{itemize}
+
+\subsection{Almacén y recolección}
+
+\begin{itemize}
+    \item Una solicitud técnica admite hasta 15 artículos distintos. La reserva requiere disponibilidad suficiente para todos los artículos y el despacho depende del estado y de las autorizaciones de la orden.
+    \item La recolección debe programarse en una fecha y hora futuras, de lunes a viernes entre las 07:00 y las 19:00, hora de Ciudad de México, excluidos los días inhábiles configurados.
+    \item Cada requisición puede despacharse una vez. La cancelación de una requisición pendiente libera las reservas que tenga asociadas.
+    \item La devolución o el consumo de una requisición entregada se registra únicamente si contiene un artículo. La cantidad devuelta está limitada por la cantidad entregada. Los préstamos de inventario tienen su propio flujo de devolución.
+\end{itemize}
+
+\subsection{Validación y evaluación}
+
+La puesta en operación requiere verificar los permisos, la entrega de correos y la generación de órdenes en el entorno de instalación. Para evaluar cambios en los tiempos de atención, la frecuencia de fallas o la disponibilidad de materiales se requiere un periodo de observación y datos de operación que permitan comparar los resultados.

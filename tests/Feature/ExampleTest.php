@@ -16,12 +16,12 @@ use App\Models\User;
 use App\Services\CoordinacionService;
 use App\Services\SolicitudService;
 use Database\Seeders\InventarioDemoSeeder;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -1106,14 +1106,72 @@ class ExampleTest extends TestCase
         });
     }
 
-    public function test_institutional_password_recovery_issues_a_reset_link(): void
+    public function test_institutional_password_recovery_uses_a_single_use_code(): void
     {
         $this->seed();
-        Notification::fake();
-
         $alumna = User::where('email', '9000002@alumno.uptex.edu.mx')->firstOrFail();
         $this->get(route('login'))->assertSee('¿Olvidaste tu contraseña?');
-        $this->post(route('password.email'), ['email' => $alumna->email])->assertRedirect();
-        Notification::assertSentTo($alumna, ResetPassword::class);
+        $datos = $this->solicitarCodigoDeRecuperacion($alumna);
+
+        $this->travel(299)->seconds();
+        $this->post(route('password.update'), $datos)->assertRedirectToRoute('login');
+        $this->assertTrue(Hash::check($datos['password'], $alumna->fresh()->password));
+
+        $this->post(route('password.update'), $datos)->assertSessionHasErrors('codigo');
+    }
+
+    public function test_institutional_password_recovery_code_expires_at_five_minutes(): void
+    {
+        $this->seed();
+        $alumna = User::where('email', '9000002@alumno.uptex.edu.mx')->firstOrFail();
+        $datos = $this->solicitarCodigoDeRecuperacion($alumna);
+
+        $this->travel(5)->minutes();
+        $this->post(route('password.update'), $datos)->assertSessionHasErrors('codigo');
+        $this->assertSame($alumna->password, $alumna->fresh()->password);
+    }
+
+    public function test_institutional_password_recovery_limits_daily_email_per_account(): void
+    {
+        $this->seed();
+        $ana = ['email' => '9000002@alumno.uptex.edu.mx'];
+        $luis = ['email' => '9000003@alumno.uptex.edu.mx'];
+        $transporte = Mail::mailer('array')->getSymfonyTransport();
+        $this->travelTo(now('America/Mexico_City')->setTime(23, 40));
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->post(route('password.email'), $ana)->assertRedirectToRoute('password.reset');
+            $this->travel(61)->seconds();
+        }
+
+        $this->post(route('password.email'), $ana)->assertRedirectToRoute('password.reset');
+        $this->assertCount(10, $transporte->messages());
+
+        $this->post(route('password.email'), $luis)->assertRedirectToRoute('password.reset');
+        $this->assertCount(11, $transporte->messages());
+
+        $this->travelTo(now('America/Mexico_City')->addDay()->startOfDay());
+        $this->post(route('password.email'), $ana)->assertRedirectToRoute('password.reset');
+        $this->assertCount(12, $transporte->messages());
+    }
+
+    /** @return array{email: string, codigo: string, password: string, password_confirmation: string} */
+    private function solicitarCodigoDeRecuperacion(User $alumna): array
+    {
+        $this->freezeSecond();
+        $this->post(route('password.email'), ['email' => $alumna->email])->assertRedirectToRoute('password.reset');
+        $this->get(route('password.reset'))->assertSee('Código de 6 dígitos');
+
+        $correo = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+        $this->assertSame($alumna->email, $correo->getTo()[0]->getAddress());
+        $this->assertSame(1, preg_match('/\b([0-9]{6})\b/', $correo->getTextBody(), $coincidencia));
+        $this->assertStringNotContainsString('http', $correo->getTextBody());
+
+        return [
+            'email' => $alumna->email,
+            'codigo' => $coincidencia[1],
+            'password' => 'NuevaClave!2026',
+            'password_confirmation' => 'NuevaClave!2026',
+        ];
     }
 }

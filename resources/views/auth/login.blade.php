@@ -58,15 +58,16 @@
         @endif
         <form method="POST" action="{{ route($destino) }}">
             @csrf
-            @if ($restablecer)
-                <input type="hidden" name="token" value="{{ request()->route('token') }}">
-            @endif
             @if ($registro)
                 <label>Nombre's <input name="nombres" value="{{ old('nombres') }}" autocomplete="given-name" maxlength="100" required></label>
                 <label>Apellido paterno <input name="apellido_paterno" value="{{ old('apellido_paterno') }}" autocomplete="section-paterno family-name" maxlength="76" required></label>
                 <label>Apellido materno <input name="apellido_materno" value="{{ old('apellido_materno') }}" autocomplete="section-materno family-name" maxlength="76" required></label>
             @endif
-            <label>Correo institucional <input type="text" inputmode="email" name="email" value="{{ old('email', $restablecer ? request()->query('email') : '') }}" autocomplete="email" required></label>
+            <label>Correo institucional <input type="text" inputmode="email" name="email" value="{{ old('email', $restablecer ? session('correo_recuperacion') : '') }}" autocomplete="email" required></label>
+            @if ($restablecer)
+                <label>Código de 6 dígitos <input type="text" inputmode="numeric" name="codigo" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+                <p><a href="{{ route('password.request') }}">Solicitar otro código</a></p>
+            @endif
             @unless ($recuperacion)
                 <div class="password-field">
                     <label for="access-password">Contraseña
@@ -100,7 +101,7 @@
             @if (request()->routeIs('login'))
                 <p class="mb-4"><a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a></p>
             @endif
-            <button class="button button-primary" type="submit">{{ $recuperacion ? 'Enviar enlace' : ($registro ? 'Registrarse' : ($restablecer ? $titulo : 'Entrar')) }}</button>
+            <button class="button button-primary" type="submit">{{ $recuperacion ? 'Enviar código' : ($registro ? 'Registrarse' : ($restablecer ? $titulo : 'Entrar')) }}</button>
         </form>
         @if (request()->routeIs('login'))
             <dialog class="access-card" data-remember-dialog aria-labelledby="remember-title">
