@@ -5,12 +5,16 @@
 @section('content')
     <h1 class="mb-4 text-2xl font-bold">Entradas / Salidas</h1>
     @include('partials.alerts')
-    @unless ($soloConsulta)
     <div class="mb-4 flex flex-wrap gap-2">
-        <a class="button button-secondary" href="{{ route('almacen.index') }}">Registrar entrada en inventario</a>
-        <a class="button button-secondary" href="{{ route('almacen.requisiciones') }}">Despachar requisiciones</a>
+        @if ($esCoordinacion)
+            <a class="button button-primary" href="{{ route('coordinacion.inventario') }}">Inventario de materiales</a>
+        @else
+            <a class="button button-secondary" href="{{ route('almacen.index') }}">Registrar entrada en inventario</a>
+            <a class="button button-secondary" href="{{ route('almacen.requisiciones') }}">Despachar requisiciones</a>
+        @endif
     </div>
-    <form method="GET" action="{{ route('almacen.movimientos') }}" class="mb-4 flex flex-wrap items-end gap-2">
+    <form method="GET" action="{{ route($esCoordinacion ? 'coordinacion.movimientos' : 'almacen.movimientos') }}" role="search" class="mb-4 flex flex-wrap items-end gap-2">
+        @include('almacen.buscar-material', ['textoBusqueda' => $buscar])
         <label>Tipo de movimiento
             <select name="tipo" class="block rounded border p-2">
                 <option value="todos" @selected(! in_array($tipo, ['entrada', 'salida', 'prestamos'], true))>Todos</option>
@@ -21,7 +25,6 @@
         </label>
         <button class="button button-secondary">Filtrar</button>
     </form>
-    @endunless
     <h2 class="mb-3 text-xl font-bold">{{ match ($tipo) {
         'salida' => 'Salida',
         'entrada' => 'Entrada',
@@ -57,7 +60,7 @@
                                 @else
                                     <p>Pendiente</p>
                                 @endif
-                                @unless ($soloConsulta)
+                                @unless ($esCoordinacion)
                                     <details class="warehouse-return-menu">
                                         <summary>Registrar devolución</summary>
                                         <form method="POST" action="{{ route('almacen.movimientos.devolver', $movimiento) }}">

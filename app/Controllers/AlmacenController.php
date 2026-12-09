@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AlmacenController extends Controller
 {
@@ -33,7 +34,8 @@ class AlmacenController extends Controller
      */
     public function inventario(Request $request): View|JsonResponse
     {
-        $busqueda = $request->input('buscar');
+        $filtro = $request->query('buscar');
+        $busqueda = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
         $idSeccion = $request->input('id_seccion');
         $soloBajoStock = $request->boolean('bajo_stock');
         $claveCategoria = $request->query('categoria');
@@ -44,11 +46,11 @@ class AlmacenController extends Controller
 
         $query = Material::with(['seccion', 'existencia'])
             ->withExists('movimientos')
-            ->when($busqueda, function ($q, $term) {
-                $q->where(function ($sub) use ($term) {
-                    $sub->where('nombre_material', 'like', "%{$term}%")
-                        ->orWhere('codigo_qr_barras', 'like', "%{$term}%")
-                        ->orWhere('especificacion', 'like', "%{$term}%");
+            ->when($busqueda !== '', function ($q) use ($busqueda) {
+                $q->where(function ($sub) use ($busqueda) {
+                    $sub->where('nombre_material', 'like', "%{$busqueda}%")
+                        ->orWhere('codigo_qr_barras', 'like', "%{$busqueda}%")
+                        ->orWhere('especificacion', 'like', "%{$busqueda}%");
                 });
             })
             ->when($categoria, fn ($q) => $q->where('id_seccion', $seccionActual?->getKey() ?? 0),
@@ -92,21 +94,31 @@ class AlmacenController extends Controller
             'metricasAlmacen' => $metricas,
             'categoria' => $categoria,
             'seccionActual' => $seccionActual,
+            'busqueda' => $busqueda,
+            'esCoordinacion' => $request->routeIs('coordinacion.inventario'),
         ]);
     }
 
     public function movimientos(Request $request): View
     {
-        $soloConsulta = $request->routeIs('coordinacion.movimientos');
-        $tipo = $soloConsulta ? 'todos' : $request->query('tipo', 'salida');
+        $esCoordinacion = $request->routeIs('coordinacion.movimientos');
+        $tipo = $request->query('tipo', $esCoordinacion ? 'todos' : 'salida');
+        $filtro = $request->query('buscar');
+        $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
         $movimientos = MovimientoMaterial::with(['material', 'usuarioAlmacen'])
+            ->when($buscar !== '', fn ($query) => $query->whereHas('material', function ($materiales) use ($buscar): void {
+                $materiales->where(fn ($coincidencias) => $coincidencias
+                    ->whereLike('nombre_material', '%'.$buscar.'%')
+                    ->orWhereLike('codigo_qr_barras', '%'.$buscar.'%')
+                    ->orWhereLike('especificacion', '%'.$buscar.'%'));
+            }))
             ->when(in_array($tipo, ['entrada', 'salida'], true), fn ($query) => $query->where('tipo_movimiento', $tipo))
             ->when($tipo === 'prestamos', fn ($query) => $query->where('tipo_movimiento', 'salida')->where('clase_salida', 'prestamo'))
             ->latest('fecha_movimiento')
             ->latest('id_movimiento')
             ->paginate(20)->withQueryString();
 
-        return view('almacen.movimientos', compact('movimientos', 'tipo', 'soloConsulta'));
+        return view('almacen.movimientos', compact('movimientos', 'tipo', 'esCoordinacion', 'buscar'));
     }
 
     public function operacion(Request $request, Material $material, string $tipo): View
@@ -119,8 +131,51 @@ class AlmacenController extends Controller
             ? ['categoria' => $categoria]
             : [];
 
-        return view('almacen.operacion', compact('material', 'tipo', 'prestamo', 'titulo', 'volver'));
+        $esCoordinacion = $request->routeIs('coordinacion.material.operacion');
+        $rutaInventario = $esCoordinacion ? 'coordinacion.inventario' : 'almacen.index';
+        $rutaRegistro = match ([$esCoordinacion, $tipo]) {
+            [true, 'entrada'] => 'coordinacion.material.entrada',
+            [true, 'salida'] => 'coordinacion.material.salida',
+            [false, 'entrada'] => 'almacen.entrada',
+            default => 'almacen.material.salida',
+        };
+
+        return view('almacen.operacion', compact('material', 'prestamo', 'titulo', 'volver', 'rutaInventario', 'rutaRegistro'));
     }
+
+    public function agregarMaterial(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'nombre_material' => ['required', 'string', 'max:255'],
+            'id_seccion' => ['required', 'integer', 'exists:secciones_almacen,id_seccion'],
+            'unidad_medida' => ['required', 'string', 'max:50'],
+        ]);
+
+        DB::transaction(function () use ($datos): void {
+            Material::create($datos)->existencia()->create([
+                'cantidad_disponible' => 0,
+                'stock_minimo' => 0,
+            ]);
+        });
+
+        return back()->with('status', 'Material agregado.');
+    }
+
+    public function entrada(Request $request, Material $material): RedirectResponse
+    {
+        $datos = $request->validate([
+            'cantidad' => ['required', 'numeric', 'min:0.01', 'max:999999'],
+            'motivo' => ['required', 'string', 'max:250'],
+        ]);
+        $this->almacenService->registrarEntradaStock($material->getKey(), (float) $datos['cantidad'], $request->user(), $datos['motivo']);
+
+        if ($request->routeIs('coordinacion.material.entrada')) {
+            return redirect()->route('coordinacion.movimientos', ['tipo' => 'entrada'])->with('status', 'Entrada registrada.');
+        }
+
+        return back()->with('status', 'Entrada registrada.');
+    }
+
 
     public function salida(Request $request, Material $material): RedirectResponse
     {
@@ -136,7 +191,9 @@ class AlmacenController extends Controller
             return back()->withErrors(['cantidad' => $exception->getMessage()])->withInput();
         }
 
-        return redirect()->route('almacen.movimientos', ['tipo' => 'salida'])->with('status', 'Salida registrada.');
+        $ruta = $request->routeIs('coordinacion.material.salida') ? 'coordinacion.movimientos' : 'almacen.movimientos';
+
+        return redirect()->route($ruta, ['tipo' => 'salida'])->with('status', 'Salida registrada.');
     }
 
     public function devolverPrestamo(Request $request, MovimientoMaterial $movimiento): RedirectResponse

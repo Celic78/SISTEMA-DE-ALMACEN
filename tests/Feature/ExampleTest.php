@@ -106,7 +106,7 @@ class ExampleTest extends TestCase
         $this->actingAs($coordinador)->get($historial)->assertOk()
             ->assertSee('Cambio de sillas')->assertSee('Pablo Cruz')->assertSee('Pendiente')
             ->assertDontSee('Registrar devolución')->assertDontSee('Registrar entrada en inventario')
-            ->assertDontSee('Despachar requisiciones')->assertDontSee('name="tipo"', false);
+            ->assertDontSee('Despachar requisiciones')->assertSee('name="tipo"', false);
         $this->post($devolver)->assertForbidden();
         $this->post($noDevuelto)->assertForbidden();
         $this->post(route('almacen.material.salida', $mueble), ['cantidad' => 1, 'motivo' => 'Sin permiso'])->assertForbidden();
@@ -135,9 +135,58 @@ class ExampleTest extends TestCase
         $this->assertDatabaseHas('existencias', ['id_material' => $herramienta->id_material, 'cantidad_disponible' => 8]);
         $this->assertDatabaseCount('movimientos_material', 3);
         $this->actingAs($coordinador)->get($historial.'?tipo=salida')->assertOk()
-            ->assertSee('Devolución del préstamo')
-            ->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 3);
+            ->assertDontSee('Devolución del préstamo')
+            ->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 2);
     }
+
+    public function test_coordinator_can_search_and_record_material_entries_and_exits(): void
+    {
+        $this->seed(InventarioDemoSeeder::class);
+        $coordinadora = User::factory()->create(['email_tipo' => 'coordinador', 'email' => User::CORREO_COORDINADORA]);
+        $alumna = User::factory()->create(['email_tipo' => 'alumno']);
+        $inventario = route('coordinacion.inventario');
+        $historial = route('coordinacion.movimientos');
+        $seccion = SeccionAlmacen::where('nombre_seccion', 'Insumos')->firstOrFail();
+
+        $this->actingAs($alumna)->get($inventario)->assertForbidden();
+        $this->post(route('coordinacion.material.store'))->assertForbidden();
+        $this->actingAs($coordinadora)->from($inventario)->post(route('coordinacion.material.store'), [
+            'nombre_material' => 'Cinta azul de prueba',
+            'id_seccion' => $seccion->getKey(),
+            'unidad_medida' => 'rollo',
+        ])->assertRedirect($inventario);
+        $material = Material::where('nombre_material', 'Cinta azul de prueba')->sole();
+        $this->get($inventario.'?buscar=Cinta+azul+de+prueba')->assertOk()
+            ->assertSee('Buscar material')->assertSee('Registrar entrada')->assertSee('Registrar salida')
+            ->assertViewHas('materiales', fn ($materiales): bool => $materiales->total() === 1);
+
+        $entrada = route('coordinacion.material.entrada', $material);
+        $salida = route('coordinacion.material.salida', $material);
+        $this->get(route('coordinacion.material.operacion', ['material' => $material, 'tipo' => 'entrada']))
+            ->assertOk()->assertSee($entrada);
+        $this->get(route('coordinacion.material.operacion', ['material' => $material, 'tipo' => 'salida']))
+            ->assertOk()->assertSee($salida);
+        $this->post($entrada, ['cantidad' => 5, 'motivo' => 'Compra de coordinación'])
+            ->assertRedirect($historial.'?tipo=entrada');
+        $this->post($salida, ['cantidad' => 6, 'motivo' => 'Salida excesiva'])
+            ->assertSessionHasErrors('cantidad');
+        $this->post($salida, ['cantidad' => 2, 'motivo' => 'Entrega de coordinación'])
+            ->assertRedirect($historial.'?tipo=salida');
+
+        $this->assertDatabaseHas('existencias', ['id_material' => $material->getKey(), 'cantidad_disponible' => 3]);
+        foreach (['entrada', 'salida'] as $tipo) {
+            $this->assertDatabaseHas('movimientos_material', [
+                'id_material' => $material->getKey(),
+                'tipo_movimiento' => $tipo,
+                'id_usuario_almacen' => $coordinadora->getKey(),
+            ]);
+        }
+        $this->get($historial.'?tipo=entrada&buscar=Cinta+azul+de+prueba')->assertOk()
+            ->assertSee('Compra de coordinación')->assertDontSee('Entrega de coordinación');
+        $this->get($historial.'?buscar=material+inexistente')->assertOk()
+            ->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 0);
+    }
+
 
     public function test_warehouse_categories_offer_inventory_actions_and_private_profile(): void
     {

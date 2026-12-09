@@ -5,9 +5,16 @@
 @section('content')
     <h1 class="mb-4 text-2xl font-bold">{{ $categoria['etiqueta'] ?? 'Inventario de materiales' }}</h1>
     @include('partials.alerts')
+    @php
+        $rutaInventario = $esCoordinacion ? 'coordinacion.inventario' : 'almacen.index';
+        $prefijoMaterial = $esCoordinacion ? 'coordinacion.material.' : 'almacen.material.';
+    @endphp
+    @if ($esCoordinacion)
+        <a class="button button-secondary mb-4" href="{{ route('coordinacion.movimientos') }}">Ver entradas y salidas</a>
+    @endif
     <details class="mb-4 rounded-xl border border-slate-200 bg-white p-4" @if ($errors->hasAny(['nombre_material', 'id_seccion', 'unidad_medida'])) open @endif>
         <summary class="cursor-pointer font-bold">Agregar material</summary>
-        <form method="POST" action="{{ route('almacen.material.store') }}" class="mt-3 flex flex-wrap items-end gap-2">
+        <form method="POST" action="{{ route($prefijoMaterial.'store') }}" class="mt-3 flex flex-wrap items-end gap-2">
             @csrf
             <label>Nombre <input name="nombre_material" value="{{ old('nombre_material') }}" maxlength="255" class="block rounded border p-2" required></label>
             @if ($seccionActual)
@@ -25,8 +32,8 @@
             <button class="button button-primary">Agregar</button>
         </form>
     </details>
-    <form method="GET" action="{{ route('almacen.index') }}" class="mb-5 flex flex-wrap items-end gap-2">
-        <label>Material <input name="buscar" type="search" value="{{ request('buscar') }}" placeholder="Ejemplo: silla" class="block rounded border p-2"></label>
+    <form method="GET" action="{{ route($rutaInventario) }}" class="mb-5 flex flex-wrap items-end gap-2">
+        @include('almacen.buscar-material', ['textoBusqueda' => $busqueda])
         @if ($categoria)
             <input type="hidden" name="categoria" value="{{ request('categoria') }}">
         @else
@@ -40,7 +47,7 @@
         </label>
         @endif
         <button class="button button-secondary">Buscar</button>
-        <a class="button button-secondary" href="{{ route('almacen.index', request()->only('categoria')) }}">Todos</a>
+        <a class="button button-secondary" href="{{ route($rutaInventario, request()->only('categoria')) }}">Todos</a>
     </form>
     <div class="warehouse-items">
         @forelse ($materiales as $material)
@@ -54,20 +61,22 @@
                 </div>
                 <div class="warehouse-item-actions">
                     @php($parametros = ['material' => $material] + request()->only('categoria'))
-                    <a class="button button-secondary" href="{{ route('almacen.material.operacion', $parametros + ['tipo' => 'entrada']) }}">Agregar</a>
-                    <a class="button button-secondary" href="{{ route('almacen.material.operacion', $parametros + ['tipo' => 'salida']) }}">{{ $material->esHerramienta() ? 'Préstamos' : 'Reposición' }}</a>
+                    <a class="button button-secondary" href="{{ route($prefijoMaterial.'operacion', $parametros + ['tipo' => 'entrada']) }}">{{ $esCoordinacion ? 'Registrar entrada' : 'Agregar' }}</a>
+                    <a class="button button-secondary" href="{{ route($prefijoMaterial.'operacion', $parametros + ['tipo' => 'salida']) }}">{{ $esCoordinacion ? 'Registrar salida' : ($material->esHerramienta() ? 'Préstamos' : 'Reposición') }}</a>
                 </div>
-                <details class="warehouse-item-options">
-                    <summary>Opciones</summary>
-                    <form method="POST" action="{{ route('almacen.material.destroy', $material) }}">
-                        @csrf
-                        @method('DELETE')
-                        <button class="button button-secondary" @disabled(! $sePuedeEliminar)>Eliminar material</button>
-                        @unless ($sePuedeEliminar)
-                            <small>Conserva existencias, reservas o movimientos registrados.</small>
-                        @endunless
-                    </form>
-                </details>
+                @unless ($esCoordinacion)
+                    <details class="warehouse-item-options">
+                        <summary>Opciones</summary>
+                        <form method="POST" action="{{ route('almacen.material.destroy', $material) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button class="button button-secondary" @disabled(! $sePuedeEliminar)>Eliminar material</button>
+                            @unless ($sePuedeEliminar)
+                                <small>Conserva existencias, reservas o movimientos registrados.</small>
+                            @endunless
+                        </form>
+                    </details>
+                @endunless
             </article>
         @empty
             <p>No hay materiales para esta búsqueda.</p>

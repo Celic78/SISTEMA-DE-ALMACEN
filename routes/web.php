@@ -89,6 +89,12 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
 
     Route::middleware('role:Coordinador')->group(function (): void {
         Route::get('/coordinacion/movimientos', [AlmacenController::class, 'movimientos'])->name('coordinacion.movimientos');
+        Route::get('/coordinacion/inventario', [AlmacenController::class, 'inventario'])->name('coordinacion.inventario');
+        Route::post('/coordinacion/inventario/material', [AlmacenController::class, 'agregarMaterial'])->name('coordinacion.material.store');
+        Route::get('/coordinacion/inventario/material/{material}/{tipo}', [AlmacenController::class, 'operacion'])
+            ->whereIn('tipo', ['entrada', 'salida'])->name('coordinacion.material.operacion');
+        Route::post('/coordinacion/inventario/material/{material}/entrada', [AlmacenController::class, 'entrada'])->name('coordinacion.material.entrada');
+        Route::post('/coordinacion/inventario/material/{material}/salida', [AlmacenController::class, 'salida'])->name('coordinacion.material.salida');
         Route::get('/coordinacion/ubicaciones', [UbicacionController::class, 'index'])->name('coordinacion.ubicaciones');
         Route::post('/coordinacion/ubicaciones/edificios', [UbicacionController::class, 'guardarEdificio'])->name('coordinacion.ubicaciones.edificios');
         Route::delete('/coordinacion/ubicaciones/edificios/{edificio}', [UbicacionController::class, 'darDeBajaEdificio'])->name('coordinacion.ubicaciones.edificios.baja');
@@ -508,21 +514,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
         Route::post('/almacen/movimientos/{movimiento}/devolver', [AlmacenController::class, 'devolverPrestamo'])->name('almacen.movimientos.devolver');
         Route::post('/almacen/movimientos/{movimiento}/no-devuelto', [AlmacenController::class, 'marcarPrestamoNoDevuelto'])->name('almacen.movimientos.no-devuelto');
         Route::get('/almacen/inventario', fn (): RedirectResponse => redirect()->route('almacen.index'));
-        Route::post('/almacen/material', function (Request $request): RedirectResponse {
-            $datos = $request->validate([
-                'nombre_material' => ['required', 'string', 'max:255'],
-                'id_seccion' => ['required', 'integer', 'exists:secciones_almacen,id_seccion'],
-                'unidad_medida' => ['required', 'string', 'max:50'],
-            ]);
-            DB::transaction(function () use ($datos): void {
-                Material::create($datos)->existencia()->create([
-                    'cantidad_disponible' => 0,
-                    'stock_minimo' => 0,
-                ]);
-            });
-
-            return back()->with('status', 'Material agregado.');
-        })->name('almacen.material.store');
+        Route::post('/almacen/material', [AlmacenController::class, 'agregarMaterial'])->name('almacen.material.store');
 
         Route::delete('/almacen/material/{material}', function (Material $material): RedirectResponse {
             DB::transaction(function () use ($material): void {
@@ -538,15 +530,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
 
             return back()->with('status', 'Material eliminado.');
         })->name('almacen.material.destroy');
-        Route::post('/almacen/material/{material}/entrada', function (Request $request, Material $material, AlmacenService $servicio): RedirectResponse {
-            $datos = $request->validate([
-                'cantidad' => ['required', 'numeric', 'min:0.01', 'max:999999'],
-                'motivo' => ['required', 'string', 'max:250'],
-            ]);
-            $servicio->registrarEntradaStock($material->getKey(), (float) $datos['cantidad'], $request->user(), $datos['motivo']);
-
-            return back()->with('status', 'Entrada registrada.');
-        })->name('almacen.entrada');
+        Route::post('/almacen/material/{material}/entrada', [AlmacenController::class, 'entrada'])->name('almacen.entrada');
         Route::post('/almacen/requisiciones/{registro}/despacho', function (Request $request, BitacoraSistema $registro, AlmacenService $servicio): RedirectResponse {
             $datos = $request->validate(['entrega' => ['required', 'string', 'max:500']]);
             try {
