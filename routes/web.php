@@ -105,13 +105,33 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
         Route::patch('/coordinacion/espacios/{espacio}/bienes/{bien}', [BienEspacioController::class, 'update'])->name('coordinacion.bienes.update');
         Route::delete('/coordinacion/espacios/{espacio}/bienes/{bien}', [BienEspacioController::class, 'destroy'])->name('coordinacion.bienes.destroy');
         Route::post('/coordinacion/personal', [AuthController::class, 'crearPersonal'])->name('coordinacion.personal.store');
+        Route::get('/coordinacion/historial', function (Request $request): View {
+            $filtros = $request->validate([
+                'folio' => ['nullable', 'integer', 'min:1'],
+                'mes' => ['nullable', 'date_format:Y-m'],
+            ]);
+            $ordenes = OrdenTrabajo::with(['solicitud.espacio.edificio', 'tecnico', 'evidenciasCierre', 'reporteFinal'])
+                ->where(fn ($estados) => $estados
+                    ->whereIn('estado', ['resuelta', 'cerrada', 'concluida'])
+                    ->orWhere(fn ($desactivadas) => $desactivadas->where('estado', 'cancelada')->whereNotNull('motivo_desactivacion')))
+                ->when($filtros['folio'] ?? null, fn ($ordenes, $folio) => $ordenes->where('id_solicitud', $folio))
+                ->when($filtros['mes'] ?? null, function ($ordenes, string $mes): void {
+                    $inicio = Carbon::parse($mes.'-01', 'America/Mexico_City');
+                    $ordenes->whereHas('solicitud', fn ($solicitudes) => $solicitudes
+                        ->where('created_at', '>=', $inicio->copy()->setTimezone(config('app.timezone')))
+                        ->where('created_at', '<', $inicio->copy()->addMonth()->setTimezone(config('app.timezone'))));
+                })
+                ->latest('id_orden')->paginate(15)->withQueryString();
+
+            return view('coordinacion.historial', compact('ordenes'));
+        })->name('coordinacion.historial');
         Route::get('/coordinacion', function (Request $request, CoordinacionService $servicio): View {
             $estados = match ($request->query('estado', 'pendientes')) {
                 'pendientes' => ['abierta'],
                 'nuevas' => ['abierta', 'requiere_aprobacion'],
                 'autorizaciones' => ['requiere_aprobacion'],
                 'desactivados' => ['cancelada'],
-                'proceso' => ['asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'],
+                'proceso' => ['requiere_aprobacion', 'asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'],
                 'terminadas' => ['resuelta', 'cerrada', 'concluida', 'cancelada', 'cancelada_duplicada', 'rechazada'],
                 default => ['abierta'],
             };
@@ -430,11 +450,11 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     'insumos' => ['required', 'array', 'min:1', 'max:15'],
                     'insumos.*' => ['required', 'array:id_material,cantidad'],
                     'insumos.*.id_material' => ['required', 'integer', 'distinct', 'exists:materiales,id_material'],
-                    'insumos.*.cantidad' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999'],
+                    'insumos.*.cantidad' => ['required', 'integer', 'min:1', 'max:999999'],
                 ]
                 : [
                     'id_material' => ['nullable', 'integer', 'exists:materiales,id_material'],
-                    'cantidad' => ['nullable', 'numeric', 'min:0.01', 'max:999999'],
+                    'cantidad' => ['nullable', 'integer', 'min:1', 'max:999999'],
                 ];
             $datos = $request->validate($reglas + [
                 'nota' => ['nullable', 'string', 'max:500'],

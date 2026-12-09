@@ -33,7 +33,7 @@
             </div>
     </details>
     <nav class="mb-5 flex flex-wrap gap-2" aria-label="Estado de las órdenes">
-        @foreach (['pendientes' => 'Pendientes', 'proceso' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'autorizaciones' => 'Autorizaciones', 'desactivados' => 'Desactivados'] as $filtro => $etiqueta)
+        @foreach (['pendientes' => 'Pendientes', 'proceso' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'desactivados' => 'Desactivados'] as $filtro => $etiqueta)
             <a class="button button-secondary" href="{{ route('coordinacion.index', ['estado' => $filtro]) }}" @if (request('estado', 'pendientes') === $filtro) aria-current="page" @endif>{{ $etiqueta }}</a>
         @endforeach
     </nav>

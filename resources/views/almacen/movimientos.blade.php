@@ -133,7 +133,7 @@
                             'prestamo' => 'Préstamo',
                             default => ucfirst($movimiento->tipo_movimiento),
                         } }}</td>
-                        <td>{{ $movimiento->cantidad }} {{ $movimiento->material?->unidad_medida }}</td>
+                        <td>{{ rtrim(rtrim($movimiento->cantidad, '0'), '.') }}</td>
                         <td>{{ $movimiento->motivo ?? '—' }}</td>
                         <td>{{ $movimiento->prestado_a ?? '—' }}</td>
                         <td>{{ $movimiento->usuarioAlmacen?->name }}</td>

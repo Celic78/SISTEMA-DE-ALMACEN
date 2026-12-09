@@ -1036,6 +1036,8 @@ class ExampleTest extends TestCase
             'id_usuario_cambio' => $coordinadora->getKey(),
             'estado_nuevo' => 'cancelada',
         ]);
+        $this->get(route('coordinacion.historial', ['folio' => $reporte->getKey()]))->assertOk()
+            ->assertSee('Reporte desactivado')->assertSee('Ver reporte completo');
         $this->get($desactivados)->assertOk()->assertSee('Estado: Desactivada')
             ->assertSee($reporte->descripcion_falla)->assertSee($motivo);
         $this->get(route('coordinacion.index', ['estado' => 'nuevas']))->assertOk()

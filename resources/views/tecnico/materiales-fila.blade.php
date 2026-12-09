@@ -38,7 +38,7 @@
             @endforeach
         </select>
     </div>
-    <label>Cantidad <input class="block rounded border p-2" name="insumos[{{ $fila }}][cantidad]" type="number" min=".01" max="999999" step=".01" @required($materialObligatorio)></label>
+    <label>Cantidad <input class="block rounded border p-2" name="insumos[{{ $fila }}][cantidad]" type="number" min="1" max="999999" step="1" @required($materialObligatorio)></label>
     @if ($extra)
         <button type="button" class="button button-secondary" data-material-remove>Quitar artículo</button>
     @endif
