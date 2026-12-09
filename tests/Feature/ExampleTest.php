@@ -455,7 +455,6 @@ class ExampleTest extends TestCase
         $lista = route('coordinacion.bienes.index', $espacio);
         $alta = route('coordinacion.bienes.store', $espacio);
         $datos = [
-            'codigo_inventario' => 'a1-mesa-01',
             'nombre' => 'Mesa de trabajo',
             'tipo' => 'Mobiliario',
             'ubicacion_interna' => 'Junto a la pared norte',
@@ -470,15 +469,31 @@ class ExampleTest extends TestCase
         $this->post($alta, $datos)->assertForbidden();
         $this->actingAs($coordinadora)->post($alta, $datos)->assertRedirect($lista)->assertSessionHasNoErrors();
         $bien = $espacio->bienes()->sole();
-        $this->assertSame('A1-MESA-01', $bien->codigo_inventario);
+        $this->assertSame('E01-A01-MES-01', $bien->codigo_inventario);
         $this->get($lista)->assertOk()->assertSee('Mesa de trabajo')->assertSee('Junto a la pared norte')
             ->assertSee('SER-123')->assertSee('Cubierta de madera.');
-        $this->post(route('coordinacion.bienes.store', $otroEspacio), $datos)
-            ->assertSessionHasErrors('codigo_inventario');
+        $this->post($alta, $datos)->assertRedirect($lista)->assertSessionHasNoErrors();
+        $this->assertTrue($espacio->bienes()->where('codigo_inventario', 'E01-A01-MES-02')->exists());
+        $this->post(route('coordinacion.bienes.store', $otroEspacio), $datos)->assertSessionHasNoErrors();
+        $this->assertSame('E01-A02-MES-01', $otroEspacio->bienes()->sole()->codigo_inventario);
         $this->get(route('coordinacion.bienes.edit', [$otroEspacio, $bien]))->assertNotFound();
         $this->patch(route('coordinacion.bienes.update', [$espacio, $bien]), array_replace($datos, ['estado' => 'baja']))
             ->assertRedirect($lista)->assertSessionHasNoErrors();
         $this->get($lista)->assertOk()->assertSee('Dado de baja');
+        $this->get($lista.'?buscar=E01-A01-MES-01&estado=baja')->assertOk()
+            ->assertSee('E01-A01-MES-01')->assertDontSee('E01-A01-MES-02');
+        $this->get($lista.'?buscar=SER-123&estado=bueno')->assertOk()
+            ->assertSee('E01-A01-MES-02')->assertDontSee('E01-A01-MES-01');
+
+        $anterior = $espacio->bienes()->create(array_replace($datos, [
+            'codigo_inventario' => 'DEMO-E001-A001-SIL-04',
+            'nombre' => 'Silla docente',
+        ]));
+        $migracion = require database_path('migrations/2026_12_08_000002_renumerar_bienes_espacio.php');
+        $migracion->up();
+        $this->assertSame('E01-A01-SIL-04', $anterior->refresh()->codigo_inventario);
+        $this->assertSame('SER-123', $anterior->numero_serie);
+        $this->get($lista.'?buscar=DEMO-E001-A001-SIL-04')->assertOk()->assertSee('E01-A01-SIL-04');
     }
 
     public function test_each_person_can_submit_three_reports_per_mexico_city_day(): void

@@ -6,33 +6,58 @@ use App\Http\Controllers\Controller;
 use App\Models\BienEspacio;
 use App\Models\Espacio;
 use App\Models\Plantel;
+use App\Services\CodigoBienEspacio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class BienEspacioController extends Controller
 {
-    public function index(Espacio $espacio): View
+    public function index(Request $request, Espacio $espacio): View
     {
         $this->validarPlantel($espacio);
-        $bienes = $espacio->bienes()->orderBy('nombre')->orderBy('id')->paginate(20);
+        $filtro = $request->query('buscar');
+        $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
+        $estado = $request->query('estado');
+        $estado = is_string($estado) && isset(BienEspacio::ESTADOS[$estado]) ? $estado : '';
+        $bienes = $espacio->bienes()
+            ->when($buscar !== '', function ($consulta) use ($buscar): void {
+                $patron = '%'.$buscar.'%';
+                $consulta->where(function ($coincidencias) use ($patron): void {
+                    $coincidencias->whereLike('nombre', $patron)
+                        ->orWhereLike('codigo_inventario', $patron)
+                        ->orWhereLike('codigo_inventario_anterior', $patron)
+                        ->orWhereLike('tipo', $patron)
+                        ->orWhereLike('numero_serie', $patron)
+                        ->orWhereLike('ubicacion_interna', $patron);
+                });
+            })
+            ->when($estado !== '', fn ($consulta) => $consulta->where('estado', $estado))
+            ->orderBy('nombre')->orderBy('codigo_inventario')->orderBy('id')
+            ->paginate(20)->withQueryString();
         $bien = new BienEspacio(['estado' => 'bueno']);
 
-        return view('coordinacion.bienes.index', compact('espacio', 'bienes', 'bien'));
+        return view('coordinacion.bienes.index', compact('espacio', 'bienes', 'bien', 'buscar', 'estado'));
     }
 
-    public function store(Request $request, Espacio $espacio): RedirectResponse
+    public function store(Request $request, Espacio $espacio, CodigoBienEspacio $codigos): RedirectResponse
     {
         $this->validarPlantel($espacio);
         $datos = $this->validarBien($request);
 
         try {
-            $espacio->bienes()->create($datos);
+            DB::transaction(function () use ($espacio, $datos, $codigos): void {
+                $espacio->edificio()->lockForUpdate()->firstOrFail();
+                $espacio->bienes()->create($datos + [
+                    'codigo_inventario' => $codigos->siguiente($espacio, $datos['nombre']),
+                ]);
+            }, 3);
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['codigo_inventario' => 'El código de inventario ya está registrado.']);
+            throw ValidationException::withMessages(['nombre' => 'No se pudo asignar un código de inventario. Intenta guardar de nuevo.']);
         }
 
         return redirect()->route('coordinacion.bienes.index', $espacio)->with('status', 'Bien agregado al espacio.');
@@ -50,13 +75,7 @@ class BienEspacioController extends Controller
     {
         $this->validarPlantel($espacio);
         abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
-        $datos = $this->validarBien($request, $bien);
-
-        try {
-            $bien->update($datos);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['codigo_inventario' => 'El código de inventario ya está registrado.']);
-        }
+        $bien->update($this->validarBien($request));
 
         return redirect()->route('coordinacion.bienes.index', $espacio)->with('status', 'Ficha del bien actualizada.');
     }
@@ -67,19 +86,9 @@ class BienEspacioController extends Controller
         abort_unless($espacio->edificio?->plantel?->nombre === Plantel::PRINCIPAL, 404);
     }
 
-    private function validarBien(Request $request, ?BienEspacio $bien = null): array
+    private function validarBien(Request $request): array
     {
-        $codigo = $request->input('codigo_inventario');
-        if (is_string($codigo)) {
-            $request->merge(['codigo_inventario' => mb_strtoupper(trim($codigo))]);
-        }
-        $codigoUnico = Rule::unique('bienes_espacio', 'codigo_inventario');
-        if ($bien) {
-            $codigoUnico->ignore($bien);
-        }
-
         return $request->validate([
-            'codigo_inventario' => ['required', 'string', 'max:60', $codigoUnico],
             'nombre' => ['required', 'string', 'max:120'],
             'tipo' => ['required', 'string', 'max:80'],
             'ubicacion_interna' => ['required', 'string', 'max:150'],
@@ -88,6 +97,6 @@ class BienEspacioController extends Controller
             'numero_serie' => ['nullable', 'string', 'max:80'],
             'estado' => ['required', Rule::in(array_keys(BienEspacio::ESTADOS))],
             'observaciones' => ['nullable', 'string', 'max:1500'],
-        ], ['codigo_inventario.unique' => 'El código de inventario ya está registrado.']);
+        ]);
     }
 }

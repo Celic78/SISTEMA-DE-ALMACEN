@@ -1,7 +1,11 @@
 <div class="grid gap-3 sm:grid-cols-2">
-    <label class="grid gap-1">Código de inventario
-        <input class="rounded border p-2" name="codigo_inventario" maxlength="60" value="{{ old('codigo_inventario', $bien->codigo_inventario) }}" placeholder="Ej. E2-A04-015" required>
-    </label>
+    <p class="sm:col-span-2">
+        @if ($bien->exists)
+            Código de inventario <strong>{{ $bien->codigo_inventario }}</strong>
+        @else
+            El código de inventario se asigna automáticamente al guardar.
+        @endif
+    </p>
     <label class="grid gap-1">Nombre del bien
         <input class="rounded border p-2" name="nombre" maxlength="120" value="{{ old('nombre', $bien->nombre) }}" placeholder="Ej. Mesa de trabajo" required>
     </label>

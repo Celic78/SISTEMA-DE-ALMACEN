@@ -4,12 +4,13 @@ namespace Database\Seeders;
 
 use App\Models\Espacio;
 use App\Models\Plantel;
+use App\Services\CodigoBienEspacio;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class InventarioAulasDemoSeeder extends Seeder
 {
-    public function run(): void
+    public function run(CodigoBienEspacio $codigos): void
     {
         $aulas = Espacio::with('edificio')
             ->where('tipo_espacio', 'Aula')
@@ -17,9 +18,9 @@ class InventarioAulasDemoSeeder extends Seeder
             ->orderBy('id_espacio')->get();
 
         $ahora = now();
-        DB::transaction(function () use ($aulas, $ahora): void {
+        DB::transaction(function () use ($aulas, $ahora, $codigos): void {
             foreach ($aulas as $aula) {
-                $prefijo = sprintf('DEMO-E%03d-A%03d', $aula->id_edificio, $aula->getKey());
+                $prefijo = $codigos->prefijo($aula);
                 $bienes = [
                     ['MES-01', 'Escritorio docente', 'Mobiliario', 'Frente del aula, junto al pizarrón', 'bueno', 'Cubierta laminada, con cajón lateral.'],
                     ['SIL-01', 'Silla docente', 'Mobiliario', 'Detrás del escritorio docente', 'bueno', 'Respaldo rígido y estructura metálica.'],
