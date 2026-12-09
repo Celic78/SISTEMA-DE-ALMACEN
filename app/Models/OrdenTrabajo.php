@@ -107,18 +107,17 @@ class OrdenTrabajo extends Model
         return $this->hasMany(Aprobacion::class, 'id_orden', 'id_orden');
     }
 
-    public function necesitaReasignacion(): bool
-    {
-        return $this->tecnico?->estado_registro === 'desactivado'
-            && in_array($this->estado, ['requiere_aprobacion', 'asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'], true)
-            && $this->solicitud?->id_solicitud_padre === null;
-    }
-
     public function puedeCambiarTecnico(): bool
     {
         return $this->id_tecnico !== null
             && in_array($this->estado, ['requiere_aprobacion', 'asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'], true)
             && $this->solicitud?->id_solicitud_padre === null;
+    }
+
+
+    public function necesitaReasignacion(): bool
+    {
+        return $this->tecnico?->estado_registro === 'desactivado' && $this->puedeCambiarTecnico();
     }
 
     public function puedeDesactivarse(): bool

@@ -379,7 +379,7 @@ class CoordinacionService
             abort_unless($actual->puedeCambiarTecnico(), 409);
 
             $tecnico = $tecnicos->get($idTecnico);
-            if ($tecnico?->estado_registro !== 'aprobado' || $tecnico->email_tipo !== 'tecnico' || ! $tecnico->hasRol('Tecnico')) {
+            if ($idTecnico === $idAnterior || $tecnico?->estado_registro !== 'aprobado' || $tecnico->email_tipo !== 'tecnico' || ! $tecnico->hasRol('Tecnico')) {
                 throw ValidationException::withMessages(['id_tecnico' => 'Selecciona un técnico con cuenta activa.']);
             }
 

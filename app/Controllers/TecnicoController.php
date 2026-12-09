@@ -78,8 +78,8 @@ class TecnicoController extends Controller
         return view('tecnico.mis-ordenes', [
             'ordenes' => $ordenes,
             'metricasTecnico' => $conteoEstados,
-            'materiales' => Material::with('seccion')->orderBy('nombre_material')->get()
-                ->groupBy(fn (Material $material): string => $material->esHerramienta() ? 'Herramientas' : 'Materiales'),
+            'materiales' => Material::catalogoParaRequisiciones(),
+            'estadosMaterial' => BitacoraSistema::estadosMaterialPorOrden($ordenes->modelKeys()),
         ]);
     }
 

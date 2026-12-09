@@ -177,8 +177,8 @@ class AlmacenService
                     continue;
                 }
 
-                $material = Material::with('existencia')->findOrFail($idMaterial);
-                $existencia = $material->existencia;
+                $material = Material::findOrFail($idMaterial);
+                $existencia = $material->existencia()->lockForUpdate()->first();
 
                 if ($existencia === null) {
                     throw new BusinessRuleException(

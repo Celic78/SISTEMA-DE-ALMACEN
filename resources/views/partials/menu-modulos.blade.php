@@ -5,16 +5,14 @@
     @foreach ($enlaces as $nombreRuta => $etiqueta)
         @php
             $filtrosPropios = match ($nombreRuta) {
-                'coordinacion.index' => ['duplicados', 'autorizaciones'],
+                'coordinacion.index' => ['duplicados'],
                 'cuadrillas.index' => ['proceso', 'terminadas'],
                 default => [],
             };
         @endphp
         <a href="{{ route($nombreRuta) }}" @if (request()->routeIs($nombreRuta) && ! in_array(request('estado'), $filtrosPropios, true)) aria-current="page" @endif>{{ $etiqueta }}</a>
         @if ($nombreRuta === 'coordinacion.index')
-            @foreach (['duplicados' => 'Posibles duplicados', 'autorizaciones' => 'Autorizaciones'] as $estado => $seccion)
-                <a href="{{ route($nombreRuta, ['estado' => $estado]) }}" @if (request()->routeIs($nombreRuta) && request('estado') === $estado) aria-current="page" @endif>{{ $seccion }}</a>
-            @endforeach
+            <a href="{{ route($nombreRuta, ['estado' => 'duplicados']) }}" @if (request()->routeIs($nombreRuta) && request('estado') === 'duplicados') aria-current="page" @endif>Posibles duplicados</a>
         @endif
     @endforeach
     @if ($persona->email_tipo === 'tecnico')

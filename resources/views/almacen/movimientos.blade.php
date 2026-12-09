@@ -1,17 +1,21 @@
 @extends('layouts.private')
 
-@section('title', 'Entradas / Salidas')
+@section('title', 'Historial de movimientos')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">Entradas / Salidas</h1>
+    <h1 class="mb-4 text-2xl font-bold">{{ $requisicion > 0 ? 'Reporte de salida · Orden #'.$orden : 'Historial de movimientos' }}</h1>
     @include('partials.alerts')
+    @if ($requisicion > 0)
+        <a class="button button-secondary mb-4" href="{{ route($esCoordinacion ? 'coordinacion.requisiciones' : 'almacen.requisiciones', ['orden' => $orden, 'desde' => request('desde')]) }}">← Volver a requisiciones</a>
+    @endif
+    @unless ($requisicion > 0)
     @php($rutaMovimientos = $esCoordinacion ? 'coordinacion.movimientos' : 'almacen.movimientos')
     <section class="mb-4" aria-labelledby="reportes-movimientos">
         <h2 id="reportes-movimientos" class="mb-2 text-xl font-bold">Reportes automáticos</h2>
         <form id="filtro-periodo-almacen" method="GET" action="{{ route($rutaMovimientos) }}" class="flex flex-wrap items-end gap-2">
             <label>Periodo
                 <select name="periodo" class="block rounded border p-2">
-                    @foreach (['dia' => 'Día', 'semana' => 'Semana (lunes a sábado)', 'mes' => 'Mes', 'anio' => 'Año'] as $clave => $etiqueta)
+                    @foreach (['todos' => 'Todo el historial', 'dia' => 'Día', 'semana' => 'Semana (lunes a sábado)', 'mes' => 'Mes', 'anio' => 'Año'] as $clave => $etiqueta)
                         <option value="{{ $clave }}" @selected($periodo === $clave)>{{ $etiqueta }}</option>
                     @endforeach
                 </select>
@@ -38,14 +42,14 @@
                 </select>
             </label>
             <label data-periodos="mes anio" @if (! in_array($periodo, ['mes', 'anio'], true)) hidden @endif>Año
-                <input type="number" name="anio" min="{{ $hoy->year }}" max="9999" value="{{ max($hoy->year, $fecha->year) }}" class="block rounded border p-2">
+                <input type="number" name="anio" min="1" max="9999" value="{{ $fecha->year }}" class="block rounded border p-2">
             </label>
             <button class="button button-primary">Ver reporte</button>
-            @if ($periodo)
-                <a class="button button-secondary" href="{{ route($rutaMovimientos) }}">Ver movimientos de hoy</a>
+            @if ($periodo !== 'todos')
+                <a class="button button-secondary" href="{{ route($rutaMovimientos, ['periodo' => 'dia']) }}">Ver movimientos de hoy</a>
             @endif
         </form>
-        @if ($periodo)
+        @if ($periodo !== 'todos' && ! $fechaDesde && ! $fechaHasta)
             <p class="mt-2">{{ $inicio->format('d/m/Y') }} al {{ $fin->format('d/m/Y') }} · {{ $movimientos->total() }} movimientos</p>
         @endif
         @if ($periodo === 'mes')
@@ -74,6 +78,7 @@
         periodoAlmacen.addEventListener('change', actualizarCamposPeriodo);
         actualizarCamposPeriodo();
     </script>
+    @endunless
     <div class="mb-4 flex flex-wrap gap-2">
         @if ($esCoordinacion)
             <a class="button button-primary" href="{{ route('coordinacion.inventario') }}">Inventario de materiales</a>
@@ -85,7 +90,19 @@
     <form method="GET" action="{{ route($esCoordinacion ? 'coordinacion.movimientos' : 'almacen.movimientos') }}" role="search" class="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="periodo" value="{{ $periodo }}">
         <input type="hidden" name="fecha" value="{{ $fecha->toDateString() }}">
+        @if ($requisicion > 0)
+            <input type="hidden" name="requisicion" value="{{ $requisicion }}">
+        @endif
+        @if ($orden > 0)
+            <input type="hidden" name="orden" value="{{ $orden }}">
+        @endif
         @include('almacen.buscar-material', ['textoBusqueda' => $buscar])
+        <label>Desde
+            <input type="date" name="fecha_desde" value="{{ $fechaDesde }}" class="block rounded border p-2">
+        </label>
+        <label>Hasta
+            <input type="date" name="fecha_hasta" value="{{ $fechaHasta }}" class="block rounded border p-2">
+        </label>
         <label>Tipo de movimiento
             <select name="tipo" class="block rounded border p-2">
                 <option value="todos" @selected(! in_array($tipo, ['entrada', 'salida', 'prestamos'], true))>Todos</option>
@@ -127,7 +144,12 @@
                                 {{ $fechaMovimiento?->format('d/m/Y H:i') }}
                             @endif
                         </td>
-                        <td>{{ $movimiento->material?->nombre_material }}</td>
+                        <td>
+                            {{ $movimiento->material?->nombre_material }}
+                            @if ($movimiento->id_orden)
+                                <small class="block">Movimiento #{{ $movimiento->getKey() }} · Orden #{{ $movimiento->id_orden }}</small>
+                            @endif
+                        </td>
                         <td>{{ match ($movimiento->clase_salida) {
                             'reposicion' => 'Reposición',
                             'prestamo' => 'Préstamo',

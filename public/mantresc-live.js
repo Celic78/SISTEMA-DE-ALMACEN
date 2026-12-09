@@ -35,6 +35,11 @@ function refreshCards(updatedPanel) {
         currentCards.delete(key);
 
         if (current && isInUse(current)) {
+            const material = current.querySelector('[data-live-material]');
+            const updatedMaterial = incoming.querySelector('[data-live-material]');
+            if (material && updatedMaterial && material.innerHTML !== updatedMaterial.innerHTML) {
+                material.replaceChildren(...updatedMaterial.childNodes);
+            }
             if (current === position) position = current.nextElementSibling;
             continue;
         }

@@ -38,7 +38,8 @@ class AlmacenController extends Controller
         $filtro = $request->query('buscar');
         $busqueda = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
         $idSeccion = $request->input('id_seccion');
-        $soloBajoStock = $request->boolean('bajo_stock');
+        $filtroStock = $request->query('stock', $request->boolean('bajo_stock') ? 'bajo' : '');
+        $stock = in_array($filtroStock, ['bajo', 'disponible', 'agotado'], true) ? $filtroStock : '';
         $claveCategoria = $request->query('categoria');
         abort_unless($claveCategoria === null || (is_string($claveCategoria) && isset(SeccionAlmacen::CATEGORIAS[$claveCategoria])), 404);
         $categoria = SeccionAlmacen::CATEGORIAS[$claveCategoria] ?? null;
@@ -47,20 +48,15 @@ class AlmacenController extends Controller
 
         $query = Material::with(['seccion', 'existencia'])
             ->withExists('movimientos')
-            ->when($busqueda !== '', function ($q) use ($busqueda) {
-                $q->where(function ($sub) use ($busqueda) {
-                    $sub->where('nombre_material', 'like', "%{$busqueda}%")
-                        ->orWhere('codigo_qr_barras', 'like', "%{$busqueda}%")
-                        ->orWhere('especificacion', 'like', "%{$busqueda}%");
-                });
-            })
             ->when($categoria, fn ($q) => $q->where('id_seccion', $seccionActual?->getKey() ?? 0),
                 fn ($q) => $q->when($idSeccion, fn ($q, $sec) => $q->where('id_seccion', $sec)))
-            ->when($soloBajoStock, function ($q) {
-                $q->whereHas('existencia', function ($sub) {
-                    $sub->whereColumn('cantidad_disponible', '<=', 'stock_minimo');
-                });
-            })
+            ->when($stock === 'bajo', fn ($q) => $q->whereHas('existencia', fn ($sub) =>
+                $sub->whereColumn('cantidad_disponible', '<=', 'stock_minimo')))
+            ->when($stock === 'disponible', fn ($q) => $q->whereHas('existencia', fn ($sub) =>
+                $sub->whereColumn('cantidad_disponible', '>', 'stock_minimo')))
+            ->when($stock === 'agotado', fn ($q) => $q->whereDoesntHave('existencia', fn ($sub) =>
+                $sub->where('cantidad_disponible', '>', 0)))
+            ->buscar($busqueda)
             ->orderBy('id_seccion')
             ->orderBy('nombre_material');
 
@@ -96,6 +92,7 @@ class AlmacenController extends Controller
             'categoria' => $categoria,
             'seccionActual' => $seccionActual,
             'busqueda' => $busqueda,
+            'stock' => $stock,
             'esCoordinacion' => $request->routeIs('coordinacion.inventario'),
         ]);
     }
@@ -105,13 +102,13 @@ class AlmacenController extends Controller
         $esCoordinacion = $request->routeIs('coordinacion.movimientos');
         $hoy = today('America/Mexico_City');
         $filtros = $request->validate([
-            'periodo' => ['nullable', 'in:dia,semana,mes,anio'],
+            'periodo' => ['nullable', 'in:todos,dia,semana,mes,anio'],
             'fecha' => ['nullable', 'date_format:Y-m-d'],
             'semana' => ['nullable', 'date_format:Y-m-d'],
             'mes' => ['nullable', 'integer', 'between:1,12'],
-            'anio' => ['nullable', 'integer', 'min:'.$hoy->year, 'max:9999'],
+            'anio' => ['nullable', 'integer', 'min:1', 'max:9999'],
         ]);
-        $periodo = $filtros['periodo'] ?? 'dia';
+        $periodo = $filtros['periodo'] ?? 'todos';
         $fecha = Carbon::parse($filtros['fecha'] ?? $hoy->toDateString(), 'America/Mexico_City');
         if (in_array($periodo, ['mes', 'anio'], true) && isset($filtros['anio'])) {
             $fecha = $fecha->copy()->setDate((int) $filtros['anio'], $periodo === 'mes' ? (int) ($filtros['mes'] ?? $hoy->month) : 1, 1);
@@ -145,24 +142,46 @@ class AlmacenController extends Controller
         };
 
         $tipo = $request->query('tipo', 'todos');
+        $fechas = $request->validate([
+            'fecha_desde' => ['nullable', 'date_format:Y-m-d'],
+            'fecha_hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('fecha_desde') ? ['after_or_equal:fecha_desde'] : [])],
+        ]);
+        $fechaDesde = $fechas['fecha_desde'] ?? null;
+        $fechaHasta = $fechas['fecha_hasta'] ?? null;
         $filtro = $request->query('buscar');
         $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
+        $orden = $request->integer('orden');
+        $requisicion = $request->integer('requisicion');
+        $idsSalida = [];
+        if ($requisicion > 0) {
+            $registro = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')->findOrFail($requisicion);
+            $detalle = json_decode($registro->descripcion, true, flags: JSON_THROW_ON_ERROR);
+            $idsSalida = $detalle['id_movimientos_salida'] ?? [];
+            abort_if($idsSalida === [], 404);
+            $orden = (int) $detalle['id_orden'];
+        }
+
         $movimientos = MovimientoMaterial::with(['material', 'usuarioAlmacen'])
-            ->where('fecha_movimiento', '>=', $inicio->copy()->setTimezone(config('app.timezone')))
-            ->where('fecha_movimiento', '<', $fin->copy()->startOfDay()->addDay()->setTimezone(config('app.timezone')))
-            ->when($buscar !== '', fn ($query) => $query->whereHas('material', function ($materiales) use ($buscar): void {
-                $materiales->where(fn ($coincidencias) => $coincidencias
-                    ->whereLike('nombre_material', '%'.$buscar.'%')
-                    ->orWhereLike('codigo_qr_barras', '%'.$buscar.'%')
-                    ->orWhereLike('especificacion', '%'.$buscar.'%'));
-            }))
+            ->when($requisicion > 0, fn ($query) => $query->whereKey($idsSalida))
+            ->when($orden > 0, fn ($query) => $query->where('id_orden', $orden))
+            ->when($buscar !== '', function ($query) use ($buscar): void {
+                $materiales = Material::query()->buscar($buscar)->select('id_material');
+                $query->whereIn('id_material', $materiales);
+            })
+            ->when($periodo !== 'todos' && ! $fechaDesde && ! $fechaHasta, fn ($query) => $query
+                ->where('fecha_movimiento', '>=', $inicio->copy()->setTimezone(config('app.timezone')))
+                ->where('fecha_movimiento', '<', $fin->copy()->startOfDay()->addDay()->setTimezone(config('app.timezone'))))
+            ->when($fechaDesde, fn ($query) => $query->where('fecha_movimiento', '>=',
+                Carbon::parse($fechaDesde, 'America/Mexico_City')->setTimezone(config('app.timezone'))))
+            ->when($fechaHasta, fn ($query) => $query->where('fecha_movimiento', '<',
+                Carbon::parse($fechaHasta, 'America/Mexico_City')->addDay()->setTimezone(config('app.timezone'))))
             ->when(in_array($tipo, ['entrada', 'salida'], true), fn ($query) => $query->where('tipo_movimiento', $tipo))
             ->when($tipo === 'prestamos', fn ($query) => $query->where('tipo_movimiento', 'salida')->where('clase_salida', 'prestamo'))
             ->latest('fecha_movimiento')
             ->latest('id_movimiento')
             ->paginate(20)->withQueryString();
 
-        return view('almacen.movimientos', compact('movimientos', 'tipo', 'esCoordinacion', 'buscar', 'periodo', 'fecha', 'inicio', 'fin', 'hoy', 'lunesSeleccionado', 'primerLunes', 'ultimoLunes'));
+        return view('almacen.movimientos', compact('movimientos', 'tipo', 'esCoordinacion', 'buscar', 'periodo', 'fecha', 'inicio', 'fin', 'hoy', 'lunesSeleccionado', 'primerLunes', 'ultimoLunes', 'orden', 'requisicion', 'fechaDesde', 'fechaHasta'));
     }
 
     public function operacion(Request $request, Material $material, string $tipo): View
@@ -220,6 +239,7 @@ class AlmacenController extends Controller
         return back()->with('status', 'Entrada registrada.');
     }
 
+
     public function salida(Request $request, Material $material): RedirectResponse
     {
         $datos = $request->validate([
@@ -271,13 +291,22 @@ class AlmacenController extends Controller
      */
     public function requisicionesPendientes(Request $request): View|JsonResponse
     {
-        // Requisiciones registradas desde la consola técnica en bitácora
-        $requisiciones = BitacoraSistema::with('usuario')
-            ->whereIn('accion', ['REQUISICION_MATERIALES_ALMACEN', 'PRENOTIFICACION_DESPACHO_ALMACEN'])
+        $esCoordinacion = $request->routeIs('coordinacion.requisiciones');
+        $orden = $request->integer('orden');
+        $filtro = $request->query('vista');
+        $vista = in_array($filtro, ['pendientes', 'recogidas', 'otras', 'todas'], true)
+            ? $filtro : ($esCoordinacion ? 'todas' : 'pendientes');
+        $estado = 'descripcion->estado_requisicion';
+        $paginasRequisiciones = BitacoraSistema::requisiciones()->with('usuario')
+            ->when($orden > 0, fn ($query) => $query->whereIn('descripcion->id_orden', [$orden, (string) $orden]))
+            ->when($vista === 'pendientes', fn ($query) => $query->where(fn ($pendientes) => $pendientes
+                ->whereNull($estado)->orWhereIn($estado, ['pendiente', 'aprobada'])))
+            ->when($vista === 'recogidas', fn ($query) => $query->whereIn($estado, ['entregada', 'recogida', 'cerrada']))
+            ->when($vista === 'otras', fn ($query) => $query->whereNotIn($estado, ['pendiente', 'aprobada', 'entregada', 'recogida', 'cerrada']))
             ->latest('id_bitacora')
-            ->limit(30)
-            ->get()
-            ->map(function ($registro) {
+            ->paginate(30)->withQueryString();
+
+        $requisiciones = $paginasRequisiciones->getCollection()->map(function ($registro) {
                 $detalles = json_decode((string) $registro->descripcion, true) ?? [];
 
                 return [
@@ -293,22 +322,21 @@ class AlmacenController extends Controller
                     'instrucciones' => $detalles['instrucciones'] ?? null,
                     'motivo_cancelacion' => $detalles['motivo_cancelacion'] ?? null,
                     'entrega' => $detalles['entrega'] ?? null,
-                    'fecha_entrega' => $detalles['fecha_entrega'] ?? $detalles['fecha_aprobacion'] ?? null,
+                    'fuera_catalogo' => $detalles['fuera_catalogo'] ?? filled($detalles['insumos'][0]['nombre_solicitado'] ?? null),
+                    'movimientos_salida' => $detalles['id_movimientos_salida'] ?? [],
+                    'fecha_entrega' => $detalles['fecha_entrega'] ?? null,
                     'devolucion' => $detalles['devolucion'] ?? null,
                     'cantidad_devuelta' => $detalles['cantidad_devuelta'] ?? null,
                     'fecha_devolucion' => $detalles['fecha_devolucion'] ?? null,
                     'estado' => $detalles['estado_requisicion'] ?? 'pendiente',
-                    'fecha_aprobacion' => $detalles['fecha_aprobacion'] ?? null,
-                    'fecha_recoleccion' => $detalles['fecha_recoleccion'] ?? null,
-                    'materiales_especiales' => collect($detalles['insumos'] ?? [])->filter(fn (array $insumo): bool => blank($insumo['id_material'] ?? null))->values()->all(),
                 ];
             });
 
         $responsables = OrdenTrabajo::with('tecnico:id,name')
-            ->whereKey($requisiciones->where('estado', 'pendiente')->pluck('id_orden')->filter()->unique()->all())
+            ->whereKey($requisiciones->whereIn('estado', ['pendiente', 'aprobada'])->pluck('id_orden')->filter()->unique()->all())
             ->get()->keyBy('id_orden');
         $requisiciones = $requisiciones->map(function (array $requisicion) use ($responsables): array {
-            $requisicion['tecnico_responsable'] = $requisicion['estado'] === 'pendiente'
+            $requisicion['tecnico_responsable'] = in_array($requisicion['estado'], ['pendiente', 'aprobada'], true)
                 ? $responsables->get($requisicion['id_orden'])?->tecnico?->name
                 : null;
 
@@ -333,6 +361,12 @@ class AlmacenController extends Controller
 
         return view('almacen.requisiciones', [
             'requisiciones' => $requisiciones,
+            'esCoordinacion' => $esCoordinacion,
+            'orden' => $orden,
+            'paginasRequisiciones' => $paginasRequisiciones,
+            'vista' => $vista,
+            'materialesCatalogo' => ! $esCoordinacion && $requisiciones->contains(fn ($requisicion) => $requisicion['fuera_catalogo'] && $requisicion['estado'] === 'pendiente')
+                ? Material::orderBy('nombre_material')->get(['id_material', 'nombre_material', 'unidad_medida']) : collect(),
             'ordenesDespacho' => $ordenesListasDespacho,
         ]);
     }

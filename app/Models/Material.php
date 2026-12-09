@@ -2,6 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\BusquedaAproximada;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +27,18 @@ class Material extends Model
         'unidad_medida',
         'codigo_qr_barras',
     ];
+
+    #[Scope]
+    protected function buscar(Builder $query, string $texto): void
+    {
+        BusquedaAproximada::aplicar($query, $texto, ['nombre_material', 'codigo_qr_barras', 'especificacion']);
+    }
+
+    public static function catalogoParaRequisiciones(): Collection
+    {
+        return static::with('seccion')->orderBy('nombre_material')->get()
+            ->groupBy(fn (Material $material): string => $material->esHerramienta() ? 'Herramientas' : 'Materiales');
+    }
 
     public function esHerramienta(): bool
     {
