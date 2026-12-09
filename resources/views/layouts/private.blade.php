@@ -22,8 +22,8 @@
             default => $persona->isAdmin() ? 'Administrador' : 'Solicitante',
         };
         $enlaces = match ($persona->email_tipo) {
-            'coordinador' => ['coordinacion.index' => 'Incidencias', 'coordinacion.cuadrillas' => 'Cuadrillas', 'coordinacion.registros' => 'Perfiles', 'coordinacion.ubicaciones' => 'Edificios y espacios', 'coordinacion.avisos.index' => 'Avisos de mantenimiento', 'coordinacion.inventario' => 'Inventario de materiales', 'coordinacion.movimientos' => 'Entradas / Salidas', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'coordinacion.historial' => 'Historial'],
-            'tecnico' => ['cuadrillas.index' => 'Órdenes asignadas'],
+            'coordinador' => ['coordinacion.index' => 'Incidencias', 'coordinacion.cuadrillas' => 'Cuadrillas', 'coordinacion.registros' => 'Perfiles', 'coordinacion.ubicaciones' => 'Edificios y espacios', 'coordinacion.avisos.index' => 'Avisos de mantenimiento', 'coordinacion.inventario' => 'Inventario de materiales', 'coordinacion.movimientos' => 'Entradas / Salidas', 'coordinacion.requisiciones' => 'Requisiciones', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'coordinacion.historial' => 'Historial'],
+            'tecnico' => ['cuadrillas.index' => 'Órdenes asignadas', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes'],
             'almacen' => [],
             default => ['reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'reportes.estado' => 'Estado de reporte'],
         };
@@ -58,7 +58,7 @@
             </header>
             @isset($solicitudesDeAccesoPendientes, $reportesPendientesDeRevision)
                 <div data-live-notifications aria-live="polite">
-                    @if ($solicitudesDeAccesoPendientes || $reportesPendientesDeRevision)
+                    @if ($solicitudesDeAccesoPendientes || $reportesPendientesDeRevision || $ordenesPorAutorizar)
                         <nav class="pending-notifications" aria-label="Notificaciones pendientes">
                             @if ($solicitudesDeAccesoPendientes)
                                 <a class="pending-notification pending-notification-access" href="{{ route('coordinacion.registros') }}">
@@ -72,8 +72,24 @@
                                     {{ $reportesPendientesDeRevision === 1 ? 'Reporte por revisar' : 'Reportes por revisar' }}
                                 </a>
                             @endif
+                            @if ($ordenesPorAutorizar)
+                                <a class="pending-notification pending-notification-reports" href="{{ route('coordinacion.index', ['estado' => 'autorizaciones']) }}">
+                                    <strong>{{ $ordenesPorAutorizar }}</strong> {{ $ordenesPorAutorizar === 1 ? 'Orden por autorizar' : 'Órdenes por autorizar' }}
+                                </a>
+                            @endif
                         </nav>
                     @endif
+                </div>
+            @endisset
+            @isset($requisicionesPorAprobar)
+                <div data-live-notifications aria-live="polite">
+                @if ($requisicionesPorAprobar > 0)
+                <nav class="pending-notifications" aria-label="Requisiciones pendientes">
+                    <a class="pending-notification pending-notification-reports" href="{{ route('almacen.requisiciones') }}">
+                        <strong>{{ $requisicionesPorAprobar }}</strong> {{ $requisicionesPorAprobar === 1 ? 'Requisición por aprobar' : 'Requisiciones por aprobar' }}
+                    </a>
+                </nav>
+                @endif
                 </div>
             @endisset
             @isset($asignacionesPendientes)
@@ -96,7 +112,7 @@
         </main>
     </div>
     <script src="{{ asset('mantresc-visor.js') }}" defer></script>
-    <script type="module" src="{{ asset('mantresc-live.js').'?v=4' }}"></script>
+    <script type="module" src="{{ asset('mantresc-live.js').'?v=5' }}"></script>
     @stack('scripts')
 </body>
 </html>

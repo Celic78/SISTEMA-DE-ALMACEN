@@ -1,24 +1,81 @@
 (() => {
-    const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+    const words = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g) ?? [];
     const nextRow = new WeakMap();
+    const groupOptions = new WeakMap();
     const clockStates = new WeakMap();
     const started = performance.now();
     const minuteOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
+    function oneEdit(first, second) {
+        if (Math.abs(first.length - second.length) > 1) return false;
+
+        const [shorter, longer] = first.length > second.length ? [second, first] : [first, second];
+        let index = 0;
+        while (index < shorter.length && shorter[index] === longer[index]) index += 1;
+
+        return longer.slice(index + 1) === shorter.slice(index + (shorter.length === longer.length ? 1 : 0));
+    }
+
+    function scoreOption(option, terms) {
+        const label = words(option.textContent);
+        let score = 0;
+        for (const term of terms) {
+            if (label.some(word => word === term)) continue;
+            if (label.some(word => word.includes(term))) {
+                score += 1;
+            } else if (/^[a-z]{4,}$/.test(term) && label.some(word => /^[a-z]+$/.test(word) && oneEdit(term, word))) {
+                score += 2;
+            } else {
+                return Infinity;
+            }
+        }
+
+        return score;
+    }
+
     function filterItems(dropdown) {
-        const term = normalize(dropdown.querySelector('[data-material-search]').value);
+        const terms = words(dropdown.querySelector('[data-material-search]').value);
         let matches = 0;
         dropdown.querySelectorAll('[data-material-group]').forEach(group => {
-            const options = Array.from(group.querySelectorAll('[data-material-option]'));
-            options.forEach(option => {
-                option.hidden = !normalize(option.textContent).includes(term);
+            if (!groupOptions.has(group)) {
+                groupOptions.set(group, Array.from(group.querySelectorAll('[data-material-option]')));
+            }
+
+            const options = groupOptions.get(group).map(option => ({ option, score: scoreOption(option, terms) }));
+            for (const { option, score } of options.sort((first, second) => first.score - second.score)) {
+                option.hidden = !Number.isFinite(score);
                 if (!option.hidden) matches += 1;
-            });
-            group.hidden = options.every(option => option.hidden);
+                group.append(option);
+            }
+            group.hidden = options.every(({ option }) => option.hidden);
         });
-        dropdown.querySelector('[data-material-search-status]').textContent = matches
-            ? '' : 'No encontramos artículos con ese nombre.';
+        dropdown.querySelector('[data-material-search-status]').textContent = matches ? '' : 'No hay coincidencias.';
     }
+
+    document.querySelectorAll('[data-space-picker]').forEach(picker => {
+        const select = picker.querySelector('select');
+        const dropdown = picker.querySelector('details');
+        const list = dropdown.querySelector('.material-dropdown-options');
+        for (const sourceGroup of select.querySelectorAll('optgroup')) {
+            const group = document.createElement('div');
+            group.dataset.materialGroup = '';
+            const title = document.createElement('strong');
+            title.textContent = sourceGroup.label;
+            group.append(title);
+            for (const source of sourceGroup.querySelectorAll('option')) {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.dataset.materialOption = source.value;
+                option.textContent = source.textContent.trim();
+                group.append(option);
+            }
+            list.append(group);
+        }
+
+        dropdown.querySelector('summary').textContent = select.selectedOptions[0].textContent.trim();
+        select.hidden = true;
+        dropdown.hidden = false;
+    });
 
     function localNow(schedule) {
         if (!clockStates.has(schedule)) {

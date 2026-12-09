@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\BusquedaAproximada;
+
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -111,12 +113,7 @@ class User extends Authenticatable
     #[Scope]
     protected function enDirectorio(Builder $query, string $buscar): void
     {
-        if ($buscar !== '') {
-            $patron = '%'.$buscar.'%';
-            $query->where(fn (Builder $personas) => $personas
-                ->whereLike('name', $patron)
-                ->orWhereLike('email', $patron));
-        }
+        BusquedaAproximada::aplicar($query, $buscar, ['name', 'email']);
 
         $query->orderByRaw('CASE WHEN estado_registro = ? THEN 1 ELSE 0 END', ['desactivado'])
             ->orderBy('name')->orderBy('id');

@@ -5,6 +5,12 @@
 @section('content')
     <h1 class="mb-4 text-2xl font-bold">Coordinación de mantenimiento</h1>
     @include('partials.alerts')
+    @php
+        $filtroActual = request('estado') === 'nuevas' ? 'pendientes' : request('estado', 'pendientes');
+    @endphp
+    @if ($filtroActual !== 'pendientes')
+        <a class="button button-secondary mb-4" href="{{ route('coordinacion.index') }}">← Volver a pendientes</a>
+    @endif
     <details class="mb-5 rounded-xl border border-slate-200 bg-white p-4">
         <summary class="cursor-pointer font-bold">Métricas de mantenimiento</summary>
         <dl class="mt-3 grid gap-2 sm:grid-cols-4">
@@ -33,13 +39,20 @@
             </div>
     </details>
     <nav class="mb-5 flex flex-wrap gap-2" aria-label="Estado de las órdenes">
-        @foreach (['pendientes' => 'Pendientes', 'proceso' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'desactivados' => 'Desactivados'] as $filtro => $etiqueta)
-            <a class="button button-secondary" href="{{ route('coordinacion.index', ['estado' => $filtro]) }}" @if (request('estado', 'pendientes') === $filtro) aria-current="page" @endif>{{ $etiqueta }}</a>
+        @foreach (['pendientes' => 'Pendientes', 'asignadas' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'desactivados' => 'Desactivados'] as $filtro => $etiqueta)
+            <a class="button button-secondary" href="{{ route('coordinacion.index', ['estado' => $filtro]) }}" @if ($filtroActual === $filtro || ($filtro === 'asignadas' && $filtroActual === 'proceso')) aria-current="page" @endif>{{ $etiqueta }}</a>
         @endforeach
     </nav>
+    @if (in_array($filtroActual, ['asignadas', 'proceso'], true))
+        <nav class="mb-5 flex flex-wrap gap-2" aria-label="Órdenes en proceso">
+            @foreach (['asignadas' => 'Asignaciones', 'proceso' => 'Trabajos iniciados'] as $filtro => $etiqueta)
+                <a class="button button-secondary" href="{{ route('coordinacion.index', ['estado' => $filtro]) }}" @if ($filtroActual === $filtro) aria-current="page" @endif>{{ $etiqueta }}</a>
+            @endforeach
+        </nav>
+    @endif
     <div class="grid gap-4" data-live-panel>
         @forelse ($ordenes as $orden)
-            <article class="rounded-xl border border-slate-200 bg-white p-4" data-live-key="orden-{{ $orden->getKey() }}">
+            <article id="orden-{{ $orden->getKey() }}" class="rounded-xl border border-slate-200 bg-white p-4" data-live-key="orden-{{ $orden->getKey() }}">
                 @php
                     $solicitud = $orden->solicitud;
                 @endphp
@@ -52,6 +65,7 @@
                 @endif
                 <p>Estado: {{ $orden->estado === 'cancelada' && $orden->motivo_desactivacion ? 'Desactivada' : str_replace('_', ' ', $orden->estado) }} · Prioridad: {{ $solicitud->prioridad?->nivel ?? 'Por evaluar' }}</p>
                 <p>Técnico: {{ $orden->tecnico?->name ?? 'Sin asignar' }}</p>
+                @if ($orden->fecha_asignacion)<p>Asignación: {{ $orden->fecha_asignacion->format('d/m/Y H:i') }}</p>@endif
                 @if ($solicitud->solicitudes_hijas_count > 0)
                     <details class="my-3 rounded-lg border border-slate-200 p-3">
                         <summary class="cursor-pointer font-bold">{{ 1 + $solicitud->solicitudes_hijas_count }} reportes de esta incidencia</summary>
@@ -96,18 +110,9 @@
                         </form>
                     </details>
                 @endif
-                @foreach ($requisicionesPorOrden->get($orden->getKey(), collect()) as $requisicion)
-                    @php
-                        $datosMaterial = $requisicion['datos'];
-                    @endphp
-                    <p class="mt-2"><strong>Solicitud de material:</strong>
-                        {{ collect($datosMaterial['insumos'] ?? [])->map(fn (array $insumo): string => $insumo['nombre'] ?? $insumo['nombre_solicitado'] ?? 'Material')->join(', ') }}
-                        · Estado: {{ str_replace('_', ' ', $datosMaterial['estado_requisicion'] ?? 'pendiente') }}
-                    </p>
-                @endforeach
                 @if ($orden->puedeCambiarTecnico())
-                    <section class="my-3 rounded-lg border border-slate-200 p-3">
-                        <h3 class="font-bold">Técnico responsable desactivado</h3>
+                    <details class="my-3 rounded-lg border border-slate-200 p-3">
+                        <summary class="cursor-pointer font-bold">{{ $orden->necesitaReasignacion() ? 'Técnico responsable desactivado' : 'Cambiar técnico asignado' }}</summary>
                         @if ($tecnicos->isNotEmpty())
                             <form method="POST" action="{{ route('coordinacion.ordenes.reasignar', $orden) }}" class="mt-2 flex flex-wrap items-end gap-2">
                                 @csrf
@@ -116,6 +121,7 @@
                                     <select name="id_tecnico" class="block rounded border p-2" required>
                                         <option value="">Selecciona un técnico activo</option>
                                         @foreach ($tecnicos as $tecnicoDisponible)
+                                            @continue((int) $tecnicoDisponible->getKey() === (int) $orden->id_tecnico)
                                             <option value="{{ $tecnicoDisponible->getKey() }}">{{ $tecnicoDisponible->name }}</option>
                                         @endforeach
                                     </select>
@@ -125,7 +131,7 @@
                         @else
                             <p>No hay técnicos activos disponibles para reasignar esta orden.</p>
                         @endif
-                    </section>
+                    </details>
                 @endif
                 @if ($nombreApoyo = $orden->nombre_tecnico_apoyo ?? $orden->tecnicoApoyo?->name)<p>Técnico de apoyo: {{ $nombreApoyo }}</p>@endif
                 @if ($orden->monto_extra > 0)<p>Costo adicional: ${{ number_format((float) $orden->monto_extra, 2) }}</p>@endif
@@ -150,6 +156,7 @@
                         <a class="underline" href="{{ \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia)) }}">Evidencia de cierre {{ $loop->iteration }}</a>
                     @endif
                 @endforeach
+                @include('partials.estado-material-orden')
                 @if ($orden->movimientosMaterial->isNotEmpty())
                     <h3 class="mt-2 font-semibold">Consumo por material</h3>
                     <ul class="list-disc pl-5">
@@ -228,17 +235,22 @@
                     <form action="{{ route('coordinacion.ordenes.decidir', $orden) }}" method="POST" class="mt-3 flex flex-wrap items-end gap-2">
                         @csrf
                         <label>Justificación <input class="block rounded border p-2" name="motivo" maxlength="500" required></label>
-                        <button class="button button-primary" name="decision" value="aprobar">Aprobar</button>
+                        <button class="button button-primary" name="decision" value="aprobar">Autorizar orden</button>
                         <button class="button button-secondary" name="decision" value="rechazar">Rechazar</button>
                     </form>
                 @endif
                 @if ($orden->tecnico && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true))
-                    <form action="{{ route('coordinacion.ordenes.preaviso', $orden) }}" method="POST" class="mt-3 flex flex-wrap items-end gap-2">
-                        @csrf
-                        @include('partials.agenda-recoleccion', ['recoleccionObligatoria' => true])
-                        <label>Material e instrucciones <input class="block rounded border p-2" name="instrucciones" maxlength="500" required></label>
-                        <button class="button button-secondary" type="submit" data-envia-requisicion>Avisar a Almacén</button>
-                    </form>
+                    <details class="technical-order-material mt-3">
+                        <summary>Solicitar material (opcional)</summary>
+                        <form method="POST" action="{{ route('coordinacion.ordenes.requisicion', $orden) }}">
+                            @csrf
+                            @include('tecnico.materiales-formulario', ['materialObligatorio' => false])
+                            <button type="submit" class="button button-secondary" data-envia-requisicion>Enviar solicitud a Almacén</button>
+                        </form>
+                    </details>
+                @endif
+                @if ($orden->id_tecnico)
+                    <p class="mt-2"><a class="underline" href="{{ route('coordinacion.requisiciones', ['orden' => $orden->getKey(), 'desde' => $filtroActual]) }}">Ver solicitudes y recolección de material</a></p>
                 @endif
                 @if ($orden->motivo_desactivacion)
                     <p class="mt-3"><strong>Motivo de desactivación:</strong> {{ $orden->motivo_desactivacion }}</p>
@@ -267,5 +279,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-materiales.js').'?v=6' }}" defer></script>
+    <script src="{{ asset('mantresc-materiales.js').'?v=7' }}" defer></script>
 @endpush

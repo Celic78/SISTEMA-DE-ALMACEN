@@ -12,6 +12,14 @@
     @if ($esCoordinacion)
         <a class="button button-secondary mb-4" href="{{ route('coordinacion.movimientos') }}">Ver entradas y salidas</a>
     @endif
+    @unless ($esCoordinacion)
+        <nav class="mb-4 flex flex-wrap gap-2" aria-label="Categorías de inventario">
+            <a class="button button-secondary" href="{{ route($rutaInventario) }}" @if (! $categoria) aria-current="page" @endif>Todos los artículos</a>
+            @foreach (\App\Models\SeccionAlmacen::CATEGORIAS as $clave => $categoriaInventario)
+                <a class="button button-secondary" href="{{ route($rutaInventario, ['categoria' => $clave]) }}" @if (request('categoria') === $clave) aria-current="page" @endif>{{ $categoriaInventario['etiqueta'] }}</a>
+            @endforeach
+        </nav>
+    @endunless
     <details class="mb-4 rounded-xl border border-slate-200 bg-white p-4" @if ($errors->hasAny(['nombre_material', 'id_seccion', 'unidad_medida'])) open @endif>
         <summary class="cursor-pointer font-bold">Agregar material</summary>
         <form method="POST" action="{{ route($prefijoMaterial.'store') }}" class="mt-3 flex flex-wrap items-end gap-2">
@@ -46,8 +54,16 @@
             </select>
         </label>
         @endif
-        <button class="button button-secondary">Buscar</button>
-        <a class="button button-secondary" href="{{ route($rutaInventario, request()->only('categoria')) }}">Todos</a>
+        <label>Stock
+            <select name="stock" class="block rounded border p-2">
+                <option value="">Cualquier existencia</option>
+                <option value="disponible" @selected($stock === 'disponible')>Por encima del mínimo</option>
+                <option value="bajo" @selected($stock === 'bajo')>En el mínimo o por debajo</option>
+                <option value="agotado" @selected($stock === 'agotado')>Agotado</option>
+            </select>
+        </label>
+        <button class="button button-secondary">Filtrar</button>
+        <a class="button button-secondary" href="{{ route($rutaInventario, request()->only('categoria')) }}">Limpiar filtros</a>
     </form>
     <div class="warehouse-items">
         @forelse ($materiales as $material)

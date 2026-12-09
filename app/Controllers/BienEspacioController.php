@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BienEspacio;
 use App\Models\Espacio;
 use App\Models\Plantel;
+use App\Services\BusquedaAproximada;
 use App\Services\CodigoBienEspacio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -25,23 +26,16 @@ class BienEspacioController extends Controller
         $estado = $request->query('estado');
         $estado = is_string($estado) && isset(BienEspacio::ESTADOS[$estado]) ? $estado : '';
         $bienes = $espacio->bienes()
-            ->when($buscar !== '', function ($consulta) use ($buscar): void {
-                $patron = '%'.$buscar.'%';
-                $consulta->where(function ($coincidencias) use ($patron): void {
-                    $coincidencias->whereLike('nombre', $patron)
-                        ->orWhereLike('codigo_inventario', $patron)
-                        ->orWhereLike('codigo_inventario_anterior', $patron)
-                        ->orWhereLike('tipo', $patron)
-                        ->orWhereLike('numero_serie', $patron)
-                        ->orWhereLike('serie_fabricante', $patron)
-                        ->orWhereLike('ubicacion_interna', $patron);
-                });
-            })
             ->when($estado !== '',
                 fn ($consulta) => $consulta->where('estado', $estado),
                 fn ($consulta) => $consulta->where('estado', '!=', 'baja'))
-            ->orderBy('nombre')->orderBy('codigo_inventario')->orderBy('id')
-            ->get();
+            ->getQuery();
+        BusquedaAproximada::aplicar($bienes, $buscar, [
+            'nombre', 'codigo_inventario', 'codigo_inventario_anterior', 'tipo',
+            'numero_serie', 'serie_fabricante', 'ubicacion_interna',
+        ]);
+        $bienes = $bienes->orderBy('nombre')->orderBy('codigo_inventario')->orderBy('id')->get();
+
         $bien = new BienEspacio(['estado' => 'bueno']);
 
         return view('coordinacion.bienes.index', compact('espacio', 'bienes', 'bien', 'buscar', 'estado'));

@@ -156,7 +156,7 @@ class ExampleTest extends TestCase
             'unidad_medida' => 'rollo',
         ])->assertRedirect($inventario);
         $material = Material::where('nombre_material', 'Cinta azul de prueba')->sole();
-        $this->get($inventario.'?buscar=Cinta+azul+de+prueba')->assertOk()
+        $this->get($inventario.'?buscar=prueba+azúl+cimta')->assertOk()
             ->assertSee('Buscar material')->assertSee('Registrar entrada')->assertSee('Registrar salida')
             ->assertViewHas('materiales', fn ($materiales): bool => $materiales->total() === 1);
 
@@ -181,11 +181,12 @@ class ExampleTest extends TestCase
                 'id_usuario_almacen' => $coordinadora->getKey(),
             ]);
         }
-        $this->get($historial.'?tipo=entrada&buscar=Cinta+azul+de+prueba')->assertOk()
+        $this->get($historial.'?tipo=entrada&buscar=prueba+azúl+cimta')->assertOk()
             ->assertSee('Compra de coordinación')->assertDontSee('Entrega de coordinación');
         $this->get($historial.'?buscar=material+inexistente')->assertOk()
             ->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 0);
     }
+
 
     public function test_warehouse_categories_offer_inventory_actions_and_private_profile(): void
     {
@@ -220,6 +221,11 @@ class ExampleTest extends TestCase
         $conStock = Material::where('codigo_qr_barras', 'DEMO-INSUMOS-1')->sole();
         $this->delete(route('almacen.material.destroy', $conStock))->assertSessionHasErrors('material');
         $this->assertModelExists($conStock);
+        $this->get(route('almacen.index', ['categoria' => 'insumos', 'stock' => 'disponible']))
+            ->assertOk()->assertSee('Categorías de inventario')->assertSee('Por encima del mínimo')
+            ->assertViewHas('materiales', fn ($materiales): bool => $materiales->every(fn (Material $material): bool =>
+                $material->seccion->nombre_seccion === 'Insumos'
+                && $material->existencia->cantidad_disponible > $material->existencia->stock_minimo));
         $this->get(route('almacen.requisiciones'))->assertOk();
         $this->get(route('perfil.show'))->assertOk()->assertSee($almacenista->email)->assertSee('Almacén');
     }
@@ -595,7 +601,9 @@ class ExampleTest extends TestCase
         $actualizar = route('coordinacion.bienes.update', [$origen, $bien]);
         $traslado = $datos + ['id_espacio_destino' => $destino->getKey()];
         $this->actingAs($alumna)->patch($actualizar, $traslado)->assertForbidden();
-        $this->actingAs($coordinadora)->get($editar)->assertOk()->assertSee('Edificio 2 · Aula 3');
+        $this->actingAs($coordinadora)->get($editar)->assertOk()->assertSee('Edificio 2 · Aula 3')->assertSee('Buscar edificio o espacio');
+        $this->get(route('coordinacion.bienes.index', ['espacio' => $origen, 'buscar' => 'trabajo sila']))
+            ->assertOk()->assertSee('Silla de trabajo');
         $edificioDestino->forceFill(['baja_en' => now()])->save();
         $this->patch($actualizar, $traslado)->assertSessionHasErrors('id_espacio_destino');
         $this->assertEquals($origen->getKey(), $bien->refresh()->id_espacio);
@@ -613,6 +621,29 @@ class ExampleTest extends TestCase
             'id_espacio_destino' => $otraAula->getKey(),
         ])->assertRedirect(route('coordinacion.bienes.index', $otraAula));
         $this->assertSame('E02-A04-SIL-01', $bien->refresh()->numero_serie);
+    }
+
+
+    public function test_a_technician_can_submit_and_view_a_personal_report(): void
+    {
+        $this->seed();
+        Storage::fake('local');
+        $tecnico = User::where('email_tipo', 'tecnico')->firstOrFail();
+        $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
+        $aula = $edificio->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
+        $foto = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXwAAAABJRU5ErkJggg==');
+
+        $this->actingAs($tecnico)->get(route('reportes.create'))->assertOk();
+        $this->post(route('reportes.store'), [
+            'id_edificio' => $edificio->getKey(),
+            'id_espacio' => $aula->getKey(),
+            'descripcion_falla' => 'La puerta no cierra bien.',
+            'evidencia' => UploadedFile::fake()->createWithContent('evidencia.png', $foto),
+        ])->assertSessionHasNoErrors()->assertRedirectToRoute('reportes.index');
+
+        $reporte = $tecnico->solicitudes()->where('descripcion_falla', 'La puerta no cierra bien.')->firstOrFail();
+        $this->get(route('reportes.index'))->assertOk()->assertSee($reporte->descripcion_falla);
+        $this->get(route('evidencias.solicitud', $reporte))->assertOk();
     }
 
     public function test_each_person_can_submit_three_reports_per_mexico_city_day(): void
@@ -749,6 +780,7 @@ class ExampleTest extends TestCase
         ])->assertSessionHasErrors('id_espacio');
     }
 
+
     public function test_clara_is_the_only_account_allowed_to_coordinate(): void
     {
         $this->seed();
@@ -825,7 +857,7 @@ class ExampleTest extends TestCase
             ->assertSee('Cuenta desactivada')->assertSee('Reactivar cuenta');
         $this->get($directorioTecnico)->assertOk()
             ->assertSeeInOrder(['9000007@tecnico.uptex.edu.mx', $tecnico->email]);
-        $this->get(route('coordinacion.registros', ['rol_directorio' => $rolAlumno, 'buscar' => 'Ana Torres']))
+        $this->get(route('coordinacion.registros', ['rol_directorio' => $rolAlumno, 'buscar' => 'Torres Ána']))
             ->assertOk()->assertSee($alumna->email)->assertDontSee($tecnico->email);
         $this->get(route('coordinacion.cuadrillas', ['buscar' => '9000006']))
             ->assertOk()->assertSee($tecnico->email)->assertDontSee('9000007@tecnico.uptex.edu.mx');
@@ -1092,7 +1124,7 @@ class ExampleTest extends TestCase
 
         config(['almacen.dias_inhabiles' => ['2026-12-08']]);
         $preaviso = route('coordinacion.ordenes.preaviso', $orden);
-        $this->actingAs($coordinadora)->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
+        $this->actingAs($coordinadora)->get(route('coordinacion.index', ['estado' => 'asignadas']))->assertOk()
             ->assertSee('data-recoleccion-calendario', false)->assertSee('2026-12-08');
         foreach (['2026-12-03', '2026-12-05', '2026-12-06', '2026-12-08'] as $diaInvalido) {
             $this->post($preaviso, [
@@ -1176,6 +1208,13 @@ class ExampleTest extends TestCase
             'horas_estimadas_sla' => 3,
         ];
 
+        $this->actingAs($coordinadora)->get(route('coordinacion.index'))->assertOk()
+            ->assertDontSee('Se debe reemplazar un cable.');
+        $this->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
+            ->assertDontSee('Se debe reemplazar un cable.');
+        $this->get(route('coordinacion.index', ['estado' => 'asignadas']))->assertOk()
+            ->assertSee('Volver a pendientes')->assertSee('Se debe reemplazar un cable.')->assertSee($tecnico->name);
+
         $panel = $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()
             ->assertSee('Se debe reemplazar un cable.')->assertSee('Aceptar sin material')
             ->assertSee('formaction="'.route('cuadrillas.material', $orden).'"', false);
@@ -1197,7 +1236,16 @@ class ExampleTest extends TestCase
         $reasignar = route('coordinacion.ordenes.reasignar', $orden);
         $inicio = $orden->fecha_inicio;
         $this->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertForbidden();
-        $this->actingAs($coordinadora)->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($coordinadora)->get(route('coordinacion.index'))->assertOk()
+            ->assertSee('Pendientes')->assertDontSee('Se debe reemplazar un cable.');
+        $this->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()->assertSee('Cambiar técnico asignado');
+        $this->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertSessionHasNoErrors();
+        $this->actingAs($tecnico)->get(route('cuadrillas.index', ['estado' => 'proceso']))
+            ->assertOk()->assertDontSee('Se debe reemplazar un cable.');
+        $this->actingAs($reemplazo)->get(route('cuadrillas.index', ['estado' => 'proceso']))
+            ->assertOk()->assertSee('Se debe reemplazar un cable.');
+        $this->actingAs($coordinadora);
+        $this->patch($reasignar, ['id_tecnico' => $tecnico->id])->assertSessionHasNoErrors();
         $this->patch(route('coordinacion.cuentas.estado', $tecnico), ['estado' => 'desactivado'])->assertSessionHasNoErrors();
 
         $this->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
@@ -1217,9 +1265,21 @@ class ExampleTest extends TestCase
 
         $registro = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')->sole();
         $this->assertSame($tecnico->id, (int) $registro->id_usuario);
-        $entrega = ['entrega' => 'Cuatro metros entregados en ventanilla.'];
-        $this->actingAs($almacenista)->post(route('almacen.requisiciones.despacho', $registro), $entrega)->assertRedirect();
-        $this->post(route('almacen.requisiciones.despacho', $registro), $entrega)->assertStatus(409);
+        $this->actingAs($almacenista)->post(route('almacen.requisiciones.despacho', $registro))->assertRedirect();
+        $this->post(route('almacen.requisiciones.despacho', $registro))->assertStatus(409);
+        $this->get(route('almacen.requisiciones'))->assertOk()->assertSee('Pendiente de recoger')->assertSee('Ver reporte de salida');
+        $this->actingAs($coordinadora)->get(route('coordinacion.requisiciones', ['orden' => $orden->getKey()]))
+            ->assertOk()->assertSee('Pendiente de recoger')->assertSee('Ver reporte de salida')
+            ->assertSee('Volver a incidencias')->assertDontSee('Aprobar y registrar salida');
+        $this->get(route('coordinacion.movimientos', ['requisicion' => $registro->getKey()]))
+            ->assertOk()->assertSee('Volver a requisiciones');
+        $this->actingAs($almacenista)->post(route('almacen.requisiciones.recoleccion', $registro), ['recoleccion' => 'recogido'])->assertRedirect();
+        $this->get(route('almacen.requisiciones'))->assertOk()->assertDontSee('Ver reporte de salida');
+        $this->get(route('almacen.requisiciones', ['vista' => 'recogidas']))->assertOk()
+            ->assertSee('Material recogido')->assertSee('Ver reporte de salida');
+        $this->actingAs($reemplazo)->get(route('cuadrillas.index', ['estado' => 'proceso']))
+            ->assertOk()->assertSee('Material recogido')->assertSee('Último movimiento de Almacén');
+        $this->actingAs($almacenista);
         $this->post(route('almacen.requisiciones.devolucion', $registro), [
             'cantidad' => 1,
             'motivo' => 'Se usaron tres metros y se devolvió el sobrante.',
@@ -1232,9 +1292,98 @@ class ExampleTest extends TestCase
         $this->get(route('almacen.movimientos', ['tipo' => 'salida']))->assertOk()
             ->assertSee('Cable de prueba')->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 1
                 && $movimientos->first()->tipo_movimiento === 'salida');
+        $fechaMovimiento = MovimientoMaterial::where('id_orden', $orden->getKey())->firstOrFail()->fecha_movimiento->copy()->setTimezone('America/Mexico_City');
+        $this->get(route('almacen.movimientos', [
+            'buscar' => 'prueba cable',
+            'fecha_desde' => $fechaMovimiento->toDateString(),
+            'fecha_hasta' => $fechaMovimiento->toDateString(),
+        ]))->assertOk()->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 3);
+        $this->get(route('almacen.movimientos', [
+            'buscar' => 'prueba cable',
+            'fecha_hasta' => $fechaMovimiento->copy()->subDay()->toDateString(),
+        ]))->assertOk()->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 0);
         $this->actingAs($coordinadora)->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
             ->assertSee('Cable de prueba · 3.00 metro');
     }
+
+    public function test_coordinator_can_request_catalog_and_unlisted_items_without_starting_the_order(): void
+    {
+        $this->seed();
+        $this->seed(InventarioDemoSeeder::class);
+        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
+        $tecnico = User::where('email_tipo', 'tecnico')->firstOrFail();
+        $material = Material::where('codigo_qr_barras', 'DEMO-MOBILIARIO-1')->sole();
+        $solicitud = app(SolicitudService::class)->crearSolicitud([
+            'ubicacion_libre' => 'Laboratorio 3',
+            'id_categoria' => CategoriaSolicitud::firstOrFail()->getKey(),
+            'descripcion_falla' => 'Se necesita una pieza para el mobiliario.',
+        ], $coordinadora);
+        $orden = $solicitud->ordenTrabajo()->firstOrFail();
+        app(CoordinacionService::class)->asignarTecnicoAOrden($orden, $tecnico, $coordinadora);
+
+        $url = route('coordinacion.ordenes.requisicion', $orden);
+        $datos = [
+            'insumos' => [['id_material' => $material->getKey(), 'cantidad' => 1]],
+            'material_especial' => 'Pieza fuera de catálogo',
+            'cantidad_especial' => 2,
+            'recoleccion' => now('America/Mexico_City')->nextWeekday()->setTime(10, 0)->format('Y-m-d\TH:i'),
+        ];
+
+        $this->actingAs($tecnico)->post($url, $datos)->assertForbidden();
+        $this->actingAs($coordinadora)->get(route('coordinacion.index', ['estado' => 'asignadas']))
+            ->assertOk()->assertSee($url)->assertSee('Agregar otro artículo')->assertSee('Material no listado');
+        $this->post($url, $datos)->assertSessionHasNoErrors();
+        $this->assertSame('asignada', $orden->refresh()->estado);
+        $this->assertDatabaseHas('existencias', ['id_material' => $material->getKey(), 'cantidad_reservada' => 1]);
+        $this->assertSame(2, BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')
+            ->where('id_usuario', $coordinadora->id)->count());
+    }
+
+    public function test_out_of_catalog_request_can_be_linked_approved_and_restocked_if_uncollected(): void
+    {
+        $this->seed();
+        $this->seed(InventarioDemoSeeder::class);
+        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
+        $tecnico = User::where('email_tipo', 'tecnico')->firstOrFail();
+        $almacenista = User::where('email_tipo', 'almacen')->firstOrFail();
+        $material = Material::where('codigo_qr_barras', 'DEMO-MOBILIARIO-1')->sole();
+        $solicitud = app(SolicitudService::class)->crearSolicitud([
+            'ubicacion_libre' => 'Laboratorio 3',
+            'id_categoria' => CategoriaSolicitud::firstOrFail()->getKey(),
+            'descripcion_falla' => 'Se necesita una pieza para el mobiliario.',
+        ], $coordinadora);
+        $orden = $solicitud->ordenTrabajo()->firstOrFail();
+        app(CoordinacionService::class)->asignarTecnicoAOrden($orden, $tecnico, $coordinadora);
+
+        $this->actingAs($tecnico)->post(route('cuadrillas.material.fuera-catalogo', $orden), [
+            'nombre_material' => 'Pieza solicitada fuera de catálogo',
+            'cantidad' => 1,
+            'recoleccion' => now('America/Mexico_City')->nextWeekday()->setTime(10, 0)->format('Y-m-d\TH:i'),
+        ])->assertSessionHasNoErrors();
+        $registro = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')->sole();
+        $aprobar = route('almacen.requisiciones.despacho', $registro);
+        $recoleccion = route('almacen.requisiciones.recoleccion', $registro);
+        $this->actingAs($coordinadora)->get(route('coordinacion.requisiciones', ['orden' => $orden->getKey()]))
+            ->assertOk()->assertSee('Pieza solicitada fuera de catálogo')->assertSee('Pendiente de aprobación')
+            ->assertDontSee('Aprobar y registrar salida');
+        $this->post($aprobar, ['id_material' => $material->getKey()])->assertForbidden();
+        $this->actingAs($almacenista)->get(route('almacen.requisiciones'))->assertOk()
+            ->assertSee('Requisición por aprobar')->assertSee('Pieza solicitada fuera de catálogo')
+            ->assertSee('Vincular material del inventario');
+        $this->post($aprobar)->assertSessionHasErrors('id_material');
+        $stock = (float) $material->existencia()->firstOrFail()->cantidad_disponible;
+        $this->post($aprobar, ['id_material' => $material->getKey()])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('existencias', ['id_material' => $material->getKey(), 'cantidad_disponible' => $stock - 1]);
+        $this->post($recoleccion, ['recoleccion' => 'no_recogido'])->assertSessionHasNoErrors();
+        $this->post($recoleccion, ['recoleccion' => 'no_recogido'])->assertConflict();
+        $this->assertDatabaseHas('existencias', ['id_material' => $material->getKey(), 'cantidad_disponible' => $stock]);
+        $this->assertDatabaseHas('movimientos_material', [
+            'id_orden' => $orden->getKey(), 'tipo_movimiento' => 'entrada', 'motivo' => 'Reintegro por material no recogido',
+        ]);
+        $this->actingAs($coordinadora)->get(route('coordinacion.requisiciones', ['orden' => $orden->getKey()]))
+            ->assertOk()->assertSee('Material no recogido')->assertSee('Ver reporte de salida');
+    }
+
 
     public function test_recurring_maintenance_creates_one_order_per_occurrence(): void
     {

@@ -9,6 +9,9 @@
         default => 'Órdenes asignadas',
     } }}</h1>
     @include('partials.alerts')
+    @if (in_array(request('estado'), ['proceso', 'terminadas'], true))
+        <a class="button button-secondary mb-4" href="{{ route('cuadrillas.index') }}">← Volver a órdenes asignadas</a>
+    @endif
     <div class="grid gap-4" data-live-panel>
         @forelse ($ordenes as $orden)
             <article id="orden-{{ $orden->getKey() }}" data-live-key="orden-{{ $orden->getKey() }}" class="rounded-xl border border-slate-200 bg-white p-4">
@@ -16,6 +19,7 @@
                 @if ($orden->solicitud?->bien_reportado)<p>Bien afectado: {{ $orden->solicitud->bien_reportado }}</p>@endif
                 <p>{{ $orden->solicitud?->descripcion_falla }}</p>
                 <p>Estado: {{ str_replace('_', ' ', $orden->estado) }}</p>
+                @include('partials.estado-material-orden')
                 @if ($companero = $orden->nombreCompaneroTecnico((int) auth()->id()))
                     <p class="font-bold">Trabajarás con {{ $companero }}</p>
                 @endif
@@ -92,6 +96,12 @@
                         @endif
                     </details>
                 @endif
+                @if (in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'], true))
+                    @include('almacen.solicitud-manual', [
+                        'destino' => route('cuadrillas.material.fuera-catalogo', $orden),
+                        'etiqueta' => 'Solicitar material fuera del catálogo',
+                    ])
+                @endif
                 @endif
             </article>
         @empty
@@ -106,5 +116,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-materiales.js').'?v=6' }}" defer></script>
+    <script src="{{ asset('mantresc-materiales.js').'?v=7' }}" defer></script>
 @endpush

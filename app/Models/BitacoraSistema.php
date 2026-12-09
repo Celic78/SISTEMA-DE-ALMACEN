@@ -2,13 +2,45 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 class BitacoraSistema extends Model
 {
     use HasFactory;
+
+    public const ESTADOS_REQUISICION = [
+        'pendiente' => 'Pendiente de aprobación',
+        'aprobada' => 'Aprobada · Pendiente de recoger',
+        'entregada' => 'Material recogido',
+        'recogida' => 'Material recogido',
+        'no_recogida' => 'Material no recogido',
+        'cerrada' => 'Cerrada',
+        'cancelada' => 'Cancelada',
+    ];
+
+    #[Scope]
+    protected function requisiciones(Builder $query): void
+    {
+        $query->whereIn('accion', ['REQUISICION_MATERIALES_ALMACEN', 'PRENOTIFICACION_DESPACHO_ALMACEN']);
+    }
+
+    public static function estadosMaterialPorOrden(array $ordenes): Collection
+    {
+        $ids = [...$ordenes, ...array_map('strval', $ordenes)];
+
+        return static::query()->requisiciones()->whereIn('descripcion->id_orden', $ids)
+            ->pluck('descripcion')
+            ->map(fn (string $registro): array => json_decode($registro, true) ?? [])
+            ->groupBy('id_orden')
+            ->map(fn (Collection $registros): Collection => $registros
+                ->countBy(fn (array $registro): string => self::ESTADOS_REQUISICION[$registro['estado_requisicion'] ?? 'pendiente']
+                    ?? $registro['estado_requisicion']));
+    }
 
     protected $table = 'bitacora_sistema';
 

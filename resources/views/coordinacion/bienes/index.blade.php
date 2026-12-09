@@ -5,7 +5,7 @@
 @include('coordinacion.tabla-compacta-estilos')
 
 @section('content')
-    <a class="underline" href="{{ route('coordinacion.ubicaciones') }}">Volver a Edificios y espacios</a>
+    <a class="button button-secondary" href="{{ route('coordinacion.ubicaciones') }}"><span aria-hidden="true">←</span> Volver</a>
     <h1 class="mt-2 text-2xl font-bold">{{ $espacio->nombre_espacio }}</h1>
     <p class="mb-4 text-slate-600">{{ $espacio->edificio->nombre }} · Inventario del espacio</p>
     @include('partials.alerts')
