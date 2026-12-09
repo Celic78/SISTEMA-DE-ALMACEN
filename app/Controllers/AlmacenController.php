@@ -18,6 +18,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -102,10 +103,53 @@ class AlmacenController extends Controller
     public function movimientos(Request $request): View
     {
         $esCoordinacion = $request->routeIs('coordinacion.movimientos');
-        $tipo = $request->query('tipo', $esCoordinacion ? 'todos' : 'salida');
+        $hoy = today('America/Mexico_City');
+        $filtros = $request->validate([
+            'periodo' => ['nullable', 'in:dia,semana,mes,anio'],
+            'fecha' => ['nullable', 'date_format:Y-m-d'],
+            'semana' => ['nullable', 'date_format:Y-m-d'],
+            'mes' => ['nullable', 'integer', 'between:1,12'],
+            'anio' => ['nullable', 'integer', 'min:'.$hoy->year, 'max:9999'],
+        ]);
+        $periodo = $filtros['periodo'] ?? 'dia';
+        $fecha = Carbon::parse($filtros['fecha'] ?? $hoy->toDateString(), 'America/Mexico_City');
+        if (in_array($periodo, ['mes', 'anio'], true) && isset($filtros['anio'])) {
+            $fecha = $fecha->copy()->setDate((int) $filtros['anio'], $periodo === 'mes' ? (int) ($filtros['mes'] ?? $hoy->month) : 1, 1);
+        }
+
+        if ($periodo === 'semana' && isset($filtros['semana'])) {
+            $fecha = Carbon::parse($filtros['semana'], 'America/Mexico_City');
+        }
+
+        $lunesSeleccionado = ($periodo === 'semana' ? $fecha : $hoy)->copy()->startOfWeek(Carbon::MONDAY);
+        $primerLunes = $hoy->copy()->subYear()->startOfYear()->startOfWeek(Carbon::MONDAY);
+        if ($lunesSeleccionado->lt($primerLunes)) {
+            $primerLunes = $lunesSeleccionado->copy();
+        }
+        $ultimoLunes = $hoy->copy()->endOfYear()->startOfWeek(Carbon::MONDAY);
+        if ($lunesSeleccionado->gt($ultimoLunes)) {
+            $ultimoLunes = $lunesSeleccionado->copy();
+        }
+
+        $inicio = match ($periodo) {
+            'semana' => $fecha->copy()->startOfWeek(Carbon::MONDAY),
+            'mes' => $fecha->copy()->startOfMonth(),
+            'anio' => $fecha->copy()->startOfYear(),
+            default => $fecha->copy(),
+        };
+        $fin = match ($periodo) {
+            'semana' => $inicio->copy()->addDays(5),
+            'mes' => $inicio->copy()->endOfMonth(),
+            'anio' => $inicio->copy()->endOfYear(),
+            default => $inicio->copy(),
+        };
+
+        $tipo = $request->query('tipo', 'todos');
         $filtro = $request->query('buscar');
         $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
         $movimientos = MovimientoMaterial::with(['material', 'usuarioAlmacen'])
+            ->where('fecha_movimiento', '>=', $inicio->copy()->setTimezone(config('app.timezone')))
+            ->where('fecha_movimiento', '<', $fin->copy()->startOfDay()->addDay()->setTimezone(config('app.timezone')))
             ->when($buscar !== '', fn ($query) => $query->whereHas('material', function ($materiales) use ($buscar): void {
                 $materiales->where(fn ($coincidencias) => $coincidencias
                     ->whereLike('nombre_material', '%'.$buscar.'%')
@@ -118,7 +162,7 @@ class AlmacenController extends Controller
             ->latest('id_movimiento')
             ->paginate(20)->withQueryString();
 
-        return view('almacen.movimientos', compact('movimientos', 'tipo', 'esCoordinacion', 'buscar'));
+        return view('almacen.movimientos', compact('movimientos', 'tipo', 'esCoordinacion', 'buscar', 'periodo', 'fecha', 'inicio', 'fin', 'hoy', 'lunesSeleccionado', 'primerLunes', 'ultimoLunes'));
     }
 
     public function operacion(Request $request, Material $material, string $tipo): View

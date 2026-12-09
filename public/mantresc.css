@@ -797,6 +797,32 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
     text-align: start;
 }
 
+.warehouse-movements-table {
+    min-width: 64rem;
+    line-height: 1.45;
+}
+
+.warehouse-movements-table th {
+    background: var(--input-fill);
+    white-space: nowrap;
+}
+
+.warehouse-movements-table td {
+    vertical-align: top;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.warehouse-movements-table td:is(:first-child, :nth-child(3), :nth-child(4)) {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.warehouse-movements-table td:nth-child(2) { min-width: 9rem; }
+.warehouse-movements-table td:nth-child(5) { min-width: 11rem; }
+.warehouse-movements-table td:nth-child(8) { min-width: 10rem; }
+.warehouse-movements-table td small { display: block; color: var(--muted); }
+
 .workspace-content .button:disabled {
     cursor: not-allowed;
     opacity: .55;

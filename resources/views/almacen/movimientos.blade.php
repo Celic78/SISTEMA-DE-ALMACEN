@@ -5,6 +5,75 @@
 @section('content')
     <h1 class="mb-4 text-2xl font-bold">Entradas / Salidas</h1>
     @include('partials.alerts')
+    @php($rutaMovimientos = $esCoordinacion ? 'coordinacion.movimientos' : 'almacen.movimientos')
+    <section class="mb-4" aria-labelledby="reportes-movimientos">
+        <h2 id="reportes-movimientos" class="mb-2 text-xl font-bold">Reportes automáticos</h2>
+        <form id="filtro-periodo-almacen" method="GET" action="{{ route($rutaMovimientos) }}" class="flex flex-wrap items-end gap-2">
+            <label>Periodo
+                <select name="periodo" class="block rounded border p-2">
+                    @foreach (['dia' => 'Día', 'semana' => 'Semana (lunes a sábado)', 'mes' => 'Mes', 'anio' => 'Año'] as $clave => $etiqueta)
+                        <option value="{{ $clave }}" @selected($periodo === $clave)>{{ $etiqueta }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label data-periodos="dia" @if ($periodo !== 'dia') hidden @endif>Fecha de referencia
+                <input type="date" name="fecha" value="{{ $fecha->toDateString() }}" class="block rounded border p-2">
+            </label>
+            <label data-periodos="semana" @if ($periodo !== 'semana') hidden @endif>Semana
+                <select name="semana" class="block rounded border p-2">
+                    @for ($lunes = $ultimoLunes->copy(); $lunes >= $primerLunes; $lunes->subWeek())
+                        @php($sabado = $lunes->copy()->addDays(5))
+                        <option value="{{ $lunes->toDateString() }}" @selected($lunes->isSameDay($lunesSeleccionado))>
+                            {{ $lunes->format('Y-m') === $sabado->format('Y-m') ? $lunes->day : $lunes->locale('es')->isoFormat('D [de] MMMM [de] YYYY') }}
+                            al {{ $sabado->locale('es')->isoFormat('D [de] MMMM [de] YYYY') }}
+                        </option>
+                    @endfor
+                </select>
+            </label>
+            <label data-periodos="mes" @if ($periodo !== 'mes') hidden @endif>Mes
+                <select name="mes" class="block rounded border p-2">
+                    @foreach (range(1, 12) as $mes)
+                        <option value="{{ $mes }}" @selected($fecha->month === $mes)>{{ $hoy->copy()->startOfYear()->setMonth($mes)->locale('es')->isoFormat('MMMM') }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label data-periodos="mes anio" @if (! in_array($periodo, ['mes', 'anio'], true)) hidden @endif>Año
+                <input type="number" name="anio" min="{{ $hoy->year }}" max="9999" value="{{ max($hoy->year, $fecha->year) }}" class="block rounded border p-2">
+            </label>
+            <button class="button button-primary">Ver reporte</button>
+            @if ($periodo)
+                <a class="button button-secondary" href="{{ route($rutaMovimientos) }}">Ver movimientos de hoy</a>
+            @endif
+        </form>
+        @if ($periodo)
+            <p class="mt-2">{{ $inicio->format('d/m/Y') }} al {{ $fin->format('d/m/Y') }} · {{ $movimientos->total() }} movimientos</p>
+        @endif
+        @if ($periodo === 'mes')
+            <details class="mt-2">
+                <summary>Reportes semanales del mes</summary>
+                <ul>
+                    @for ($lunes = $inicio->copy()->startOfWeek(1); $lunes <= $fin; $lunes->addWeek())
+                        @php($sabado = $lunes->copy()->addDays(5))
+                        @if ($sabado >= $inicio)
+                            <li><a class="underline" href="{{ route($rutaMovimientos, ['periodo' => 'semana', 'fecha' => $lunes->toDateString()]) }}">{{ $lunes->format('d/m/Y') }} al {{ $sabado->format('d/m/Y') }}</a></li>
+                        @endif
+                    @endfor
+                </ul>
+            </details>
+        @endif
+    </section>
+    <script>
+        const filtroPeriodoAlmacen = document.getElementById('filtro-periodo-almacen');
+        const periodoAlmacen = filtroPeriodoAlmacen.elements.periodo;
+        const actualizarCamposPeriodo = () => {
+            filtroPeriodoAlmacen.querySelectorAll('[data-periodos]').forEach((campo) => {
+                campo.hidden = !campo.dataset.periodos.split(' ').includes(periodoAlmacen.value);
+                campo.querySelector('input, select').disabled = campo.hidden;
+            });
+        };
+        periodoAlmacen.addEventListener('change', actualizarCamposPeriodo);
+        actualizarCamposPeriodo();
+    </script>
     <div class="mb-4 flex flex-wrap gap-2">
         @if ($esCoordinacion)
             <a class="button button-primary" href="{{ route('coordinacion.inventario') }}">Inventario de materiales</a>
@@ -14,6 +83,8 @@
         @endif
     </div>
     <form method="GET" action="{{ route($esCoordinacion ? 'coordinacion.movimientos' : 'almacen.movimientos') }}" role="search" class="mb-4 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="periodo" value="{{ $periodo }}">
+        <input type="hidden" name="fecha" value="{{ $fecha->toDateString() }}">
         @include('almacen.buscar-material', ['textoBusqueda' => $buscar])
         <label>Tipo de movimiento
             <select name="tipo" class="block rounded border p-2">
@@ -32,12 +103,30 @@
         default => 'Todos los movimientos',
     } }}</h2>
     <div class="warehouse-table-wrap rounded-xl border border-slate-200 bg-white" role="region" aria-label="Historial de movimientos" tabindex="0">
-        <table class="warehouse-table">
-            <thead><tr><th scope="col">Fecha</th><th scope="col">Material</th><th scope="col">Tipo</th><th scope="col">Cantidad</th><th scope="col">Motivo</th><th scope="col">Prestado a</th><th scope="col">Registró</th><th scope="col">Devolución</th></tr></thead>
+        <table class="warehouse-table warehouse-movements-table">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Material</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Cantidad</th>
+                    <th scope="col">Motivo</th>
+                    <th scope="col">Encargado a</th>
+                    <th scope="col">Registró</th>
+                    <th scope="col">Devolución</th>
+                </tr>
+            </thead>
             <tbody>
                 @forelse ($movimientos as $movimiento)
                     <tr>
-                        <td>{{ $movimiento->fecha_movimiento?->format('d/m/Y H:i') }}</td>
+                        @php($fechaMovimiento = $movimiento->fecha_movimiento?->copy()->setTimezone('America/Mexico_City'))
+                        <td>
+                            @if ($periodo === 'mes' && $fechaMovimiento?->isMonday())
+                                <mark class="rounded px-1" style="background-color: #d4e9d8; color: #19382c;">{{ $fechaMovimiento->format('d/m/Y H:i') }}</mark>
+                            @else
+                                {{ $fechaMovimiento?->format('d/m/Y H:i') }}
+                            @endif
+                        </td>
                         <td>{{ $movimiento->material?->nombre_material }}</td>
                         <td>{{ match ($movimiento->clase_salida) {
                             'reposicion' => 'Reposición',
@@ -50,15 +139,17 @@
                         <td>{{ $movimiento->usuarioAlmacen?->name }}</td>
                         <td>
                             @if ($movimiento->devuelto_en)
-                                <p>Devuelto · {{ $movimiento->devuelto_en->format('d/m/Y H:i') }}</p>
+                                <p><strong>Sí devolvió</strong></p>
+                                <small>{{ $movimiento->devuelto_en->format('d/m/Y H:i') }}</small>
                                 @if ($movimiento->no_devuelto_en)
                                     <small>Marcado como no devuelto el {{ $movimiento->no_devuelto_en->format('d/m/Y H:i') }}</small>
                                 @endif
                             @elseif ($movimiento->clase_salida === 'prestamo')
                                 @if ($movimiento->no_devuelto_en)
-                                    <p>No devolvió · {{ $movimiento->no_devuelto_en->format('d/m/Y H:i') }}</p>
+                                    <p><strong>No devolvió</strong></p>
+                                    <small>{{ $movimiento->no_devuelto_en->format('d/m/Y H:i') }}</small>
                                 @else
-                                    <p>Pendiente</p>
+                                    <p>Pendiente de devolución</p>
                                 @endif
                                 @unless ($esCoordinacion)
                                     <details class="warehouse-return-menu">
