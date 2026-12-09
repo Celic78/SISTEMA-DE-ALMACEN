@@ -1,3 +1,4 @@
+<script>
 (() => {
     const form = document.querySelector('[data-report-wizard]');
     if (!form) return;
@@ -13,6 +14,7 @@
         previous.hidden = index === 0;
         const ultimoPaso = index === steps.length - 1;
         next.hidden = ultimoPaso;
+        next.disabled = ultimoPaso;
         submit.hidden = !ultimoPaso;
         submit.disabled = !ultimoPaso;
         if (focus) steps[index].querySelector('input, select, textarea')?.focus();
@@ -161,3 +163,4 @@
     }
 
 })();
+</script>

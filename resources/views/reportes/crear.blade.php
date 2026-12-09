@@ -80,7 +80,7 @@
             </div>
             <div class="actions">
                 <button type="button" class="button button-secondary" data-previous hidden>Atrás</button>
-                <button type="button" class="button button-primary" data-next hidden>Siguiente</button>
+                <button type="button" class="button button-primary" data-next disabled>Siguiente</button>
                 <button type="submit" class="button button-primary" hidden disabled>Enviar reporte</button>
             </div>
         </form>
@@ -88,5 +88,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('mantresc-reporte.js').'?v=8' }}" defer></script>
+    @include('reportes.formulario-script')
 @endpush
