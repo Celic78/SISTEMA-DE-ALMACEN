@@ -114,6 +114,13 @@ class OrdenTrabajo extends Model
             && $this->solicitud?->id_solicitud_padre === null;
     }
 
+    public function puedeCambiarTecnico(): bool
+    {
+        return $this->id_tecnico !== null
+            && in_array($this->estado, ['requiere_aprobacion', 'asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'], true)
+            && $this->solicitud?->id_solicitud_padre === null;
+    }
+
     public function puedeDesactivarse(): bool
     {
         return $this->fecha_inicio === null

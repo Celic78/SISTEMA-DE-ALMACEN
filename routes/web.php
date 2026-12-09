@@ -106,13 +106,14 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
         Route::delete('/coordinacion/espacios/{espacio}/bienes/{bien}', [BienEspacioController::class, 'destroy'])->name('coordinacion.bienes.destroy');
         Route::post('/coordinacion/personal', [AuthController::class, 'crearPersonal'])->name('coordinacion.personal.store');
         Route::get('/coordinacion', function (Request $request, CoordinacionService $servicio): View {
-            $estados = match ($request->query('estado')) {
+            $estados = match ($request->query('estado', 'pendientes')) {
+                'pendientes' => ['abierta'],
                 'nuevas' => ['abierta', 'requiere_aprobacion'],
                 'autorizaciones' => ['requiere_aprobacion'],
                 'desactivados' => ['cancelada'],
                 'proceso' => ['asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'],
                 'terminadas' => ['resuelta', 'cerrada', 'concluida', 'cancelada', 'cancelada_duplicada', 'rechazada'],
-                default => null,
+                default => ['abierta'],
             };
             $ordenes = OrdenTrabajo::with([
                 'solicitud.espacio', 'solicitud.prioridad', 'solicitud.solicitudesHijas.usuario:id,name', 'solicitud' => fn ($query) => $query->withCount('solicitudesHijas'),
@@ -175,7 +176,17 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     'principal.id_solicitud as principal_id', 'origen.id_solicitud', 'origen.descripcion_falla', 'orden_origen.id_orden',
                 ])->groupBy('principal_id');
 
-            return view('coordinacion.dashboard', compact('ordenes', 'tecnicos', 'prioridades', 'metricas', 'porPrioridad', 'porUbicacion', 'recurrentes', 'candidatosPorReporte', 'duplicadosPorPrincipal'));
+            $requisicionesPorOrden = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')
+                ->get()
+                ->map(function (BitacoraSistema $registro): array {
+                    $datos = json_decode((string) $registro->descripcion, true) ?? [];
+
+                    return ['datos' => $datos, 'fecha' => $registro->fecha];
+                })
+                ->filter(fn (array $requisicion): bool => $ordenes->getCollection()->pluck('id_orden')->contains((int) ($requisicion['datos']['id_orden'] ?? 0)))
+                ->groupBy(fn (array $requisicion): int => (int) $requisicion['datos']['id_orden']);
+
+            return view('coordinacion.dashboard', compact('ordenes', 'tecnicos', 'prioridades', 'metricas', 'porPrioridad', 'porUbicacion', 'recurrentes', 'candidatosPorReporte', 'duplicadosPorPrincipal', 'requisicionesPorOrden'));
         })->name('coordinacion.index');
 
         Route::patch('/coordinacion/ordenes/{orden}/costo', function (Request $request, OrdenTrabajo $orden): RedirectResponse {
@@ -410,7 +421,10 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
     Route::middleware('role:Tecnico')->group(function (): void {
         Route::get('/cuadrillas', [TecnicoController::class, 'misOrdenes'])->name('cuadrillas.index');
         Route::post('/tecnico/ordenes/{orden}/material', function (AgendaRecoleccionRequest $request, OrdenTrabajo $orden, TecnicoService $tecnicoService): RedirectResponse {
-            $porLista = $request->has('insumos');
+            $entrada = $request->all();
+            $entrada['insumos'] = array_values(array_filter($entrada['insumos'] ?? [], fn ($insumo): bool => filled($insumo['id_material'] ?? null)));
+            $request->merge($entrada);
+            $porLista = count($entrada['insumos']) > 0;
             $reglas = $porLista
                 ? [
                     'insumos' => ['required', 'array', 'min:1', 'max:15'],
@@ -419,20 +433,29 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     'insumos.*.cantidad' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999'],
                 ]
                 : [
-                    'id_material' => ['required', 'integer', 'exists:materiales,id_material'],
-                    'cantidad' => ['required', 'numeric', 'min:0.01', 'max:999999'],
+                    'id_material' => ['nullable', 'integer', 'exists:materiales,id_material'],
+                    'cantidad' => ['nullable', 'numeric', 'min:0.01', 'max:999999'],
                 ];
             $datos = $request->validate($reglas + [
                 'nota' => ['nullable', 'string', 'max:500'],
+                'material_especial' => ['nullable', 'string', 'max:255'],
+                'cantidad_especial' => ['nullable', 'numeric', 'min:0.01', 'max:999999'],
             ]);
             $recoleccion = $request->momento()->format('Y-m-d\TH:i');
 
-            $insumos = $porLista ? $datos['insumos'] : [['id_material' => $datos['id_material'], 'cantidad' => $datos['cantidad']]];
+            $insumos = $porLista ? $datos['insumos'] : (filled($datos['id_material'] ?? null)
+                ? [['id_material' => $datos['id_material'], 'cantidad' => $datos['cantidad']]]
+                : []);
             $cantidades = collect($insumos)->mapWithKeys(fn (array $insumo): array => [
                 (int) $insumo['id_material'] => round((float) $insumo['cantidad'], 2),
             ]);
+            $materialEspecial = trim((string) ($datos['material_especial'] ?? ''));
+            $cantidadEspecial = round((float) ($datos['cantidad_especial'] ?? 0), 2);
+            if ($cantidades->isEmpty() && ($materialEspecial === '' || $cantidadEspecial <= 0)) {
+                throw ValidationException::withMessages(['material_especial' => 'Selecciona un material o describe un material no listado con su cantidad.']);
+            }
 
-            DB::transaction(function () use ($datos, $cantidades, $porLista, $orden, $request, $tecnicoService, $recoleccion): void {
+            DB::transaction(function () use ($datos, $cantidades, $materialEspecial, $cantidadEspecial, $porLista, $orden, $request, $tecnicoService, $recoleccion): void {
                 $orden = OrdenTrabajo::whereKey($orden->getKey())->lockForUpdate()->firstOrFail();
                 abort_unless((int) $orden->id_tecnico === (int) $request->user()->getKey()
                     && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true), 403);
@@ -497,6 +520,25 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                         'fecha' => now(),
                     ]);
                 }
+
+                if ($materialEspecial !== '' && $cantidadEspecial > 0) {
+                    BitacoraSistema::create([
+                        'id_usuario' => $request->user()->getKey(),
+                        'accion' => 'REQUISICION_MATERIALES_ALMACEN',
+                        'descripcion' => json_encode([
+                            'id_orden' => $orden->getKey(),
+                            'reservada' => false,
+                            'fecha_estimada_recoleccion' => $recoleccion,
+                            'instrucciones' => $datos['nota'] ?? null,
+                            'insumos' => [[
+                                'id_material' => null,
+                                'nombre_solicitado' => $materialEspecial,
+                                'cantidad' => $cantidadEspecial,
+                            ]],
+                        ], JSON_THROW_ON_ERROR),
+                        'fecha' => now(),
+                    ]);
+                }
             });
 
             return redirect()->route('cuadrillas.index', ['estado' => 'proceso'])->with('status', 'Solicitud enviada a Almacén.');
@@ -543,15 +585,21 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                         && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera', 'en_pruebas'], true), 409);
                     if ($detalle['reservada'] ?? false) {
                         foreach ($detalle['insumos'] as $insumo) {
+                            if (blank($insumo['id_material'] ?? null)) {
+                                continue;
+                            }
                             $existencia = Existencia::where('id_material', $insumo['id_material'])->lockForUpdate()->firstOrFail();
                             abort_unless((float) $existencia->cantidad_reservada >= (float) $insumo['cantidad'], 409);
                             $existencia->decrement('cantidad_reservada', $insumo['cantidad']);
                         }
                     }
-                    $servicio->despacharMateriales($orden, $request->user(), $detalle['insumos']);
-                    $detalle['estado_requisicion'] = 'entregada';
+                    $itemsCatalogo = collect($detalle['insumos'] ?? [])->filter(fn (array $insumo): bool => filled($insumo['id_material'] ?? null))->values()->all();
+                    if ($itemsCatalogo !== []) {
+                        $servicio->despacharMateriales($orden, $request->user(), $itemsCatalogo);
+                    }
+                    $detalle['estado_requisicion'] = 'aprobada';
                     $detalle['entrega'] = $datos['entrega'];
-                    $detalle['fecha_entrega'] = now()->toDateTimeString();
+                    $detalle['fecha_aprobacion'] = now()->toDateTimeString();
                     $detalle['id_almacenista'] = $request->user()->getKey();
                     $detalle['id_tecnico_responsable_entrega'] = $orden->id_tecnico;
                     $actual->update(['descripcion' => json_encode($detalle, JSON_THROW_ON_ERROR)]);
@@ -560,8 +608,21 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                 throw ValidationException::withMessages(['entrega' => $exception->getMessage()]);
             }
 
-            return back()->with('status', 'Entrega registrada.');
+            return back()->with('status', 'Solicitud aprobada y salida registrada.');
         })->name('almacen.requisiciones.despacho');
+        Route::post('/almacen/requisiciones/{registro}/recoleccion/{estado}', function (Request $request, BitacoraSistema $registro, string $estado): RedirectResponse {
+            abort_unless(in_array($estado, ['recogida', 'no_recogida'], true), 404);
+            DB::transaction(function () use ($registro, $estado): void {
+                $actual = BitacoraSistema::whereKey($registro->getKey())->lockForUpdate()->firstOrFail();
+                $detalle = json_decode($actual->descripcion, true, flags: JSON_THROW_ON_ERROR);
+                abort_unless($actual->accion === 'REQUISICION_MATERIALES_ALMACEN' && ($detalle['estado_requisicion'] ?? null) === 'aprobada', 409);
+                $detalle['estado_requisicion'] = $estado;
+                $detalle['fecha_recoleccion'] = now()->toDateTimeString();
+                $actual->update(['descripcion' => json_encode($detalle, JSON_THROW_ON_ERROR)]);
+            });
+
+            return back()->with('status', $estado === 'recogida' ? 'Material marcado como recogido.' : 'Material marcado como no recogido.');
+        })->name('almacen.requisiciones.recoleccion');
         Route::post('/almacen/requisiciones/{registro}/devolucion', function (Request $request, BitacoraSistema $registro, AlmacenService $servicio): RedirectResponse {
             $datos = $request->validate([
                 'cantidad' => ['required', 'numeric', 'min:0', 'max:999999'],
@@ -571,7 +632,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                 $actual = BitacoraSistema::whereKey($registro->getKey())->lockForUpdate()->firstOrFail();
                 $detalle = json_decode($actual->descripcion, true, flags: JSON_THROW_ON_ERROR);
                 abort_unless($actual->accion === 'REQUISICION_MATERIALES_ALMACEN'
-                    && ($detalle['estado_requisicion'] ?? null) === 'entregada'
+                    && in_array($detalle['estado_requisicion'] ?? null, ['aprobada', 'recogida', 'no_recogida'], true)
                     && count($detalle['insumos'] ?? []) === 1, 409);
                 $insumo = $detalle['insumos'][0];
                 $devuelto = round((float) $datos['cantidad'], 2);
@@ -602,6 +663,9 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                 abort_unless($actual->accion === 'REQUISICION_MATERIALES_ALMACEN' && ($detalle['estado_requisicion'] ?? 'pendiente') === 'pendiente', 409);
                 if ($detalle['reservada'] ?? false) {
                     foreach ($detalle['insumos'] as $insumo) {
+                        if (blank($insumo['id_material'] ?? null)) {
+                            continue;
+                        }
                         $existencia = Existencia::where('id_material', $insumo['id_material'])->lockForUpdate()->firstOrFail();
                         abort_unless((float) $existencia->cantidad_reservada >= (float) $insumo['cantidad'], 409);
                         $existencia->decrement('cantidad_reservada', $insumo['cantidad']);

@@ -176,7 +176,6 @@ class AlmacenController extends Controller
         return back()->with('status', 'Entrada registrada.');
     }
 
-
     public function salida(Request $request, Material $material): RedirectResponse
     {
         $datos = $request->validate([
@@ -250,11 +249,14 @@ class AlmacenController extends Controller
                     'instrucciones' => $detalles['instrucciones'] ?? null,
                     'motivo_cancelacion' => $detalles['motivo_cancelacion'] ?? null,
                     'entrega' => $detalles['entrega'] ?? null,
-                    'fecha_entrega' => $detalles['fecha_entrega'] ?? null,
+                    'fecha_entrega' => $detalles['fecha_entrega'] ?? $detalles['fecha_aprobacion'] ?? null,
                     'devolucion' => $detalles['devolucion'] ?? null,
                     'cantidad_devuelta' => $detalles['cantidad_devuelta'] ?? null,
                     'fecha_devolucion' => $detalles['fecha_devolucion'] ?? null,
                     'estado' => $detalles['estado_requisicion'] ?? 'pendiente',
+                    'fecha_aprobacion' => $detalles['fecha_aprobacion'] ?? null,
+                    'fecha_recoleccion' => $detalles['fecha_recoleccion'] ?? null,
+                    'materiales_especiales' => collect($detalles['insumos'] ?? [])->filter(fn (array $insumo): bool => blank($insumo['id_material'] ?? null))->values()->all(),
                 ];
             });
 

@@ -376,7 +376,7 @@ class CoordinacionService
 
             abort_unless((int) $actual->id_tecnico === $idAnterior, 409);
             $actual->setRelation('tecnico', $tecnicos->get($idAnterior));
-            abort_unless($actual->necesitaReasignacion(), 409);
+            abort_unless($actual->puedeCambiarTecnico(), 409);
 
             $tecnico = $tecnicos->get($idTecnico);
             if ($tecnico?->estado_registro !== 'aprobado' || $tecnico->email_tipo !== 'tecnico' || ! $tecnico->hasRol('Tecnico')) {

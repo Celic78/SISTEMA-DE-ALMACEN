@@ -33,8 +33,8 @@
             </div>
     </details>
     <nav class="mb-5 flex flex-wrap gap-2" aria-label="Estado de las órdenes">
-        @foreach (['todas' => 'Todas', 'nuevas' => 'Nuevas', 'proceso' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'autorizaciones' => 'Autorizaciones', 'desactivados' => 'Desactivados'] as $filtro => $etiqueta)
-            <a class="button button-secondary" href="{{ route('coordinacion.index', ['estado' => $filtro]) }}" @if (request('estado', 'todas') === $filtro) aria-current="page" @endif>{{ $etiqueta }}</a>
+        @foreach (['pendientes' => 'Pendientes', 'proceso' => 'En proceso', 'terminadas' => 'Terminadas', 'duplicados' => 'Posibles duplicados', 'autorizaciones' => 'Autorizaciones', 'desactivados' => 'Desactivados'] as $filtro => $etiqueta)
+            <a class="button button-secondary" href="{{ route('coordinacion.index', ['estado' => $filtro]) }}" @if (request('estado', 'pendientes') === $filtro) aria-current="page" @endif>{{ $etiqueta }}</a>
         @endforeach
     </nav>
     <div class="grid gap-4" data-live-panel>
@@ -96,7 +96,16 @@
                         </form>
                     </details>
                 @endif
-                @if ($orden->necesitaReasignacion())
+                @foreach ($requisicionesPorOrden->get($orden->getKey(), collect()) as $requisicion)
+                    @php
+                        $datosMaterial = $requisicion['datos'];
+                    @endphp
+                    <p class="mt-2"><strong>Solicitud de material:</strong>
+                        {{ collect($datosMaterial['insumos'] ?? [])->map(fn (array $insumo): string => $insumo['nombre'] ?? $insumo['nombre_solicitado'] ?? 'Material')->join(', ') }}
+                        · Estado: {{ str_replace('_', ' ', $datosMaterial['estado_requisicion'] ?? 'pendiente') }}
+                    </p>
+                @endforeach
+                @if ($orden->puedeCambiarTecnico())
                     <section class="my-3 rounded-lg border border-slate-200 p-3">
                         <h3 class="font-bold">Técnico responsable desactivado</h3>
                         @if ($tecnicos->isNotEmpty())

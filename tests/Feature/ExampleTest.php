@@ -187,7 +187,6 @@ class ExampleTest extends TestCase
             ->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 0);
     }
 
-
     public function test_warehouse_categories_offer_inventory_actions_and_private_profile(): void
     {
         $this->seed(InventarioDemoSeeder::class);
@@ -616,7 +615,6 @@ class ExampleTest extends TestCase
         $this->assertSame('E02-A04-SIL-01', $bien->refresh()->numero_serie);
     }
 
-
     public function test_each_person_can_submit_three_reports_per_mexico_city_day(): void
     {
         $ahora = now('America/Mexico_City')->setDate(2026, 12, 7)->setTime(16, 0);
@@ -750,7 +748,6 @@ class ExampleTest extends TestCase
             'evidencia' => UploadedFile::fake()->create('evidencia.jpg', 10, 'image/jpeg'),
         ])->assertSessionHasErrors('id_espacio');
     }
-
 
     public function test_clara_is_the_only_account_allowed_to_coordinate(): void
     {
@@ -963,7 +960,7 @@ class ExampleTest extends TestCase
             'monto_extra' => '25.75',
             'estado' => 'requiere_aprobacion',
         ]);
-        $this->get(route('coordinacion.index'))->assertOk()
+        $this->get(route('coordinacion.index', ['estado' => 'autorizaciones']))->assertOk()
             ->assertSee('Costo adicional: $25.75')->assertSee('Costo estimado total: $25.75');
         $this->actingAs($tecnico)->get(route('cuadrillas.index'))->assertOk()->assertSee('Apoyo externo del plantel');
     }
@@ -1093,7 +1090,7 @@ class ExampleTest extends TestCase
 
         config(['almacen.dias_inhabiles' => ['2026-12-08']]);
         $preaviso = route('coordinacion.ordenes.preaviso', $orden);
-        $this->actingAs($coordinadora)->get(route('coordinacion.index'))->assertOk()
+        $this->actingAs($coordinadora)->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
             ->assertSee('data-recoleccion-calendario', false)->assertSee('2026-12-08');
         foreach (['2026-12-03', '2026-12-05', '2026-12-06', '2026-12-08'] as $diaInvalido) {
             $this->post($preaviso, [
@@ -1198,7 +1195,7 @@ class ExampleTest extends TestCase
         $reasignar = route('coordinacion.ordenes.reasignar', $orden);
         $inicio = $orden->fecha_inicio;
         $this->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertForbidden();
-        $this->actingAs($coordinadora)->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertConflict();
+        $this->actingAs($coordinadora)->patch($reasignar, ['id_tecnico' => $reemplazo->id])->assertSessionHasNoErrors()->assertRedirect();
         $this->patch(route('coordinacion.cuentas.estado', $tecnico), ['estado' => 'desactivado'])->assertSessionHasNoErrors();
 
         $this->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
@@ -1233,7 +1230,7 @@ class ExampleTest extends TestCase
         $this->get(route('almacen.movimientos', ['tipo' => 'salida']))->assertOk()
             ->assertSee('Cable de prueba')->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 1
                 && $movimientos->first()->tipo_movimiento === 'salida');
-        $this->actingAs($coordinadora)->get(route('coordinacion.index'))->assertOk()
+        $this->actingAs($coordinadora)->get(route('coordinacion.index', ['estado' => 'proceso']))->assertOk()
             ->assertSee('Cable de prueba · 3.00 metro');
     }
 
