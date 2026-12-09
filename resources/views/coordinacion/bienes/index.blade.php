@@ -2,22 +2,7 @@
 
 @section('title', 'Inventario del espacio')
 
-@push('styles')
-    <style>
-        .warehouse-table.space-register { width: auto; min-width: 0; max-width: 100%; }
-        .space-register :is(th, td) {
-            padding: .35rem .5rem;
-            border-inline-end: 1px solid var(--line);
-            vertical-align: top;
-        }
-        .space-register :is(th, td):nth-child(4) { max-width: 13rem; }
-        .space-register :is(th, td):nth-child(6) { max-width: 16rem; }
-        .space-register :is(th, td):last-child { max-width: 12rem; }
-        .space-register .button { padding: .35rem .5rem; font-size: .875rem; }
-        .space-register thead th { background: var(--sidebar); color: var(--sidebar-text); }
-        .space-register tbody tr:nth-child(even) { background: var(--input-fill); }
-    </style>
-@endpush
+@include('coordinacion.tabla-compacta-estilos')
 
 @section('content')
     <a class="underline" href="{{ route('coordinacion.ubicaciones') }}">Volver a Edificios y espacios</a>
@@ -64,7 +49,7 @@
         @endif
     </form>
 
-    <div class="warehouse-table-wrap rounded-xl border border-slate-200 bg-white" role="region" aria-label="Inventario del espacio" tabindex="0">
+    <div class="warehouse-table-wrap compact-register rounded-xl border border-slate-200 bg-white" role="region" aria-label="Inventario del espacio" tabindex="0">
         <table class="warehouse-table space-register">
             <thead>
                 <tr>
