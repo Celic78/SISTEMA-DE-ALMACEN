@@ -16,9 +16,9 @@ class UbicacionController extends Controller
     public function index(): View
     {
         $plantel = Plantel::where('nombre', Plantel::PRINCIPAL)->first();
-        $edificios = $plantel?->edificios()->with(['espacios' => fn ($espacios) => $espacios->withCount('bienes')])->orderBy('nombre')->get() ?? collect();
+        $edificios = $plantel?->edificios()->with(['espacios' => fn ($espacios) => $espacios->withCount(['bienes' => fn ($bienes) => $bienes->where('estado', '!=', 'baja')])])->orderBy('nombre')->get() ?? collect();
 
-        return view('coordinacion.ubicaciones', compact('edificios'));
+        return view('coordinacion.ubicaciones', ['edificios' => $edificios, 'edificiosActivos' => $edificios->whereNull('baja_en')]);
     }
 
     public function guardarEdificio(Request $request): RedirectResponse
@@ -34,6 +34,18 @@ class UbicacionController extends Controller
         return redirect()->route('coordinacion.ubicaciones')->with('status', 'Edificio agregado.');
     }
 
+    public function darDeBajaEdificio(Request $request, Edificio $edificio): RedirectResponse
+    {
+        $edificio->loadMissing('plantel');
+        abort_unless($edificio->plantel?->nombre === Plantel::PRINCIPAL, 404);
+        $request->validate(['confirmar_baja' => ['accepted']], ['confirmar_baja.accepted' => 'Marca la casilla para confirmar la baja.']);
+
+        Edificio::whereKey($edificio->getKey())->whereNull('baja_en')->update(['baja_en' => now()]);
+
+        return redirect()->route('coordinacion.ubicaciones')->with('status', 'Edificio dado de baja.');
+    }
+
+
     public function guardarEspacio(Request $request): RedirectResponse
     {
         $datos = $request->validate([
@@ -44,10 +56,11 @@ class UbicacionController extends Controller
         ]);
 
         $edificio = Edificio::whereHas('plantel', fn ($query) => $query->where('nombre', Plantel::PRINCIPAL))
+            ->whereNull('baja_en')
             ->find($datos['id_edificio']);
 
         if (! $edificio) {
-            throw ValidationException::withMessages(['id_edificio' => 'Selecciona un edificio del plantel.']);
+            throw ValidationException::withMessages(['id_edificio' => 'Selecciona un edificio activo del plantel.']);
         }
 
         $espacio = $edificio->espacios()->firstOrCreate(['nombre_espacio' => $datos['nombre_espacio']], [

@@ -52,6 +52,7 @@ class SolicitudService
     public function obtenerEspaciosPorEdificio(int $idEdificio): Collection
     {
         return Espacio::where('id_edificio', $idEdificio)
+            ->whereHas('edificio', fn ($edificio) => $edificio->whereNull('baja_en'))
             ->orderBy('tipo_espacio')
             ->orderBy('nombre_espacio')
             ->get();
@@ -66,6 +67,7 @@ class SolicitudService
     {
         $pertenece = Espacio::where('id_espacio', $idEspacio)
             ->where('id_edificio', $idEdificio)
+            ->whereHas('edificio', fn ($edificio) => $edificio->whereNull('baja_en'))
             ->exists();
 
         if (! $pertenece) {
@@ -154,7 +156,11 @@ class SolicitudService
 
         return DB::transaction(function () use ($datos, $usuario, $idEspacio, $idCategoria, $idPrioridad, $evidenciaUrl, $ubicacionLibre, $huella, $limitarReportesDiarios): Solicitud {
             if ($idEspacio > 0) {
-                Espacio::whereKey($idEspacio)->lockForUpdate()->firstOrFail();
+                $espacio = Espacio::whereKey($idEspacio)->lockForUpdate()->firstOrFail();
+                $edificio = $espacio->edificio()->lockForUpdate()->firstOrFail();
+                if ($edificio->baja_en !== null) {
+                    throw new BusinessRuleException('El edificio está dado de baja. Selecciona otra ubicación.');
+                }
             }
 
             if ($huella !== null || $limitarReportesDiarios) {
@@ -245,7 +251,7 @@ class SolicitudService
      */
     public function obtenerEdificiosConEspacios(?int $idPlantel = null): Collection
     {
-        $query = Edificio::with(['espacios' => function ($q) {
+        $query = Edificio::whereNull('baja_en')->with(['espacios' => function ($q) {
             $q->orderBy('nombre_espacio');
         }]);
 

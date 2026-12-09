@@ -91,11 +91,13 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
         Route::get('/coordinacion/movimientos', [AlmacenController::class, 'movimientos'])->name('coordinacion.movimientos');
         Route::get('/coordinacion/ubicaciones', [UbicacionController::class, 'index'])->name('coordinacion.ubicaciones');
         Route::post('/coordinacion/ubicaciones/edificios', [UbicacionController::class, 'guardarEdificio'])->name('coordinacion.ubicaciones.edificios');
+        Route::delete('/coordinacion/ubicaciones/edificios/{edificio}', [UbicacionController::class, 'darDeBajaEdificio'])->name('coordinacion.ubicaciones.edificios.baja');
         Route::post('/coordinacion/ubicaciones/espacios', [UbicacionController::class, 'guardarEspacio'])->name('coordinacion.ubicaciones.espacios');
         Route::get('/coordinacion/espacios/{espacio}/bienes', [BienEspacioController::class, 'index'])->name('coordinacion.bienes.index');
         Route::post('/coordinacion/espacios/{espacio}/bienes', [BienEspacioController::class, 'store'])->name('coordinacion.bienes.store');
         Route::get('/coordinacion/espacios/{espacio}/bienes/{bien}/editar', [BienEspacioController::class, 'edit'])->name('coordinacion.bienes.edit');
         Route::patch('/coordinacion/espacios/{espacio}/bienes/{bien}', [BienEspacioController::class, 'update'])->name('coordinacion.bienes.update');
+        Route::delete('/coordinacion/espacios/{espacio}/bienes/{bien}', [BienEspacioController::class, 'destroy'])->name('coordinacion.bienes.destroy');
         Route::post('/coordinacion/personal', [AuthController::class, 'crearPersonal'])->name('coordinacion.personal.store');
         Route::get('/coordinacion', function (Request $request, CoordinacionService $servicio): View {
             $estados = match ($request->query('estado')) {
@@ -346,6 +348,12 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
             }
 
             $rolDirectorio = $request->query('rol_directorio');
+            if ($rolDirectorio === null) {
+                $primerRol = Rol::whereHas('users')->orderBy('nombre_rol')->orderBy('id_rol')->value('id_rol');
+                $rolDirectorio = $primerRol === null
+                    ? ($rolesDirectorio->has('sin-rol') ? 'sin-rol' : null)
+                    : (string) $primerRol;
+            }
             $cuentas = null;
             if (is_string($rolDirectorio) && $rolesDirectorio->has($rolDirectorio)) {
                 $consulta = $rolDirectorio === 'sin-rol'

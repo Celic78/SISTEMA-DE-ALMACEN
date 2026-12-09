@@ -61,25 +61,40 @@
                 'parametrosDirectorio' => ['rol_directorio' => $rolDirectorio],
                 'anclaDirectorio' => '#directorio-cuentas',
             ])
-            <div class="grid gap-4 sm:grid-cols-2">
-                @forelse ($cuentas as $cuenta)
-                    <article class="rounded-xl border border-slate-200 bg-white p-4">
-                        <h4 class="font-bold">{{ $cuenta->name }}</h4>
-                        <p class="break-words">{{ $cuenta->email }}</p>
-                        <p>{{ $cuenta->roles->pluck('nombre_rol')->join(', ') ?: ucfirst($cuenta->email_tipo ?? 'Sin rol') }}</p>
-                        <p class="font-semibold">{{ match ($cuenta->estado_registro) {
-                            'aprobado' => 'Cuenta activa',
-                            'desactivado' => 'Cuenta desactivada',
-                            'pendiente' => 'Solicitud pendiente',
-                            'rechazado' => 'Solicitud rechazada',
-                            default => 'Estado sin definir',
-                        } }}</p>
-                        @include('coordinacion.estado-cuenta', ['cuenta' => $cuenta])
-                    </article>
-                @empty
-                    <p>{{ $buscar === '' ? 'No hay cuentas registradas.' : 'No hay cuentas que coincidan con la búsqueda.' }}</p>
-                @endforelse
-            </div>
+            @if ($cuentas->isNotEmpty())
+                <div class="warehouse-table-wrap mb-4 rounded-xl border border-slate-200 bg-white" role="region" aria-label="Perfiles del rol seleccionado" tabindex="0">
+                    <table class="warehouse-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nombre</th>
+                                <th scope="col">Correo institucional</th>
+                                <th scope="col">Roles</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($cuentas as $cuenta)
+                                <tr>
+                                    <th scope="row">{{ $cuenta->name }}</th>
+                                    <td>{{ $cuenta->email }}</td>
+                                    <td>{{ $cuenta->roles->pluck('nombre_rol')->join(', ') ?: ucfirst($cuenta->email_tipo ?? 'Sin rol') }}</td>
+                                    <td>{{ match ($cuenta->estado_registro) {
+                                        'aprobado' => 'Cuenta activa',
+                                        'desactivado' => 'Cuenta desactivada',
+                                        'pendiente' => 'Solicitud pendiente',
+                                        'rechazado' => 'Solicitud rechazada',
+                                        default => 'Estado sin definir',
+                                    } }}</td>
+                                    <td>@include('coordinacion.estado-cuenta', ['cuenta' => $cuenta])</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p>{{ $buscar === '' ? 'No hay cuentas registradas.' : 'No hay cuentas que coincidan con la búsqueda.' }}</p>
+            @endif
             {{ $cuentas->fragment('directorio-cuentas')->links() }}
         @elseif ($rolesDirectorio->isNotEmpty())
             <p>Selecciona un rol para ver sus cuentas.</p>

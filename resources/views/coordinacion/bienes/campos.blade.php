@@ -1,9 +1,9 @@
 <div class="grid gap-3 sm:grid-cols-2">
     <p class="sm:col-span-2">
         @if ($bien->exists)
-            Código de inventario <strong>{{ $bien->codigo_inventario }}</strong>
+            Número de serie institucional <strong>{{ $bien->numero_serie }}</strong>
         @else
-            El código de inventario se asigna automáticamente al guardar.
+            El número de serie institucional se asigna automáticamente al guardar.
         @endif
     </p>
     <label class="grid gap-1">Nombre del bien
@@ -18,6 +18,7 @@
     <label class="grid gap-1">Estado
         <select class="rounded border p-2" name="estado" required>
             @foreach (\App\Models\BienEspacio::ESTADOS as $valor => $etiqueta)
+                @continue($valor === 'baja' && $bien->estado !== 'baja')
                 <option value="{{ $valor }}" @selected(old('estado', $bien->estado) === $valor)>{{ $etiqueta }}</option>
             @endforeach
         </select>
@@ -28,8 +29,8 @@
     <label class="grid gap-1">Modelo (opcional)
         <input class="rounded border p-2" name="modelo" maxlength="80" value="{{ old('modelo', $bien->modelo) }}">
     </label>
-    <label class="grid gap-1">Número de serie (opcional)
-        <input class="rounded border p-2" name="numero_serie" maxlength="80" value="{{ old('numero_serie', $bien->numero_serie) }}">
+    <label class="grid gap-1">Serie del fabricante (opcional)
+        <input class="rounded border p-2" name="serie_fabricante" maxlength="80" value="{{ old('serie_fabricante', $bien->serie_fabricante) }}">
     </label>
     <label class="grid gap-1 sm:col-span-2">Observaciones (opcional)
         <textarea class="rounded border p-2" name="observaciones" rows="3" maxlength="1500">{{ old('observaciones', $bien->observaciones) }}</textarea>

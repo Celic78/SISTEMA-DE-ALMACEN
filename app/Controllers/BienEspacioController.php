@@ -33,16 +33,20 @@ class BienEspacioController extends Controller
                         ->orWhereLike('codigo_inventario_anterior', $patron)
                         ->orWhereLike('tipo', $patron)
                         ->orWhereLike('numero_serie', $patron)
+                        ->orWhereLike('serie_fabricante', $patron)
                         ->orWhereLike('ubicacion_interna', $patron);
                 });
             })
-            ->when($estado !== '', fn ($consulta) => $consulta->where('estado', $estado))
+            ->when($estado !== '',
+                fn ($consulta) => $consulta->where('estado', $estado),
+                fn ($consulta) => $consulta->where('estado', '!=', 'baja'))
             ->orderBy('nombre')->orderBy('codigo_inventario')->orderBy('id')
-            ->paginate(20)->withQueryString();
+            ->get();
         $bien = new BienEspacio(['estado' => 'bueno']);
 
         return view('coordinacion.bienes.index', compact('espacio', 'bienes', 'bien', 'buscar', 'estado'));
     }
+
 
     public function store(Request $request, Espacio $espacio, CodigoBienEspacio $codigos): RedirectResponse
     {
@@ -51,9 +55,12 @@ class BienEspacioController extends Controller
 
         try {
             DB::transaction(function () use ($espacio, $datos, $codigos): void {
-                $espacio->edificio()->lockForUpdate()->firstOrFail();
+                $edificio = $espacio->edificio()->lockForUpdate()->firstOrFail();
+                abort_if($edificio->baja_en !== null, 404);
+                $serie = $codigos->siguiente($espacio, $datos['nombre']);
                 $espacio->bienes()->create($datos + [
-                    'codigo_inventario' => $codigos->siguiente($espacio, $datos['nombre']),
+                    'codigo_inventario' => $serie,
+                    'numero_serie' => $serie,
                 ]);
             }, 3);
         } catch (UniqueConstraintViolationException) {
@@ -75,10 +82,21 @@ class BienEspacioController extends Controller
     {
         $this->validarPlantel($espacio);
         abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
-        $bien->update($this->validarBien($request));
+        $bien->update($this->validarBien($request, $bien));
 
         return redirect()->route('coordinacion.bienes.index', $espacio)->with('status', 'Ficha del bien actualizada.');
     }
+
+    public function destroy(Request $request, Espacio $espacio, BienEspacio $bien): RedirectResponse
+    {
+        $this->validarPlantel($espacio);
+        abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
+        $request->validate(['confirmar_baja' => ['accepted']], ['confirmar_baja.accepted' => 'Marca la casilla para confirmar la baja.']);
+        $bien->update(['estado' => 'baja']);
+
+        return redirect()->route('coordinacion.bienes.index', $espacio)->with('status', 'Artículo dado de baja del inventario.');
+    }
+
 
     private function validarPlantel(Espacio $espacio): void
     {
@@ -86,16 +104,18 @@ class BienEspacioController extends Controller
         abort_unless($espacio->edificio?->plantel?->nombre === Plantel::PRINCIPAL, 404);
     }
 
-    private function validarBien(Request $request): array
+    private function validarBien(Request $request, ?BienEspacio $bien = null): array
     {
+        $estados = $bien?->estado === 'baja' ? BienEspacio::ESTADOS : array_diff_key(BienEspacio::ESTADOS, ['baja' => true]);
+
         return $request->validate([
             'nombre' => ['required', 'string', 'max:120'],
             'tipo' => ['required', 'string', 'max:80'],
             'ubicacion_interna' => ['required', 'string', 'max:150'],
             'marca' => ['nullable', 'string', 'max:80'],
             'modelo' => ['nullable', 'string', 'max:80'],
-            'numero_serie' => ['nullable', 'string', 'max:80'],
-            'estado' => ['required', Rule::in(array_keys(BienEspacio::ESTADOS))],
+            'serie_fabricante' => ['nullable', 'string', 'max:80'],
+            'estado' => ['required', Rule::in(array_keys($estados))],
             'observaciones' => ['nullable', 'string', 'max:1500'],
         ]);
     }

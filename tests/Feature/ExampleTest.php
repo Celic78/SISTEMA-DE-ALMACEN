@@ -460,7 +460,7 @@ class ExampleTest extends TestCase
             'ubicacion_interna' => 'Junto a la pared norte',
             'marca' => 'Marca de ejemplo',
             'modelo' => 'Mesa 01',
-            'numero_serie' => 'SER-123',
+            'serie_fabricante' => 'SER-123',
             'estado' => 'bueno',
             'observaciones' => 'Cubierta de madera.',
         ];
@@ -469,30 +469,48 @@ class ExampleTest extends TestCase
         $this->post($alta, $datos)->assertForbidden();
         $this->actingAs($coordinadora)->post($alta, $datos)->assertRedirect($lista)->assertSessionHasNoErrors();
         $bien = $espacio->bienes()->sole();
-        $this->assertSame('E01-A01-MES-01', $bien->codigo_inventario);
+        $this->assertSame('E01-A01-MES-01', $bien->numero_serie);
         $this->get($lista)->assertOk()->assertSee('Mesa de trabajo')->assertSee('Junto a la pared norte')
-            ->assertSee('SER-123')->assertSee('Cubierta de madera.');
+            ->assertDontSee('<th scope="col">Serie del fabricante</th>', false)->assertDontSee('SER-123')->assertSee('Cubierta de madera.');
         $this->post($alta, $datos)->assertRedirect($lista)->assertSessionHasNoErrors();
         $this->assertTrue($espacio->bienes()->where('codigo_inventario', 'E01-A01-MES-02')->exists());
         $this->post(route('coordinacion.bienes.store', $otroEspacio), $datos)->assertSessionHasNoErrors();
         $this->assertSame('E01-A02-MES-01', $otroEspacio->bienes()->sole()->codigo_inventario);
+        $tabla = $this->get($lista)->assertOk()
+            ->assertSeeInOrder(['N.º de serie institucional', 'Nombre del artículo', 'Estado'])
+            ->assertSee('E01-A01-MES-01')->assertSee('E01-A01-MES-02')->assertDontSee('E01-A02-MES-01');
+        $this->assertSame(1, substr_count($tabla->getContent(), '<table'));
         $this->get(route('coordinacion.bienes.edit', [$otroEspacio, $bien]))->assertNotFound();
+        $eliminar = route('coordinacion.bienes.destroy', [$espacio, $bien]);
+        $this->actingAs($alumna)->delete($eliminar)->assertForbidden();
+        $this->actingAs($coordinadora)
+            ->delete(route('coordinacion.bienes.destroy', [$otroEspacio, $bien]))->assertNotFound();
+        $this->get($lista)->assertOk()->assertSee('Eliminar artículo');
+        $this->delete($eliminar)->assertSessionHasErrors('confirmar_baja');
+        $this->assertSame('bueno', $bien->refresh()->estado);
         $this->patch(route('coordinacion.bienes.update', [$espacio, $bien]), array_replace($datos, ['estado' => 'baja']))
-            ->assertRedirect($lista)->assertSessionHasNoErrors();
-        $this->get($lista)->assertOk()->assertSee('Dado de baja');
+            ->assertSessionHasErrors('estado');
+        $this->delete($eliminar, ['confirmar_baja' => '1'])->assertRedirect($lista)->assertSessionHasNoErrors();
+        $this->assertSame('baja', $bien->refresh()->estado);
+        $this->get($lista)->assertOk()->assertDontSee($bien->numero_serie);
         $this->get($lista.'?buscar=E01-A01-MES-01&estado=baja')->assertOk()
             ->assertSee('E01-A01-MES-01')->assertDontSee('E01-A01-MES-02');
         $this->get($lista.'?buscar=SER-123&estado=bueno')->assertOk()
             ->assertSee('E01-A01-MES-02')->assertDontSee('E01-A01-MES-01');
 
         $anterior = $espacio->bienes()->create(array_replace($datos, [
+            'serie_fabricante' => null,
+            'numero_serie' => 'SER-123',
             'codigo_inventario' => 'DEMO-E001-A001-SIL-04',
             'nombre' => 'Silla docente',
         ]));
         $migracion = require database_path('migrations/2026_12_08_000002_renumerar_bienes_espacio.php');
         $migracion->up();
         $this->assertSame('E01-A01-SIL-04', $anterior->refresh()->codigo_inventario);
-        $this->assertSame('SER-123', $anterior->numero_serie);
+        $migracionSeries = require database_path('migrations/2026_12_08_000003_asignar_series_institucionales_a_bienes.php');
+        $migracionSeries->up();
+        $this->assertSame('E01-A01-SIL-04', $anterior->refresh()->numero_serie);
+        $this->assertSame('SER-123', $anterior->serie_fabricante);
         $this->get($lista.'?buscar=DEMO-E001-A001-SIL-04')->assertOk()->assertSee('E01-A01-SIL-04');
     }
 
@@ -601,6 +619,36 @@ class ExampleTest extends TestCase
             ->assertSee('Edificio 6 · Laboratorio 1');
     }
 
+    public function test_coordinator_can_retire_a_building_only_after_confirmation(): void
+    {
+        $this->seed();
+        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
+        $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
+        $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
+        $espacio = $edificio->espacios()->firstOrFail();
+        $url = route('coordinacion.ubicaciones.edificios.baja', $edificio);
+
+        $this->actingAs($alumna)->delete($url, ['confirmar_baja' => '1'])->assertForbidden();
+        $this->actingAs($coordinadora)->delete($url)->assertSessionHasErrors('confirmar_baja');
+        $this->assertNull($edificio->refresh()->baja_en);
+        $this->delete($url, ['confirmar_baja' => '1'])
+            ->assertRedirectToRoute('coordinacion.ubicaciones')->assertSessionHasNoErrors();
+        $this->assertNotNull($edificio->refresh()->baja_en);
+        $this->assertTrue($edificio->espacios()->whereKey($espacio->getKey())->exists());
+
+        $this->get(route('coordinacion.ubicaciones'))->assertOk()->assertSee('Dado de baja');
+        $this->actingAs($alumna)->get(route('reportes.create'))->assertOk()
+            ->assertDontSee('Edificio 1')->assertSee('Edificio 2');
+        $this->getJson(route('reportes.bienes', $espacio))->assertNotFound();
+        $this->post(route('reportes.store'), [
+            'id_edificio' => $edificio->getKey(),
+            'id_espacio' => $espacio->getKey(),
+            'descripcion_falla' => 'Se dañó el mobiliario.',
+            'evidencia' => UploadedFile::fake()->create('evidencia.jpg', 10, 'image/jpeg'),
+        ])->assertSessionHasErrors('id_espacio');
+    }
+
+
     public function test_clara_is_the_only_account_allowed_to_coordinate(): void
     {
         $this->seed();
@@ -660,7 +708,7 @@ class ExampleTest extends TestCase
         $this->actingAs($tecnico)->patch($url, ['estado' => 'desactivado'])->assertForbidden();
         $this->actingAs($coordinadora)->get(route('coordinacion.registros'))
             ->assertOk()->assertSeeInOrder(['Solicitudes de acceso', 'Crear cuenta', 'Cuentas del sistema'])
-            ->assertSee('Selecciona un rol para ver sus cuentas.')
+            ->assertSee('<table class="warehouse-table">', false)
             ->assertDontSee($alumna->email)->assertDontSee($tecnico->email);
         $this->get($directorioTecnico)->assertOk()
             ->assertSee($tecnico->email)->assertDontSee($alumna->email);

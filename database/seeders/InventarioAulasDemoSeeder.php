@@ -55,6 +55,7 @@ class InventarioAulasDemoSeeder extends Seeder
                     fn (array $bien): array => [
                         'id_espacio' => $aula->getKey(),
                         'codigo_inventario' => $prefijo.'-'.$bien[0],
+                        'numero_serie' => $prefijo.'-'.$bien[0],
                         'nombre' => $bien[1],
                         'tipo' => $bien[2],
                         'ubicacion_interna' => $bien[3],

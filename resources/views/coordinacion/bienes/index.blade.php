@@ -2,20 +2,42 @@
 
 @section('title', 'Inventario del espacio')
 
+@push('styles')
+    <style>
+        .warehouse-table.space-register { width: auto; min-width: 0; max-width: 100%; }
+        .space-register :is(th, td) {
+            padding: .35rem .5rem;
+            border-inline-end: 1px solid var(--line);
+            vertical-align: top;
+        }
+        .space-register :is(th, td):nth-child(4) { max-width: 13rem; }
+        .space-register :is(th, td):nth-child(6) { max-width: 16rem; }
+        .space-register :is(th, td):last-child { max-width: 12rem; }
+        .space-register .button { padding: .35rem .5rem; font-size: .875rem; }
+        .space-register thead th { background: var(--sidebar); color: var(--sidebar-text); }
+        .space-register tbody tr:nth-child(even) { background: var(--input-fill); }
+    </style>
+@endpush
+
 @section('content')
     <a class="underline" href="{{ route('coordinacion.ubicaciones') }}">Volver a Edificios y espacios</a>
     <h1 class="mt-2 text-2xl font-bold">{{ $espacio->nombre_espacio }}</h1>
     <p class="mb-4 text-slate-600">{{ $espacio->edificio->nombre }} · Inventario del espacio</p>
     @include('partials.alerts')
 
-    <details class="my-4 rounded-xl border border-slate-200 bg-white p-4" @if ($errors->any()) open @endif>
-        <summary class="cursor-pointer font-bold">Registrar un bien</summary>
-        <form class="mt-4 grid gap-3" method="POST" action="{{ route('coordinacion.bienes.store', $espacio) }}">
-            @csrf
-            @include('coordinacion.bienes.campos')
-            <div><button class="button button-primary">Guardar bien</button></div>
-        </form>
-    </details>
+    @if ($espacio->edificio->baja_en === null)
+        <details class="my-4 rounded-xl border border-slate-200 bg-white p-4" @if ($errors->any()) open @endif>
+            <summary class="cursor-pointer font-bold">Registrar un bien</summary>
+            <form class="mt-4 grid gap-3" method="POST" action="{{ route('coordinacion.bienes.store', $espacio) }}">
+                @csrf
+                @include('coordinacion.bienes.campos')
+                <div><button class="button button-primary">Guardar bien</button></div>
+            </form>
+        </details>
+
+    @else
+        <p class="registration-notice">Edificio dado de baja.</p>
+    @endif
 
     <form method="GET" action="{{ route('coordinacion.bienes.index', $espacio) }}" role="search" class="mb-4 flex flex-wrap items-end gap-3">
         <label class="material-search-box">
@@ -28,62 +50,62 @@
                 <input type="search" name="buscar" maxlength="100" value="{{ $buscar }}">
             </span>
         </label>
-        <label class="grid gap-1">Estado
-            <select name="estado" class="rounded border p-2">
-                <option value="">Todos los estados</option>
-                @foreach (\App\Models\BienEspacio::ESTADOS as $valor => $etiqueta)
-                    <option value="{{ $valor }}" @selected($estado === $valor)>{{ $etiqueta }}</option>
-                @endforeach
-            </select>
-        </label>
+        @if ($estado === 'baja')
+            <input type="hidden" name="estado" value="baja">
+        @endif
         <button type="submit" class="button button-secondary">Buscar</button>
-        @if ($buscar !== '' || $estado !== '')
-            <a class="button button-secondary" href="{{ route('coordinacion.bienes.index', $espacio) }}">Limpiar filtros</a>
+        @if ($buscar !== '')
+            <a class="button button-secondary" href="{{ route('coordinacion.bienes.index', [$espacio, 'estado' => $estado === 'baja' ? 'baja' : null]) }}">Limpiar búsqueda</a>
+        @endif
+        @if ($estado === 'baja')
+            <a class="button button-secondary" href="{{ route('coordinacion.bienes.index', $espacio) }}">Ver activos</a>
+        @else
+            <a class="button button-secondary" href="{{ route('coordinacion.bienes.index', [$espacio, 'estado' => 'baja']) }}">Ver dados de baja</a>
         @endif
     </form>
 
-    @if ($bienes->isNotEmpty())
-        <div class="warehouse-table-wrap mb-4 rounded-xl border border-slate-200 bg-white" role="region" aria-label="Inventario del espacio" tabindex="0">
-            <table class="warehouse-table">
-                <thead>
+    <div class="warehouse-table-wrap rounded-xl border border-slate-200 bg-white" role="region" aria-label="Inventario del espacio" tabindex="0">
+        <table class="warehouse-table space-register">
+            <thead>
+                <tr>
+                    <th scope="col">N.º de serie institucional</th>
+                    <th scope="col">Nombre del artículo</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Ubicación exacta</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Observaciones</th>
+                    <th scope="col">Ficha</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($bienes as $registro)
                     <tr>
-                        <th scope="col">Código de inventario</th>
-                        <th scope="col">Bien</th>
-                        <th scope="col">Tipo</th>
-                        <th scope="col">Ubicación exacta</th>
-                        <th scope="col">Estado</th>
-                        <th scope="col">Ficha</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($bienes as $registro)
-                        <tr>
-                            <th scope="row">{{ $registro->codigo_inventario }}</th>
-                            <td>{{ $registro->nombre }}</td>
-                            <td>{{ $registro->tipo }}</td>
-                            <td>{{ $registro->ubicacion_interna }}</td>
-                            <td>{{ \App\Models\BienEspacio::ESTADOS[$registro->estado] }}</td>
-                            <td>
+                        <td class="whitespace-nowrap">{{ $registro->numero_serie }}</td>
+                        <th scope="row">{{ $registro->nombre }}</th>
+                        <td>{{ $registro->tipo }}</td>
+                        <td>{{ $registro->ubicacion_interna }}</td>
+                        <td>{{ \App\Models\BienEspacio::ESTADOS[$registro->estado] ?? $registro->estado }}</td>
+                        <td class="whitespace-pre-line">{{ $registro->observaciones ?: '—' }}</td>
+                        <td>
+                            <div class="flex flex-wrap gap-2">
                                 <a class="button button-secondary" href="{{ route('coordinacion.bienes.edit', [$espacio, $registro]) }}">Editar ficha</a>
-                                @if ($registro->marca || $registro->modelo || $registro->numero_serie || $registro->observaciones)
-                                    <details class="mt-2">
-                                        <summary>Detalles</summary>
-                                        <dl class="mt-2 grid gap-2">
-                                            @if ($registro->marca)<div><dt class="font-semibold">Marca</dt><dd>{{ $registro->marca }}</dd></div>@endif
-                                            @if ($registro->modelo)<div><dt class="font-semibold">Modelo</dt><dd>{{ $registro->modelo }}</dd></div>@endif
-                                            @if ($registro->numero_serie)<div><dt class="font-semibold">Número de serie</dt><dd>{{ $registro->numero_serie }}</dd></div>@endif
-                                            @if ($registro->observaciones)<div><dt class="font-semibold">Observaciones</dt><dd class="whitespace-pre-line">{{ $registro->observaciones }}</dd></div>@endif
-                                        </dl>
-                                    </details>
+                                @if ($registro->estado !== 'baja')
+                                    @include('coordinacion.confirmar-baja', [
+                                        'accion' => 'Eliminar artículo',
+                                        'destino' => route('coordinacion.bienes.destroy', [$espacio, $registro]),
+                                        'consecuencia' => 'El artículo saldrá del inventario activo y de los nuevos reportes.',
+                                        'nombre' => $registro->nombre,
+                                    ])
                                 @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @else
-        <p>{{ $buscar === '' && $estado === '' ? 'Aún no hay bienes registrados en este espacio.' : 'No hay bienes que coincidan con los filtros.' }}</p>
-    @endif
-    {{ $bienes->links() }}
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="7">{{ $buscar === '' && $estado === '' ? 'No hay artículos activos en este espacio.' : 'No hay artículos que coincidan con los filtros.' }}</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
 @endsection

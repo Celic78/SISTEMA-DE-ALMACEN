@@ -31,7 +31,7 @@ class ReporteController extends Controller
     public function crear(): View
     {
         $plantel = Plantel::where('nombre', Plantel::PRINCIPAL)->first();
-        $edificios = $plantel?->edificios()->with('espacios')->orderBy('nombre')->get() ?? collect();
+        $edificios = $plantel?->edificios()->whereNull('baja_en')->with('espacios')->orderBy('nombre')->get() ?? collect();
 
         $momentoDelReporte = now('America/Mexico_City');
 
@@ -44,7 +44,7 @@ class ReporteController extends Controller
     public function bienes(Espacio $espacio): JsonResponse
     {
         $espacio->loadMissing('edificio.plantel');
-        abort_unless($espacio->edificio?->plantel?->nombre === Plantel::PRINCIPAL, 404);
+        abort_unless($espacio->edificio?->plantel?->nombre === Plantel::PRINCIPAL && $espacio->edificio->baja_en === null, 404);
 
         return response()->json($espacio->bienes()->where('estado', '!=', 'baja')
             ->orderBy('nombre')->orderBy('codigo_inventario')
@@ -66,11 +66,12 @@ class ReporteController extends Controller
         ]);
 
         $espacio = Espacio::with('edificio')->where('id_edificio', $datos['id_edificio'])
+            ->whereHas('edificio', fn ($edificio) => $edificio->whereNull('baja_en'))
             ->whereHas('edificio.plantel', fn ($query) => $query->where('nombre', Plantel::PRINCIPAL))
             ->find($datos['id_espacio']);
 
         if (! $espacio) {
-            throw ValidationException::withMessages(['id_espacio' => 'Selecciona un espacio que pertenezca al edificio elegido.']);
+            throw ValidationException::withMessages(['id_espacio' => 'Selecciona un espacio que pertenezca a un edificio activo.']);
         }
 
         if (isset($datos['id_bien_espacio'])) {

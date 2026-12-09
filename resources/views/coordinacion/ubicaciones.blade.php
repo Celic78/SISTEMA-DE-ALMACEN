@@ -16,7 +16,7 @@
                 <button class="button button-primary">Agregar edificio</button>
             </form>
         </section>
-        @if ($edificios->isNotEmpty())
+        @if ($edificiosActivos->isNotEmpty())
             <section class="rounded-xl border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 font-bold">Agregar aula, laboratorio u otro espacio</h2>
                 <form class="flex flex-wrap items-end gap-3" method="POST" action="{{ route('coordinacion.ubicaciones.espacios') }}">
@@ -24,7 +24,7 @@
                     <label class="grid gap-1">Edificio
                         <select class="rounded border p-2" name="id_edificio" required>
                             <option value="">Selecciona un edificio</option>
-                            @foreach ($edificios as $edificio)
+                            @foreach ($edificiosActivos as $edificio)
                                 <option value="{{ $edificio->getKey() }}" @selected((string) old('id_edificio') === (string) $edificio->getKey())>{{ $edificio->nombre }}</option>
                             @endforeach
                         </select>
@@ -49,7 +49,15 @@
         @endif
         @foreach ($edificios as $edificio)
             <details class="rounded-xl border border-slate-200 bg-white p-4">
-                <summary class="cursor-pointer font-bold">{{ $edificio->nombre }} · {{ $edificio->espacios->count() }} espacios</summary>
+                <summary class="cursor-pointer font-bold">{{ $edificio->nombre }} · {{ $edificio->espacios->count() }} espacios @if ($edificio->baja_en) · Dado de baja @endif</summary>
+                @unless ($edificio->baja_en)
+                    @include('coordinacion.confirmar-baja', [
+                        'accion' => 'Dar de baja edificio',
+                        'destino' => route('coordinacion.ubicaciones.edificios.baja', $edificio),
+                        'consecuencia' => 'Sus espacios dejarán de estar disponibles para nuevos reportes. Los reportes existentes seguirán disponibles.',
+                        'nombre' => $edificio->nombre,
+                    ])
+                @endunless
                 <ul class="mt-3 list-disc pl-5">
                     @forelse ($edificio->espacios->sortBy('nombre_espacio', SORT_NATURAL | SORT_FLAG_CASE) as $espacio)
                         <li class="mb-2">

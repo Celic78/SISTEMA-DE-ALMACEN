@@ -25,6 +25,7 @@ class BienEspacio extends Model
         'marca',
         'modelo',
         'numero_serie',
+        'serie_fabricante',
         'estado',
         'observaciones',
     ];
