@@ -7,8 +7,7 @@
             border-inline-end: 1px solid var(--line);
             vertical-align: top;
         }
-        .space-register :is(th, td):nth-child(4) { max-width: 13rem; }
-        .space-register :is(th, td):nth-child(6) { max-width: 16rem; }
+        .space-register :is(th, td):nth-child(5) { max-width: 16rem; }
         .compact-register :is(th, td):last-child { max-width: 12rem; }
         .compact-register .button { padding: .35rem .5rem; font-size: .875rem; }
         .compact-register thead th { background: var(--sidebar); color: var(--sidebar-text); }

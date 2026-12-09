@@ -23,15 +23,6 @@
             @endforeach
         </select>
     </label>
-    <label class="grid gap-1">Marca (opcional)
-        <input class="rounded border p-2" name="marca" maxlength="80" value="{{ old('marca', $bien->marca) }}">
-    </label>
-    <label class="grid gap-1">Modelo (opcional)
-        <input class="rounded border p-2" name="modelo" maxlength="80" value="{{ old('modelo', $bien->modelo) }}">
-    </label>
-    <label class="grid gap-1">Serie del fabricante (opcional)
-        <input class="rounded border p-2" name="serie_fabricante" maxlength="80" value="{{ old('serie_fabricante', $bien->serie_fabricante) }}">
-    </label>
     <label class="grid gap-1 sm:col-span-2">Observaciones (opcional)
         <textarea class="rounded border p-2" name="observaciones" rows="3" maxlength="1500">{{ old('observaciones', $bien->observaciones) }}</textarea>
     </label>

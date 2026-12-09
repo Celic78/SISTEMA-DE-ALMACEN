@@ -26,7 +26,7 @@
 
     <form method="GET" action="{{ route('coordinacion.bienes.index', $espacio) }}" role="search" class="mb-4 flex flex-wrap items-end gap-3">
         <label class="material-search-box">
-            <span>Buscar por nombre, código, tipo, serie o ubicación</span>
+            <span>Buscar por nombre, código o tipo</span>
             <span class="material-search-input">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
                     <circle cx="10.5" cy="10.5" r="6.5" />
@@ -56,7 +56,6 @@
                     <th scope="col">N.º de serie institucional</th>
                     <th scope="col">Nombre del artículo</th>
                     <th scope="col">Tipo</th>
-                    <th scope="col">Ubicación exacta</th>
                     <th scope="col">Estado</th>
                     <th scope="col">Observaciones</th>
                     <th scope="col">Ficha</th>
@@ -64,11 +63,17 @@
             </thead>
             <tbody>
                 @forelse ($bienes as $registro)
+                    @php
+                        $serie = $registro->numero_serie ?? $registro->codigo_inventario;
+                        $numero = \Illuminate\Support\Str::afterLast($serie, '-');
+                        $nombreVisible = ctype_digit($numero) && ! str_ends_with($registro->nombre, ' '.$numero)
+                            ? $registro->nombre.' '.$numero
+                            : $registro->nombre;
+                    @endphp
                     <tr>
                         <td class="whitespace-nowrap">{{ $registro->numero_serie }}</td>
-                        <th scope="row">{{ $registro->nombre }}</th>
+                        <th scope="row">{{ $nombreVisible }}</th>
                         <td>{{ $registro->tipo }}</td>
-                        <td>{{ $registro->ubicacion_interna }}</td>
                         <td>{{ \App\Models\BienEspacio::ESTADOS[$registro->estado] ?? $registro->estado }}</td>
                         <td class="whitespace-pre-line">{{ $registro->observaciones ?: '—' }}</td>
                         <td>
@@ -79,7 +84,7 @@
                                         'accion' => 'Eliminar artículo',
                                         'destino' => route('coordinacion.bienes.destroy', [$espacio, $registro]),
                                         'consecuencia' => 'El artículo saldrá del inventario activo y de los nuevos reportes.',
-                                        'nombre' => $registro->nombre,
+                                        'nombre' => $nombreVisible,
                                     ])
                                 @endif
                             </div>
@@ -87,7 +92,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7">{{ $buscar === '' && $estado === '' ? 'No hay artículos activos en este espacio.' : 'No hay artículos que coincidan con los filtros.' }}</td>
+                        <td colspan="6">{{ $buscar === '' && $estado === '' ? 'No hay artículos activos en este espacio.' : 'No hay artículos que coincidan con los filtros.' }}</td>
                     </tr>
                 @endforelse
             </tbody>

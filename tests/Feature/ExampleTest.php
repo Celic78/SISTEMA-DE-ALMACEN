@@ -519,7 +519,7 @@ class ExampleTest extends TestCase
         $this->actingAs($coordinadora)->post($alta, $datos)->assertRedirect($lista)->assertSessionHasNoErrors();
         $bien = $espacio->bienes()->sole();
         $this->assertSame('E01-A01-MES-01', $bien->numero_serie);
-        $this->get($lista)->assertOk()->assertSee('Mesa de trabajo')->assertSee('Junto a la pared norte')
+        $this->get($lista)->assertOk()->assertSee('Mesa de trabajo 01')->assertDontSee('Junto a la pared norte')
             ->assertDontSee('<th scope="col">Serie del fabricante</th>', false)->assertDontSee('SER-123')->assertSee('Cubierta de madera.');
         $this->post($alta, $datos)->assertRedirect($lista)->assertSessionHasNoErrors();
         $this->assertTrue($espacio->bienes()->where('codigo_inventario', 'E01-A01-MES-02')->exists());
@@ -527,6 +527,7 @@ class ExampleTest extends TestCase
         $this->assertSame('E01-A02-MES-01', $otroEspacio->bienes()->sole()->codigo_inventario);
         $tabla = $this->get($lista)->assertOk()
             ->assertSeeInOrder(['N.º de serie institucional', 'Nombre del artículo', 'Estado'])
+            ->assertSee('Mesa de trabajo 01')->assertSee('Mesa de trabajo 02')
             ->assertSee('E01-A01-MES-01')->assertSee('E01-A01-MES-02')->assertDontSee('E01-A02-MES-01');
         $this->assertSame(1, substr_count($tabla->getContent(), '<table'));
         $this->get(route('coordinacion.bienes.edit', [$otroEspacio, $bien]))->assertNotFound();
@@ -562,6 +563,59 @@ class ExampleTest extends TestCase
         $this->assertSame('SER-123', $anterior->serie_fabricante);
         $this->get($lista.'?buscar=DEMO-E001-A001-SIL-04')->assertOk()->assertSee('E01-A01-SIL-04');
     }
+
+    public function test_coordinator_can_move_an_asset_without_changing_previous_reports(): void
+    {
+        $this->seed();
+        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
+        $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
+        $origen = Edificio::where('nombre', 'Edificio 1')->firstOrFail()
+            ->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
+        $edificioDestino = Edificio::where('nombre', 'Edificio 2')->firstOrFail();
+        $destino = $edificioDestino->espacios()->where('nombre_espacio', 'Aula 3')->firstOrFail();
+        $otraAula = $edificioDestino->espacios()->where('nombre_espacio', 'Aula 4')->firstOrFail();
+        $datos = [
+            'nombre' => 'Silla de trabajo',
+            'tipo' => 'Mobiliario',
+            'ubicacion_interna' => 'Junto al escritorio',
+            'estado' => 'bueno',
+        ];
+        $bien = $origen->bienes()->create($datos + ['codigo_inventario' => 'E01-A01-SIL-01', 'numero_serie' => 'E01-A01-SIL-01']);
+        $destino->bienes()->create($datos + ['codigo_inventario' => 'E02-A03-SIL-01', 'numero_serie' => 'E02-A03-SIL-01']);
+        $reporte = Solicitud::create([
+            'id_usuario' => $alumna->getKey(),
+            'id_espacio' => $origen->getKey(),
+            'id_bien_espacio' => $bien->getKey(),
+            'bien_reportado' => 'Silla de trabajo · E01-A01-SIL-01',
+            'id_categoria' => CategoriaSolicitud::where('nombre_categoria', CategoriaSolicitud::INMUEBLE)->firstOrFail()->getKey(),
+            'descripcion_falla' => 'El asiento se mueve.',
+            'fecha_hallazgo' => now(),
+        ]);
+
+        $editar = route('coordinacion.bienes.edit', [$origen, $bien]);
+        $actualizar = route('coordinacion.bienes.update', [$origen, $bien]);
+        $traslado = $datos + ['id_espacio_destino' => $destino->getKey()];
+        $this->actingAs($alumna)->patch($actualizar, $traslado)->assertForbidden();
+        $this->actingAs($coordinadora)->get($editar)->assertOk()->assertSee('Edificio 2 · Aula 3');
+        $edificioDestino->forceFill(['baja_en' => now()])->save();
+        $this->patch($actualizar, $traslado)->assertSessionHasErrors('id_espacio_destino');
+        $this->assertEquals($origen->getKey(), $bien->refresh()->id_espacio);
+
+        $edificioDestino->forceFill(['baja_en' => null])->save();
+        $this->patch($actualizar, $traslado)->assertRedirect(route('coordinacion.bienes.index', $destino));
+        $this->assertSame('E02-A03-SIL-02', $bien->refresh()->numero_serie);
+        $this->assertSame($bien->numero_serie, $bien->codigo_inventario);
+        $this->assertEquals($destino->getKey(), $bien->id_espacio);
+        $this->assertEquals($origen->getKey(), $reporte->refresh()->id_espacio);
+        $this->assertSame('Silla de trabajo · E01-A01-SIL-01', $reporte->bien_reportado);
+
+        $this->patch($actualizar, $traslado)->assertNotFound();
+        $this->patch(route('coordinacion.bienes.update', [$destino, $bien]), $datos + [
+            'id_espacio_destino' => $otraAula->getKey(),
+        ])->assertRedirect(route('coordinacion.bienes.index', $otraAula));
+        $this->assertSame('E02-A04-SIL-01', $bien->refresh()->numero_serie);
+    }
+
 
     public function test_each_person_can_submit_three_reports_per_mexico_city_day(): void
     {

@@ -75,17 +75,58 @@ class BienEspacioController extends Controller
         $this->validarPlantel($espacio);
         abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
 
-        return view('coordinacion.bienes.editar', compact('espacio', 'bien'));
+        $edificios = $espacio->edificio->plantel->edificios()
+            ->where(fn ($consulta) => $consulta->whereNull('baja_en')->orWhereKey($espacio->id_edificio))
+            ->whereHas('espacios')
+            ->with(['espacios' => fn ($espacios) => $espacios->orderBy('nombre_espacio')->orderBy('id_espacio')])
+            ->orderBy('nombre')->get();
+
+        return view('coordinacion.bienes.editar', compact('espacio', 'bien', 'edificios'));
     }
 
-    public function update(Request $request, Espacio $espacio, BienEspacio $bien): RedirectResponse
+    public function update(Request $request, Espacio $espacio, BienEspacio $bien, CodigoBienEspacio $codigos): RedirectResponse
     {
         $this->validarPlantel($espacio);
         abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
-        $bien->update($this->validarBien($request, $bien));
 
-        return redirect()->route('coordinacion.bienes.index', $espacio)->with('status', 'Ficha del bien actualizada.');
+        $destinoDatos = $request->validate(['id_espacio_destino' => ['sometimes', 'required', 'integer']]);
+        $idDestino = (int) ($destinoDatos['id_espacio_destino'] ?? $espacio->getKey());
+        $traslado = $idDestino !== (int) $espacio->getKey();
+
+        try {
+            DB::transaction(function () use ($request, $espacio, $bien, $codigos, $idDestino, $traslado): void {
+                $actual = $espacio->bienes()->whereKey($bien->getKey())->lockForUpdate()->firstOrFail();
+                $actual->fill($this->validarBien($request, $actual));
+
+                if ($traslado) {
+                    $destino = Espacio::whereKey($idDestino)->lockForUpdate()->first();
+                    $edificio = $destino?->edificio()
+                        ->where('id_plantel', $espacio->edificio->id_plantel)
+                        ->whereNull('baja_en')
+                        ->lockForUpdate()->first();
+
+                    if ($edificio === null) {
+                        throw ValidationException::withMessages(['id_espacio_destino' => 'Selecciona un espacio de un edificio activo del plantel.']);
+                    }
+
+                    $destino->setRelation('edificio', $edificio);
+                    $serie = $codigos->siguiente($destino, $actual->nombre);
+                    $actual->codigo_inventario_anterior ??= $actual->codigo_inventario;
+                    $actual->codigo_inventario = $serie;
+                    $actual->numero_serie = $serie;
+                    $actual->espacio()->associate($destino);
+                }
+
+                $actual->save();
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['id_espacio_destino' => 'No se pudo asignar una serie en el destino. Intenta guardar de nuevo.']);
+        }
+
+        return redirect()->route('coordinacion.bienes.index', $idDestino)
+            ->with('status', $traslado ? 'Artículo trasladado al nuevo espacio.' : 'Ficha del bien actualizada.');
     }
+
 
     public function destroy(Request $request, Espacio $espacio, BienEspacio $bien): RedirectResponse
     {
