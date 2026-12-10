@@ -3,8 +3,16 @@
 @section('title', 'Mi perfil')
 
 @section('content')
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'perfil'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Mi perfil</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'perfil', 'detalle' => 'perfiles'])
+    </header>
     <section class="access-card profile-card">
-        <h1>Mi perfil</h1>
         @include('partials.alerts')
         <div class="profile-layout">
             <dl class="profile-data">

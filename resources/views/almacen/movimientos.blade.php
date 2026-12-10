@@ -3,7 +3,15 @@
 @section('title', 'Historial de movimientos')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">{{ $requisicion > 0 ? 'Reporte de salida · Orden #'.$orden : 'Historial de movimientos' }}</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'movimientos'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>{{ $requisicion > 0 ? 'Reporte de salida · Orden #'.$orden : 'Historial de movimientos' }}</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'movimientos', 'detalle' => 'inventario'])
+    </header>
     @include('partials.alerts')
     @if ($requisicion > 0)
         <a class="button button-secondary mb-4" href="{{ route($esCoordinacion ? 'coordinacion.requisiciones' : 'almacen.requisiciones', ['orden' => $orden, 'desde' => request('desde')]) }}">← Volver a requisiciones</a>
@@ -196,7 +204,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8">No hay movimientos registrados para este filtro.</td></tr>
+                    <tr><td class="module-empty" colspan="8">@include('partials.estado-vacio-icono', ['figura' => 'movimientos']) No hay movimientos registrados para este filtro.</td></tr>
                 @endforelse
             </tbody>
         </table>

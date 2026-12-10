@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Services\BusquedaAproximada;
-
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -57,6 +56,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'debe_cambiar_password' => 'boolean',
+            'accesos_inicio' => 'array',
         ];
     }
 

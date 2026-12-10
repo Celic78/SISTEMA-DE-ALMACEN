@@ -3,7 +3,15 @@
 @section('title', 'Actividad del sistema')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">Actividad de todo el sistema</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'actividad'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Actividad de todo el sistema</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'actividad', 'detalle' => 'estadisticas'])
+    </header>
     <p class="mb-4">El registro automático de operaciones comienza al instalar esta actualización. También se mostrarán las acciones anteriores que ya estén guardadas en la bitácora.</p>
     @include('partials.alerts')
     <form method="GET" action="{{ route('coordinacion.actividad') }}" class="mb-4 flex flex-wrap items-end gap-3" role="search">
@@ -52,7 +60,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5">No hay actividad que coincida con los filtros.</td></tr>
+                    <tr><td class="module-empty" colspan="5">@include('partials.estado-vacio-icono', ['figura' => 'actividad']) No hay actividad que coincida con los filtros.</td></tr>
                 @endforelse
             </tbody>
         </table>

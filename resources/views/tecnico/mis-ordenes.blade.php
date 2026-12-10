@@ -3,11 +3,19 @@
 @section('title', 'Trabajo asignado')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">{{ match (request('estado')) {
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'ordenes'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>{{ match (request('estado')) {
         'terminadas' => 'Trabajos terminados',
         'proceso' => 'Proceso de trabajo',
         default => 'Órdenes asignadas',
     } }}</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'ordenes', 'detalle' => 'proceso'])
+    </header>
     @include('partials.alerts')
     @if (in_array(request('estado'), ['proceso', 'terminadas'], true))
         <a class="button button-secondary mb-4" href="{{ route('cuadrillas.index') }}">← Volver a órdenes asignadas</a>
@@ -105,7 +113,9 @@
                 @endif
             </article>
         @empty
-            <p data-live-key="empty">{{ match (request('estado')) {
+            <p class="module-empty" data-live-key="empty">
+                @include('partials.estado-vacio-icono', ['figura' => 'ordenes'])
+                {{ match (request('estado')) {
                 'terminadas' => 'Todavía no tienes trabajos terminados.',
                 'proceso' => 'Todavía no tienes trabajos en proceso.',
                 default => 'Todavía no tienes órdenes asignadas.',

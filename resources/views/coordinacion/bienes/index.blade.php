@@ -6,7 +6,15 @@
 
 @section('content')
     <a class="button button-secondary" href="{{ route('coordinacion.ubicaciones') }}"><span aria-hidden="true">←</span> Volver</a>
-    <h1 class="mt-2 text-2xl font-bold">{{ $espacio->nombre_espacio }}</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'inventario'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>{{ $espacio->nombre_espacio }}</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'inventario', 'detalle' => 'requisiciones'])
+    </header>
     <p class="mb-4 text-slate-600">{{ $espacio->edificio->nombre }} · Inventario del espacio</p>
     @include('partials.alerts')
 
@@ -92,7 +100,9 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6">{{ $buscar === '' && $estado === '' ? 'No hay artículos activos en este espacio.' : 'No hay artículos que coincidan con los filtros.' }}</td>
+                        <td class="module-empty" colspan="6">
+                            @include('partials.estado-vacio-icono', ['figura' => 'inventario'])
+                            {{ $buscar === '' && $estado === '' ? 'No hay artículos activos en este espacio.' : 'No hay artículos que coincidan con los filtros.' }}</td>
                     </tr>
                 @endforelse
             </tbody>

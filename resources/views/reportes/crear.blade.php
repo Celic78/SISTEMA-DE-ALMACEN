@@ -3,8 +3,16 @@
 @section('title', 'Nuevo reporte')
 
 @section('content')
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'nuevo'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Nuevo reporte</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'nuevo', 'detalle' => 'reportes'])
+    </header>
     <section class="access-card">
-        <h1>Nuevo reporte</h1>
         <p>Puedes registrar hasta {{ \App\Services\SolicitudService::LIMITE_DIARIO_REPORTES }} reportes por día.</p>
         @include('partials.alerts')
         <form method="POST" action="{{ route('reportes.store') }}" enctype="multipart/form-data" data-report-wizard>

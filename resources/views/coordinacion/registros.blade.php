@@ -5,7 +5,15 @@
 @include('coordinacion.tabla-compacta-estilos')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">Perfiles</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'perfiles'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Perfiles</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'perfiles', 'detalle' => 'perfil'])
+    </header>
     @include('partials.alerts')
     <section class="mb-6" aria-labelledby="solicitudes-acceso">
         <h2 id="solicitudes-acceso" class="mb-3 text-lg font-bold">Cuentas pendientes de activación</h2>
@@ -37,7 +45,7 @@
     </section>
     <section class="mb-6 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="alta-personal">
         <h2 id="alta-personal" class="font-bold">Pre-registrar al personal</h2>
-        <p class="mt-1 text-sm text-slate-600">Agrega su correo y perfil. La persona verificará su buzón y creará su propia contraseña desde Registrarse.</p>
+        <p class="mt-1 text-sm text-slate-600">Agrega el correo personal o institucional y el perfil. La persona verificará su buzón y creará su contraseña desde Activar mi cuenta.</p>
         <form method="POST" action="{{ route('coordinacion.personal.store') }}" class="mt-3 grid gap-3 sm:grid-cols-2">
             @csrf
             <label class="grid gap-1">Nombre completo <input class="rounded border p-2" name="name" maxlength="255" value="{{ old('name') }}" required></label>

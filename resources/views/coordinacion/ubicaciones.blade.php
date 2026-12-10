@@ -3,7 +3,15 @@
 @section('title', 'Edificios y espacios')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">Edificios y espacios</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'ubicaciones'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Edificios y espacios</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'ubicaciones', 'detalle' => 'inventario'])
+    </header>
     @include('partials.alerts')
     <div class="grid gap-4">
         <section class="rounded-xl border border-slate-200 bg-white p-4">
@@ -65,7 +73,9 @@
                             <a class="underline" href="{{ route('coordinacion.bienes.index', $espacio) }}">Ver inventario ({{ $espacio->bienes_count }})</a>
                         </li>
                     @empty
-                        <li>Agrega un espacio para habilitar reportes en este edificio.</li>
+                        <li class="module-empty">
+                            @include('partials.estado-vacio-icono', ['figura' => 'ubicaciones'])
+                            Agrega un espacio para habilitar reportes en este edificio.</li>
                     @endforelse
                 </ul>
             </details>

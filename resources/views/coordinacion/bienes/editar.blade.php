@@ -4,7 +4,15 @@
 
 @section('content')
     <a class="button button-secondary" href="{{ route('coordinacion.bienes.index', $espacio) }}"><span aria-hidden="true">←</span> Volver</a>
-    <h1 class="mt-2 text-2xl font-bold">Editar {{ $bien->nombre }}</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'inventario'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Editar {{ $bien->nombre }}</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'inventario', 'detalle' => 'requisiciones'])
+    </header>
     <p class="mb-4 text-slate-600">{{ $espacio->edificio->nombre }} · {{ $espacio->nombre_espacio }}</p>
     @include('partials.alerts')
 

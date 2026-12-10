@@ -3,7 +3,15 @@
 @section('title', 'Cuadrillas')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">Cuadrillas</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'cuadrillas'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Cuadrillas</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'cuadrillas', 'detalle' => 'proceso'])
+    </header>
     @include('partials.alerts')
     @include('coordinacion.buscar-persona', ['rutaDirectorio' => 'coordinacion.cuadrillas'])
     <div class="grid gap-4">
@@ -29,7 +37,9 @@
                 @endif
             </article>
         @empty
-            <p>{{ $buscar === '' ? 'No hay técnicos registrados en cuadrillas.' : 'No hay técnicos que coincidan con la búsqueda.' }}</p>
+            <p class="module-empty">
+                @include('partials.estado-vacio-icono', ['figura' => 'cuadrillas'])
+                {{ $buscar === '' ? 'No hay técnicos registrados en cuadrillas.' : 'No hay técnicos que coincidan con la búsqueda.' }}</p>
         @endforelse
     </div>
     {{ $tecnicos->links() }}

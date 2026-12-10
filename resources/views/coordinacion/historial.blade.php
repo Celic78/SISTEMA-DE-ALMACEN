@@ -3,7 +3,15 @@
 @section('title', 'Historial de reportes')
 
 @section('content')
-    <h1 class="mb-4 text-2xl font-bold">Historial de reportes</h1>
+    <header class="module-heading">
+        <span class="module-heading-icon">
+            @include('partials.inicio-icono', ['icono' => 'historial'])
+        </span>
+        <div class="module-heading-copy">
+            <h1>Historial de reportes</h1>
+        </div>
+        @include('partials.ilustracion-modulo', ['figura' => 'historial', 'detalle' => 'reportes'])
+    </header>
     <div class="mb-5 flex">
         <a class="button button-secondary" href="{{ route('coordinacion.index') }}">← Volver a Incidencias</a>
     </div>
@@ -57,7 +65,9 @@
                 </details>
             </article>
         @empty
-            <p>No hay reportes desactivados ni trabajos finalizados para esta búsqueda.</p>
+            <p class="module-empty">
+                @include('partials.estado-vacio-icono', ['figura' => 'historial'])
+                No hay reportes desactivados ni trabajos finalizados para esta búsqueda.</p>
         @endforelse
     </div>
     <div class="mt-4">{{ $ordenes->links() }}</div>

@@ -11,14 +11,15 @@ use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AuthController extends Controller
 {
@@ -55,7 +56,7 @@ class AuthController extends Controller
             return redirect()->route('password.initial.edit');
         }
 
-        return redirect()->to($resultado['redirect_url']);
+        return redirect()->route('dashboard');
     }
 
     public function crearPersonal(Request $request): RedirectResponse
@@ -90,7 +91,7 @@ class AuthController extends Controller
             $usuario->roles()->attach($rol->getKey());
         });
 
-        return redirect()->route('coordinacion.registros')->with('status', 'Correo precargado. Su titular podrá verificarlo y crear su contraseña desde Registrarse.');
+        return redirect()->route('coordinacion.registros')->with('status', 'Correo precargado. Su titular podrá verificarlo y crear su contraseña desde Activar mi cuenta.');
     }
 
     public function mostrarCambioInicial(Request $request): View|RedirectResponse
@@ -132,7 +133,10 @@ class AuthController extends Controller
 
     public function registrar(Request $request): RedirectResponse
     {
-        $datos = $request->validate(['email' => ['required', 'email', 'max:254']]);
+        $datos = $request->validate([
+            'email' => ['required', 'email', 'max:254'],
+            'rol' => ['prohibited'],
+        ]);
         $email = mb_strtolower(trim($datos['email']));
         $usuario = User::where('email', $email)
             ->where('estado_registro', 'pendiente')
@@ -143,7 +147,7 @@ class AuthController extends Controller
         if ($usuario !== null) {
             $codigo = DB::transaction(function () use ($email, $usuario): ?string {
                 $actual = User::whereKey($usuario->getKey())->lockForUpdate()->first();
-                if (! $actual || $actual->estado_registro !== 'pendiente' || ! $actual->debe_cambiar_password) {
+                if (! $actual || ! $this->puedeActivarCuenta($actual)) {
                     return null;
                 }
 
@@ -179,7 +183,7 @@ class AuthController extends Controller
                     Mail::raw("Tu código para activar tu cuenta de SIRE-M es: {$codigo}.\n\nEs válido durante 5 minutos.", function ($mensaje) use ($email): void {
                         $mensaje->to($email)->subject('Activa tu cuenta de SIRE-M');
                     });
-                } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+                } catch (TransportExceptionInterface $exception) {
                     report($exception);
                 }
             }
@@ -195,6 +199,7 @@ class AuthController extends Controller
         $datos = $request->validate([
             'email' => ['required', 'email', 'max:254'],
             'codigo' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+            'rol' => ['prohibited'],
             'password' => ['required', 'string', 'max:20', PasswordRule::min(7)->mixedCase()->numbers()->symbols(), 'confirmed',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if (self::contieneSecuenciasNumericas((string) $value)) {
@@ -207,8 +212,7 @@ class AuthController extends Controller
 
         $activado = DB::transaction(function () use ($email, $datos): bool {
             $usuario = User::where('email', $email)->lockForUpdate()->first();
-            if (! $usuario || $usuario->estado_registro !== 'pendiente' || ! $usuario->debe_cambiar_password
-                || ! in_array($usuario->email_tipo, ['personal', 'profesor', 'tecnico', 'almacen'], true)) {
+            if (! $usuario || ! $this->puedeActivarCuenta($usuario)) {
                 return false;
             }
 
@@ -318,7 +322,7 @@ class AuthController extends Controller
                     Mail::raw("Tu código de recuperación de SIRE-M es: {$codigo}.\n\nEs válido durante 5 minutos.", function ($mensaje) use ($email): void {
                         $mensaje->to($email)->subject('Código de recuperación de SIRE-M');
                     });
-                } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+                } catch (TransportExceptionInterface $exception) {
                     report($exception);
                 }
             }
@@ -380,6 +384,15 @@ class AuthController extends Controller
     private function firmaCodigo(string $email, string $codigo): string
     {
         return hash_hmac('sha256', $email.':'.$codigo, config('app.key'));
+    }
+
+    private function puedeActivarCuenta(User $usuario): bool
+    {
+        return $usuario->estado_registro === 'pendiente'
+            && $usuario->debe_cambiar_password
+            && in_array($usuario->email_tipo, ['personal', 'profesor', 'tecnico', 'almacen'], true)
+            && $usuario->hasRol(ucfirst($usuario->email_tipo))
+            && ! $usuario->tieneAccesoPrivilegiadoRestringido();
     }
 
     public function logout(Request $request): RedirectResponse
