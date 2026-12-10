@@ -32,6 +32,7 @@ class User extends Authenticatable
         'email',
         'password',
         'email_tipo',
+        'area',
         'id_espacio',
     ];
 
@@ -113,7 +114,7 @@ class User extends Authenticatable
     #[Scope]
     protected function enDirectorio(Builder $query, string $buscar): void
     {
-        BusquedaAproximada::aplicar($query, $buscar, ['name', 'email']);
+        BusquedaAproximada::aplicar($query, $buscar, ['name', 'email', 'area']);
 
         $query->orderByRaw('CASE WHEN estado_registro = ? THEN 1 ELSE 0 END', ['desactivado'])
             ->orderBy('name')->orderBy('id');

@@ -37,7 +37,7 @@ class SimicDemoSeeder extends Seeder
             MatrizPrioridad::firstOrCreate(['nivel' => $level], ['tiempo_respuesta_hrs' => $hours]);
         }
         $accounts = [
-            'alumno' => ['Alumno de demostración', '9100002@alumno.uptex.edu.mx', 'Alumno'],
+            'personal' => ['Personal de demostración', 'personal.demo@example.test', 'Personal'],
             'profesor' => ['Profesor de demostración', '9100004@profesor.uptex.edu.mx', 'Profesor'],
             'coordinador' => ['Clara Ruiz', User::CORREO_COORDINADORA, 'Coordinador'],
             'tecnico' => ['Técnico de demostración', '9100006@tecnico.uptex.edu.mx', 'Tecnico'],
@@ -55,11 +55,11 @@ class SimicDemoSeeder extends Seeder
             $material = Material::firstOrCreate(['codigo_qr_barras' => $sku], ['id_seccion' => $section->id_seccion, 'nombre_material' => $name, 'unidad_medida' => $unit]);
             $material->existencia()->firstOrCreate([], ['cantidad_disponible' => $stock, 'stock_minimo' => $minimum]);
         }
-        if (! Solicitud::where('id_usuario', $users['alumno']->id)->exists()) {
-            app(SolicitudService::class)->crearSolicitud(['id_edificio' => $building->id_edificio, 'id_espacio' => $space->id_espacio, 'id_categoria' => $category->id_categoria, 'descripcion_falla' => '[Demostración] La luminaria parpadea y presenta un zumbido constante.'], $users['alumno']);
+        if (! Solicitud::where('id_usuario', $users['personal']->id)->exists()) {
+            app(SolicitudService::class)->crearSolicitud(['id_edificio' => $building->id_edificio, 'id_espacio' => $space->id_espacio, 'id_categoria' => $category->id_categoria, 'descripcion_falla' => '[Demostración] La luminaria parpadea y presenta un zumbido constante.'], $users['personal']);
             app(SolicitudService::class)->crearSolicitud(['id_edificio' => $building->id_edificio, 'id_espacio' => $space->id_espacio, 'id_categoria' => $category->id_categoria, 'descripcion_falla' => '[Demostración] La luz del fondo del aula se apaga durante la clase.'], $users['profesor']);
             $second = $building->espacios()->where('nombre_espacio', 'Sanitarios PB')->firstOrFail();
-            $report = app(SolicitudService::class)->crearSolicitud(['id_edificio' => $building->id_edificio, 'id_espacio' => $second->id_espacio, 'id_categoria' => $category->id_categoria, 'descripcion_falla' => '[Demostración] Revisión de luminarias del pasillo de sanitarios.'], $users['alumno']);
+            $report = app(SolicitudService::class)->crearSolicitud(['id_edificio' => $building->id_edificio, 'id_espacio' => $second->id_espacio, 'id_categoria' => $category->id_categoria, 'descripcion_falla' => '[Demostración] Revisión de luminarias del pasillo de sanitarios.'], $users['personal']);
             app(CoordinacionService::class)->asignarTecnicoAOrden($report->ordenTrabajo, $users['tecnico'], $users['coordinador'], 18000);
         }
     }

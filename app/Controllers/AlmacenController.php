@@ -14,6 +14,7 @@ use App\Models\OrdenTrabajo;
 use App\Models\SeccionAlmacen;
 use App\Models\User;
 use App\Services\AlmacenService;
+use App\Services\ExportacionCsvService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AlmacenController extends Controller
 {
@@ -94,7 +96,7 @@ class AlmacenController extends Controller
         ]);
     }
 
-    public function movimientos(Request $request): View
+    public function movimientos(Request $request, ExportacionCsvService $csv): View|StreamedResponse
     {
         $esCoordinacion = $request->routeIs('coordinacion.movimientos');
         $hoy = today('America/Mexico_City');
@@ -138,7 +140,8 @@ class AlmacenController extends Controller
             default => $inicio->copy(),
         };
 
-        $tipo = $request->query('tipo', 'todos');
+        $tipo = $request->validate(['tipo' => ['nullable', 'in:todos,entrada,salida,prestamos']])['tipo'] ?? 'todos';
+        $formato = $request->validate(['formato' => ['nullable', 'in:excel,pdf']])['formato'] ?? null;
         $fechas = $request->validate([
             'fecha_desde' => ['nullable', 'date_format:Y-m-d'],
             'fecha_hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('fecha_desde') ? ['after_or_equal:fecha_desde'] : [])],
@@ -158,7 +161,7 @@ class AlmacenController extends Controller
             $orden = (int) $detalle['id_orden'];
         }
 
-        $movimientos = MovimientoMaterial::with(['material', 'usuarioAlmacen'])
+        $consultaMovimientos = MovimientoMaterial::with(['material', 'usuarioAlmacen'])
             ->when($requisicion > 0, fn ($query) => $query->whereKey($idsSalida))
             ->when($orden > 0, fn ($query) => $query->where('id_orden', $orden))
             ->when($buscar !== '', function ($query) use ($buscar): void {
@@ -175,8 +178,47 @@ class AlmacenController extends Controller
             ->when(in_array($tipo, ['entrada', 'salida'], true), fn ($query) => $query->where('tipo_movimiento', $tipo))
             ->when($tipo === 'prestamos', fn ($query) => $query->where('tipo_movimiento', 'salida')->where('clase_salida', 'prestamo'))
             ->latest('fecha_movimiento')
-            ->latest('id_movimiento')
-            ->paginate(20)->withQueryString();
+            ->latest('id_movimiento');
+
+        if ($formato !== null) {
+            $registros = $consultaMovimientos->get();
+            $encabezados = ['Movimiento', 'Fecha', 'Responsable', 'Material', 'Cantidad', 'Unidad', 'Tipo', 'Motivo', 'Persona que recibe', 'Registró', 'Orden', 'Estado de devolución'];
+            $filas = $registros->map(fn (MovimientoMaterial $movimiento): array => [
+                'MOV-'.$movimiento->getKey(),
+                $movimiento->fecha_movimiento?->copy()->setTimezone('America/Mexico_City')->format('d/m/Y H:i'),
+                $movimiento->tipo_movimiento === 'entrada' ? 'Almacén' : ($movimiento->prestado_a ?? 'Salida a inventario/orden'),
+                $movimiento->material?->nombre_material,
+                $movimiento->cantidad,
+                $movimiento->material?->unidad_medida,
+                $movimiento->clase_salida === 'reposicion' ? 'Reposición' : ($movimiento->clase_salida === 'prestamo' ? 'Préstamo' : ucfirst($movimiento->tipo_movimiento)),
+                $movimiento->motivo,
+                $movimiento->prestado_a,
+                $movimiento->usuarioAlmacen?->name,
+                $movimiento->id_orden ? 'OT-'.$movimiento->id_orden : null,
+                $movimiento->devuelto_en ? 'Devuelto '.$movimiento->devuelto_en->copy()->setTimezone('America/Mexico_City')->format('d/m/Y H:i') : ($movimiento->no_devuelto_en ? 'No devuelto' : ($movimiento->clase_salida === 'prestamo' ? 'Pendiente de devolución' : '—')),
+            ])->all();
+            $etiquetaPeriodo = $periodo === 'todos'
+                ? 'Todo el historial'
+                : $inicio->format('d/m/Y').' al '.$fin->format('d/m/Y');
+            if ($fechaDesde || $fechaHasta) {
+                $etiquetaPeriodo = ($fechaDesde ? Carbon::parse($fechaDesde)->format('d/m/Y') : 'Inicio')
+                    .' al '.($fechaHasta ? Carbon::parse($fechaHasta)->format('d/m/Y') : 'Actualidad');
+            }
+            $titulo = 'Entradas y salidas · '.$etiquetaPeriodo;
+
+            if ($formato === 'excel') {
+                return $csv->descargar('movimientos-almacen-'.$inicio->format('Ymd').'.csv', $encabezados, $filas);
+            }
+
+            return view('reportes.exportar-print', [
+                'titulo' => $titulo,
+                'encabezados' => $encabezados,
+                'filas' => $filas,
+                'generadoPor' => $request->user()->name,
+            ]);
+        }
+
+        $movimientos = $consultaMovimientos->paginate(20)->withQueryString();
 
         return view('almacen.movimientos', compact('movimientos', 'tipo', 'esCoordinacion', 'buscar', 'periodo', 'fecha', 'inicio', 'fin', 'hoy', 'lunesSeleccionado', 'primerLunes', 'ultimoLunes', 'orden', 'requisicion', 'fechaDesde', 'fechaHasta'));
     }

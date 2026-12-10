@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $cuentas = [
-            'alumno' => ['9000002' => 'Ana Torres', '9000003' => 'Luis Vega'],
+            'personal' => ['9000002' => 'Ana Torres', '9000003' => 'Luis Vega'],
             'profesor' => ['9000004' => 'Elena Rojas', '9000005' => 'Mario Luna'],
             'coordinador' => ['9000001' => 'Clara Ruiz'],
             'tecnico' => ['9000006' => 'Pablo Cruz', '9000007' => 'Sofia Reyes'],

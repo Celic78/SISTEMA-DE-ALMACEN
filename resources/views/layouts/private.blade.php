@@ -14,7 +14,8 @@
     @php
         $persona = auth()->user();
         $rolPerfil = match ($persona->email_tipo) {
-            'alumno' => 'Alumno',
+            'personal' => $persona->area ?: 'Personal',
+            'alumno' => 'Personal no habilitado',
             'profesor' => 'Profesor',
             'coordinador' => 'Coordinador',
             'tecnico' => 'Técnico',
@@ -22,9 +23,10 @@
             default => $persona->isAdmin() ? 'Administrador' : 'Solicitante',
         };
         $enlaces = match ($persona->email_tipo) {
-            'coordinador' => ['coordinacion.index' => 'Incidencias', 'coordinacion.cuadrillas' => 'Cuadrillas', 'coordinacion.registros' => 'Perfiles', 'coordinacion.ubicaciones' => 'Edificios y espacios', 'coordinacion.avisos.index' => 'Avisos de mantenimiento', 'coordinacion.inventario' => 'Inventario de materiales', 'coordinacion.movimientos' => 'Entradas / Salidas', 'coordinacion.requisiciones' => 'Requisiciones', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'coordinacion.historial' => 'Historial'],
+            'coordinador' => ['coordinacion.index' => 'Incidencias', 'coordinacion.reportes-incidencias' => 'Reportes de incidencias', 'coordinacion.actividad' => 'Actividad del sistema', 'coordinacion.cuadrillas' => 'Cuadrillas', 'coordinacion.registros' => 'Perfiles', 'coordinacion.ubicaciones' => 'Edificios y espacios', 'coordinacion.avisos.index' => 'Avisos de mantenimiento', 'coordinacion.inventario' => 'Inventario de materiales', 'coordinacion.movimientos' => 'Entradas / Salidas', 'coordinacion.requisiciones' => 'Requisiciones', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'coordinacion.historial' => 'Historial'],
             'tecnico' => ['cuadrillas.index' => 'Órdenes asignadas', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes'],
-            'almacen' => [],
+            'almacen' => ['reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'reportes.estado' => 'Estado de reporte'],
+            'personal' => ['reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'reportes.estado' => 'Estado de reporte'],
             default => ['reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'reportes.estado' => 'Estado de reporte'],
         };
     @endphp

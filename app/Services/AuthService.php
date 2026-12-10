@@ -11,16 +11,19 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthService
 {
-    private const ROLES_CORREO = 'alumno|profesor|coordinador|tecnico|almacen';
-
     /**
-     * Map human-readable role names or form values to the internal account type.
+     * Account type is assigned by an administrator, never inferred from the email domain.
+     * Student accounts are intentionally excluded from application access.
      *
      * @var array<string, string>
      */
     protected array $mapeoRolATipo = [
-        'alumno' => 'alumno',
-        'estudiante' => 'alumno',
+        'personal' => 'personal',
+        'intendente' => 'personal',
+        'intendencia' => 'personal',
+        'jardinero' => 'personal',
+        'jardinería' => 'personal',
+        'jardineria' => 'personal',
         'profesor' => 'profesor',
         'docente' => 'profesor',
         'coordinador' => 'coordinador',
@@ -37,139 +40,91 @@ class AuthService
     ];
 
     /**
-     * Validate email pattern compatibility against the requested institutional role.
-     *
-     * Business Rule: Intercepts and blocks execution before password evaluation
-     * if the email pattern does not belong to the selected role category.
+     * This legacy method now checks the account that was pre-registered by the coordinator.
+     * Email syntax and domain do not determine a person's role.
      *
      * @throws InvalidInstitutionalEmailException
      */
     public function validarCoincidenciaCorreoRol(string $email, string $rolSeleccionado): bool
     {
         $tipoEsperado = $this->normalizarRolATipo($rolSeleccionado);
+        $tipoCuenta = $this->obtenerTipoCuentaDesdeEmail($email);
 
-        if ($tipoEsperado === null || $this->obtenerTipoCuentaDesdeEmail($email) !== $tipoEsperado) {
-            throw new InvalidInstitutionalEmailException('Error, los datos ingresados no coinciden');
+        if ($tipoEsperado === null || $tipoCuenta !== $tipoEsperado) {
+            throw new InvalidInstitutionalEmailException('El correo no está precargado para ese perfil.');
         }
 
         return true;
     }
 
     /**
-     * Authenticate an institutional user by applying cross-validation rules.
-     *
      * @return array{user: User, redirect_url: string, rol_activo: string}
-     *
-     * @throws InvalidInstitutionalEmailException
      * @throws BusinessRuleException
      */
     public function autenticar(string $email, string $password, ?string $rolSeleccionado = null): array
     {
-        $tipoCorreo = $this->obtenerTipoCuentaDesdeEmail($email);
-        $tipoEsperado = $rolSeleccionado === null ? $tipoCorreo : $this->normalizarRolATipo($rolSeleccionado);
-        if ($tipoCorreo === null || $tipoCorreo !== $tipoEsperado) {
-            throw new InvalidInstitutionalEmailException('Error, los datos ingresados no coinciden');
-        }
-
-        // PASO 2: Búsqueda del usuario en base de datos
-        $user = User::where('email', mb_strtolower($email))->first();
+        $user = User::where('email', mb_strtolower(trim($email)))->first();
 
         if ($user === null || ! Hash::check($password, (string) $user->password)) {
             throw new BusinessRuleException('Credenciales inválidas. Compruebe su contraseña.', 401);
         }
 
-        // PASO 3: Validación del perfil del usuario (roles y/o email_tipo)
         if ($user->tieneAccesoPrivilegiadoRestringido()) {
             throw new BusinessRuleException('Tu cuenta está desactivada. Comunícate con Coordinación.', 403);
         }
 
         if (($user->estado_registro ?? 'aprobado') !== 'aprobado') {
-            $mensaje = $user->estado_registro === 'desactivado'
-                ? 'Tu cuenta está desactivada. Comunícate con Coordinación.'
-                : 'La cuenta todavía no tiene acceso autorizado.';
-
-            throw new BusinessRuleException($mensaje, 403);
+            throw new BusinessRuleException('La cuenta todavía no tiene acceso autorizado.', 403);
         }
 
-        $tieneRol = $user->hasRol($tipoEsperado) && $user->email_tipo === $tipoEsperado;
-
-        if (! $tieneRol) {
-            throw new InvalidInstitutionalEmailException('Error, los datos ingresados no coinciden');
+        $tipo = mb_strtolower((string) $user->email_tipo);
+        $tipoEsperado = $rolSeleccionado === null ? $tipo : $this->normalizarRolATipo($rolSeleccionado);
+        if ($tipo === 'alumno' || ! in_array($tipo, ['personal', 'profesor', 'coordinador', 'tecnico', 'almacen'], true)
+            || $tipo !== $tipoEsperado || ! $user->hasRol(ucfirst($tipo))) {
+            throw new InvalidInstitutionalEmailException('El correo no corresponde a una cuenta de personal autorizada.');
         }
-
-        // PASO 4: Determinación de la ruta RBAC correspondiente
-        $rutaDestino = $this->determinarRutaDestino($user, $rolSeleccionado);
 
         return [
             'user' => $user,
-            'redirect_url' => $rutaDestino,
-            'rol_activo' => $tipoEsperado,
+            'redirect_url' => $this->determinarRutaDestino($user, $tipo),
+            'rol_activo' => $tipo,
         ];
     }
 
-    /**
-     * Determine the redirect route or UI view for Role-Based Access Control (RBAC).
-     */
     public function determinarRutaDestino(User $user, ?string $rolActivo = null): string
     {
-        // El destino se obtiene del usuario autenticado; nunca de un valor de sesión
-        // que pudiera pertenecer a una cuenta anterior en el mismo navegador.
-        $rolNormalized = $this->normalizarRolATipo((string) $user->email_tipo);
+        $tipo = mb_strtolower((string) $user->email_tipo);
 
-        if ($rolNormalized === 'coordinador') {
-            return route('coordinacion.index', [], false);
-        }
-
-        if ($rolNormalized === 'tecnico') {
-            return route('cuadrillas.index', [], false);
-        }
-
-        if ($rolNormalized === 'almacen') {
-            return route('almacen.index', [], false);
-        }
-
-        // Alumnos y Profesores (Solicitantes)
-        return route('reportes.index', [], false);
+        return match ($tipo) {
+            'coordinador' => route('coordinacion.index', [], false),
+            'tecnico' => route('cuadrillas.index', [], false),
+            'almacen' => route('almacen.index', [], false),
+            default => route('reportes.index', [], false),
+        };
     }
 
-    /**
-     * Verify that a remembered account still has the institutional identity
-     * and role that were validated when it was allowed to sign in.
-     */
     public function puedeUsarCuenta(User $user): bool
     {
-        if (($user->estado_registro ?? 'aprobado') !== 'aprobado') {
-            return false;
-        }
+        $tipo = mb_strtolower((string) $user->email_tipo);
 
-        $tipoDesdeCorreo = $this->obtenerTipoCuentaDesdeEmail((string) $user->email);
-
-        if ($tipoDesdeCorreo === null || $user->email_tipo !== $tipoDesdeCorreo) {
-            return false;
-        }
-
-        return $user->hasRol(ucfirst($tipoDesdeCorreo));
+        return ($user->estado_registro ?? 'aprobado') === 'aprobado'
+            && in_array($tipo, ['personal', 'profesor', 'coordinador', 'tecnico', 'almacen'], true)
+            && $user->hasRol(ucfirst($tipo));
     }
 
-    /**
-     * Extract the institutional email category from an email address using regex.
-     */
+    /** Return the account type of a registered user, without inspecting the email domain. */
     public function obtenerTipoCuentaDesdeEmail(string $email): ?string
     {
-        if (preg_match('/\A[0-9]{7,11}@('.self::ROLES_CORREO.')\.uptex\.edu\.mx\z/i', $email, $partes) === 1) {
-            return strtolower($partes[1]);
-        }
+        $tipo = User::where('email', mb_strtolower(trim($email)))->value('email_tipo');
+        $tipo = is_string($tipo) ? mb_strtolower($tipo) : null;
 
-        return null;
+        return in_array($tipo, ['personal', 'profesor', 'coordinador', 'tecnico', 'almacen'], true)
+            ? $tipo
+            : null;
     }
 
-    /**
-     * Normalize human role string to internal account key.
-     */
     protected function normalizarRolATipo(string $rol): ?string
     {
-        $key = mb_strtolower(trim($rol));
-
-        return $this->mapeoRolATipo[$key] ?? null;
+        return $this->mapeoRolATipo[mb_strtolower(trim($rol))] ?? null;
     }
 }

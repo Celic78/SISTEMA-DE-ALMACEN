@@ -13,8 +13,8 @@ class EnsureEmailTipo
     /**
      * Handle an incoming request.
      *
-     * Validates that the user's institutional email account type matches the allowed types.
-     * Valid account types: 'alumno', 'profesor', 'coordinador', 'almacen', 'tecnico'.
+     * Validates that the user's pre-assigned account type matches the allowed types.
+     * Email domains do not determine account type.
      *
      * @param  Closure(Request): (Response)  $next
      */

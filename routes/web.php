@@ -1,15 +1,18 @@
 <?php
 
 use App\Controllers\AlmacenController;
+use App\Controllers\ActividadController;
 use App\Controllers\AuthController;
 use App\Controllers\BienEspacioController;
 use App\Controllers\PerfilController;
 use App\Controllers\ReporteController;
+use App\Controllers\ReporteIncidenciasController;
 use App\Controllers\RequisicionController;
 use App\Controllers\TecnicoController;
 use App\Controllers\UbicacionController;
 use App\Http\Controllers\EvidenciaController;
 use App\Http\Middleware\RequirePersonalPassword;
+use App\Http\Middleware\RegistrarBitacoraSistema;
 use App\Http\Requests\AgendaRecoleccionRequest;
 use App\Models\BitacoraSistema;
 use App\Models\CategoriaSolicitud;
@@ -44,16 +47,17 @@ Route::view('/servicios', 'public.servicios')->name('servicios');
 Route::get('/login', [AuthController::class, 'login'])->name('login');
 
 Route::middleware('guest')->group(function (): void {
-    Route::post('/login', [AuthController::class, 'autenticar'])->middleware('throttle:10,1')->name('login.store');
+    Route::post('/login', [AuthController::class, 'autenticar'])->middleware(['throttle:10,1', RegistrarBitacoraSistema::class])->name('login.store');
     Route::view('/registro', 'auth.login')->name('register');
     Route::post('/registro', [AuthController::class, 'registrar'])->middleware('throttle:5,1')->name('register.store');
+    Route::post('/registro/confirmar', [AuthController::class, 'completarRegistro'])->middleware('throttle:5,1')->name('register.complete');
     Route::view('/recuperar', 'auth.login')->name('password.request');
     Route::post('/recuperar', [AuthController::class, 'enviarRecuperacion'])->middleware('throttle:5,1')->name('password.email');
     Route::view('/restablecer', 'auth.login')->name('password.reset');
     Route::post('/restablecer', [AuthController::class, 'restablecer'])->middleware('throttle:5,1')->name('password.update');
 });
 
-Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): void {
+Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSistema::class])->group(function (): void {
     Route::view('/perfil', 'partials.perfil')->name('perfil.show');
     Route::get('/perfil/foto', [PerfilController::class, 'foto'])->name('perfil.foto');
     Route::post('/perfil/foto', [PerfilController::class, 'actualizarFoto'])->name('perfil.foto.actualizar');
@@ -77,7 +81,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
         return redirect()->to($authService->determinarRutaDestino($usuario));
     })->name('dashboard');
 
-    Route::middleware('role:Alumno,Profesor,Coordinador,Tecnico')->group(function (): void {
+    Route::middleware('role:Personal,Profesor,Coordinador,Tecnico,Almacen')->group(function (): void {
         Route::get('/reportes/crear', [ReporteController::class, 'crear'])->name('reportes.create');
         Route::get('/reportes/espacios/{espacio}/bienes', [ReporteController::class, 'bienes'])->name('reportes.bienes');
         Route::get('/reportes/nuevo', fn (): RedirectResponse => redirect()->route('reportes.create'));
@@ -87,6 +91,8 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
     });
 
     Route::middleware('role:Coordinador')->group(function (): void {
+        Route::get('/coordinacion/actividad', [ActividadController::class, 'index'])->name('coordinacion.actividad');
+        Route::get('/coordinacion/reportes-incidencias', ReporteIncidenciasController::class)->name('coordinacion.reportes-incidencias');
         Route::get('/coordinacion/movimientos', [AlmacenController::class, 'movimientos'])->name('coordinacion.movimientos');
         Route::get('/coordinacion/inventario', [AlmacenController::class, 'inventario'])->name('coordinacion.inventario');
         Route::post('/coordinacion/inventario/material', [AlmacenController::class, 'agregarMaterial'])->name('coordinacion.material.store');
@@ -368,7 +374,7 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
             $filtro = $request->query('buscar');
             $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
 
-            $rolesDirectorio = Rol::orderBy('nombre_rol')->orderBy('id_rol')->pluck('nombre_rol', 'id_rol')
+            $rolesDirectorio = Rol::whereNotIn('nombre_rol', ['Alumno', 'alumno'])->orderBy('nombre_rol')->orderBy('id_rol')->pluck('nombre_rol', 'id_rol')
                 ->map(fn (string $nombre): string => match ($nombre) {
                     'Tecnico' => 'Técnico',
                     'Almacen' => 'Almacén',
@@ -376,13 +382,14 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                     default => $nombre,
                 });
 
-            if (User::doesntHave('roles')->exists()) {
+            if (User::where('email_tipo', '<>', 'alumno')->doesntHave('roles')->exists()) {
                 $rolesDirectorio->put('sin-rol', 'Sin rol asignado');
             }
 
             $rolDirectorio = $request->query('rol_directorio');
             if ($rolDirectorio === null) {
-                $primerRol = Rol::whereHas('users')->orderBy('nombre_rol')->orderBy('id_rol')->value('id_rol');
+                $primerRol = Rol::whereNotIn('nombre_rol', ['Alumno', 'alumno'])
+                    ->whereHas('users')->orderBy('nombre_rol')->orderBy('id_rol')->value('id_rol');
                 $rolDirectorio = $primerRol === null
                     ? ($rolesDirectorio->has('sin-rol') ? 'sin-rol' : null)
                     : (string) $primerRol;
@@ -390,8 +397,8 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
             $cuentas = null;
             if (is_string($rolDirectorio) && $rolesDirectorio->has($rolDirectorio)) {
                 $consulta = $rolDirectorio === 'sin-rol'
-                    ? User::doesntHave('roles')
-                    : User::whereHas('roles', fn ($roles) => $roles->whereKey($rolDirectorio));
+                    ? User::where('email_tipo', '<>', 'alumno')->doesntHave('roles')
+                    : User::where('email_tipo', '<>', 'alumno')->whereHas('roles', fn ($roles) => $roles->whereKey($rolDirectorio));
                 $cuentas = $consulta->with('roles')->enDirectorio($buscar)
                     ->paginate(25, ['*'], 'cuentas')->withQueryString();
             }
@@ -400,7 +407,9 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
                 'buscar' => $buscar,
                 'rolesDirectorio' => $rolesDirectorio,
                 'rolDirectorio' => $rolDirectorio,
-                'usuarios' => User::where('estado_registro', 'pendiente')->orderBy('id')->paginate(25),
+                'usuarios' => User::where('estado_registro', 'pendiente')
+                    ->whereIn('email_tipo', ['personal', 'profesor', 'tecnico', 'almacen'])
+                    ->orderBy('id')->paginate(25),
                 'cuentas' => $cuentas,
             ]);
         })->name('coordinacion.registros');
@@ -426,12 +435,6 @@ Route::middleware(['auth', RequirePersonalPassword::class])->group(function (): 
 
             return back()->with('status', 'Perfil técnico actualizado.');
         })->name('coordinacion.cuadrillas.actualizar');
-        Route::post('/coordinacion/registro/{usuario}', function (Request $request, User $usuario): RedirectResponse {
-            $datos = $request->validate(['decision' => ['required', 'in:aprobado,rechazado']]);
-            abort_unless(User::whereKey($usuario->getKey())->where('estado_registro', 'pendiente')->update(['estado_registro' => $datos['decision']]), 409);
-
-            return back()->with('status', 'La decisión quedó registrada.');
-        })->name('coordinacion.registros.decidir');
     });
 
     Route::middleware('role:Tecnico')->group(function (): void {

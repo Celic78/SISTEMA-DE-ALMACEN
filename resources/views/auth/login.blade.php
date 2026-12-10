@@ -1,6 +1,6 @@
 @extends('layouts.public')
 
-@section('title', 'Acceso institucional')
+@section('title', 'Acceso de personal')
 @section('body-class', 'site-access')
 
 @section('access-header')
@@ -14,11 +14,13 @@
 @section('content')
     @php
         $registro = request()->routeIs('register');
+        $registroEmail = session('registro_email', old('email'));
+        $registroVerificacion = $registro && is_string($registroEmail) && $registroEmail !== '';
         $recuperacion = request()->routeIs('password.request');
         $restablecer = request()->routeIs('password.reset');
         $mostrarPestanas = ! $recuperacion && ! $restablecer;
-        $titulo = $registro ? 'Solicitar una cuenta' : ($recuperacion ? 'Recuperar contraseña' : ($restablecer ? 'Crear nueva contraseña' : 'Iniciar sesión'));
-        $destino = $registro ? 'register.store' : ($recuperacion ? 'password.email' : ($restablecer ? 'password.update' : 'login.store'));
+        $titulo = $registro ? ($registroVerificacion ? 'Crear contraseña' : 'Activar cuenta') : ($recuperacion ? 'Recuperar contraseña' : ($restablecer ? 'Crear nueva contraseña' : 'Iniciar sesión'));
+        $destino = $registro ? ($registroVerificacion ? 'register.complete' : 'register.store') : ($recuperacion ? 'password.email' : ($restablecer ? 'password.update' : 'login.store'));
     @endphp
     <div class="access-layout">
         <a class="access-back" href="{{ route('home') }}">← Volver</a>
@@ -32,10 +34,10 @@
         <section class="access-welcome" aria-labelledby="access-welcome-title">
             <p class="eyebrow">SIRE-M</p>
             <h2 id="access-welcome-title">Bienvenido al<br>portal institucional.</h2>
-            <p>Ingresa con tu cuenta institucional.</p>
+            <p>Ingresa con el correo registrado por Coordinación.</p>
             <div class="access-help">
                 <h3>¿Necesitas ayuda?</h3>
-                <p>Recupera el acceso con tu correo institucional.</p>
+                <p>Recupera el acceso con el correo registrado en SIRE-M.</p>
                 <a class="button button-secondary" href="{{ route('password.request') }}">Ayuda de acceso</a>
             </div>
         </section>
@@ -48,34 +50,34 @@
         @endif
         <h1 id="access-title">{{ $titulo }}</h1>
         @if ($registro)
-            <p class="registration-notice">Solo los alumnos pueden registrarse. Los profesores, técnicos y el personal de almacén deben acudir con el coordinador para solicitar su cuenta.</p>
+                <p class="registration-notice">Solo puede activar una cuenta el personal cuyo correo haya sido precargado por Coordinación.</p>
         @endif
         @if (session('status'))
             <p class="form-message" role="status">{{ session('status') }}</p>
         @endif
         @if ($registro)
-            <p class="registration-notice">Usa tu matrícula de 7 a 11 dígitos seguida de @alumno.uptex.edu.mx.</p>
+            <p class="registration-notice">Escribe el correo que te proporcionaste a Coordinación. Te enviaremos un código para verificarlo.</p>
         @endif
         <form method="POST" action="{{ route($destino) }}">
             @csrf
-            @if ($registro)
-                <label>Nombre's <input name="nombres" value="{{ old('nombres') }}" autocomplete="given-name" maxlength="100" required></label>
-                <label>Apellido paterno <input name="apellido_paterno" value="{{ old('apellido_paterno') }}" autocomplete="section-paterno family-name" maxlength="76" required></label>
-                <label>Apellido materno <input name="apellido_materno" value="{{ old('apellido_materno') }}" autocomplete="section-materno family-name" maxlength="76" required></label>
+            @if (! $registroVerificacion)
+                <label>{{ $registro ? 'Correo registrado' : 'Correo electrónico' }} <input type="email" name="email" value="{{ old('email', $restablecer ? session('correo_recuperacion') : '') }}" autocomplete="email" required></label>
+            @else
+                <label>Correo <input type="email" name="email" value="{{ $registroEmail }}" readonly required></label>
+                <label>Código de 6 dígitos <input type="text" inputmode="numeric" name="codigo" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
             @endif
-            <label>Correo institucional <input type="text" inputmode="email" name="email" value="{{ old('email', $restablecer ? session('correo_recuperacion') : '') }}" autocomplete="email" required></label>
             @if ($restablecer)
                 <label>Código de 6 dígitos <input type="text" inputmode="numeric" name="codigo" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
                 <p><a href="{{ route('password.request') }}">Solicitar otro código</a></p>
             @endif
-            @unless ($recuperacion)
+            @if (! $recuperacion && (! $registro || $registroVerificacion))
                 <div class="password-field">
                     <label for="access-password">Contraseña
                         <input id="access-password" type="password" name="password" autocomplete="{{ $registro || $restablecer ? 'new-password' : 'current-password' }}" required>
                     </label>
                     @include('partials.password-toggle', ['campo' => 'access-password', 'etiqueta' => 'Mostrar contraseña'])
                 </div>
-                @if ($registro)
+                @if ($registroVerificacion)
                     <ul class="password-requirements" data-password-requirements aria-label="Requisitos de la contrase&#241;a">
                         <li data-requirement="length"><span aria-hidden="true">&#10007;</span><span>Mínimo 7 caracteres</span></li>
                         <li data-requirement="uppercase"><span aria-hidden="true">&#10007;</span><span>Al menos una letra may&#250;scula</span></li>
@@ -86,23 +88,30 @@
                         <li data-requirement="repeated"><span aria-hidden="true">&#10007;</span><span>Sin 4 o m&#225;s d&#237;gitos iguales seguidos</span></li>
                     </ul>
                 @endif
-            @endunless
-            @if ($registro || $restablecer)
+            @endif
+            @if ($registroVerificacion || $restablecer)
                 <div class="password-field">
                     <label for="access-password-confirmation">Confirma tu contraseña
                         <input id="access-password-confirmation" type="password" name="password_confirmation" autocomplete="new-password" required>
                     </label>
                     @include('partials.password-toggle', ['campo' => 'access-password-confirmation', 'etiqueta' => 'Mostrar confirmación de contraseña'])
                 </div>
-                @if ($registro)
+                @if ($registroVerificacion)
                     <p class="password-match" data-password-match role="status" aria-live="polite"><span aria-hidden="true">&#10007;</span> Las contrase&#241;as deben coincidir</p>
                 @endif
             @endif
             @if (request()->routeIs('login'))
                 <p class="mb-4"><a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a></p>
             @endif
-            <button class="button button-primary" type="submit">{{ $recuperacion ? 'Enviar código' : ($registro ? 'Registrarse' : ($restablecer ? $titulo : 'Entrar')) }}</button>
+            <button class="button button-primary" type="submit">{{ $recuperacion ? 'Enviar código' : ($registro ? ($registroVerificacion ? 'Crear cuenta' : 'Enviar código') : ($restablecer ? $titulo : 'Entrar')) }}</button>
         </form>
+        @if ($registroVerificacion)
+            <form method="POST" action="{{ route('register.store') }}" class="mt-3">
+                @csrf
+                <input type="hidden" name="email" value="{{ $registroEmail }}">
+                <button class="button button-secondary" type="submit">Enviar otro código</button>
+            </form>
+        @endif
         @if (request()->routeIs('login'))
             <dialog class="access-card" data-remember-dialog aria-labelledby="remember-title">
                 <h2 id="remember-title">&#191;Quieres mantener tu sesi&#243;n iniciada en este dispositivo?</h2>

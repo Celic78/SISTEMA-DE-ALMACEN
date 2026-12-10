@@ -113,6 +113,11 @@
         </label>
         <button class="button button-secondary">Filtrar</button>
     </form>
+    <div class="mb-4 flex flex-wrap gap-2">
+        @php($parametrosExportacion = request()->except(['page', 'formato']))
+        <a class="button button-secondary" href="{{ route($rutaMovimientos, $parametrosExportacion + ['formato' => 'excel']) }}">Descargar Excel editable (.csv)</a>
+        <a class="button button-secondary" href="{{ route($rutaMovimientos, $parametrosExportacion + ['formato' => 'pdf']) }}" target="_blank" rel="noopener">Ver / guardar PDF</a>
+    </div>
     <h2 class="mb-3 text-xl font-bold">{{ match ($tipo) {
         'salida' => 'Salida',
         'entrada' => 'Entrada',

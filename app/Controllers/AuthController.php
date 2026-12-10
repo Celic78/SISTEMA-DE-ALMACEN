@@ -22,9 +22,9 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    private const LIMITE_DIARIO_SOLICITUDES = 30;
-
     private const LIMITE_DIARIO_CORREOS_RECUPERACION = 10;
+
+    private const LIMITE_DIARIO_CORREOS_ALTA = 10;
 
     public function __construct(protected AuthService $authService) {}
 
@@ -60,41 +60,37 @@ class AuthController extends Controller
 
     public function crearPersonal(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->hasRol('Coordinador'), 403);
+        abort_unless($request->user()->isCoordinador(), 403);
 
         $datos = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'max:254'],
-            'rol' => ['required', 'in:alumno,tecnico,profesor,almacen'],
-            'password' => ['required', 'string', 'min:8', 'max:20'],
+            'email' => ['required', 'email', 'max:254'],
+            'rol' => ['required', 'in:personal,tecnico,profesor,almacen'],
+            'area' => ['nullable', 'string', 'max:100'],
         ]);
         $email = mb_strtolower($datos['email']);
-        try {
-            $this->authService->validarCoincidenciaCorreoRol($email, $datos['rol']);
-        } catch (BusinessRuleException) {
-            throw ValidationException::withMessages([
-                'email' => 'Usa de 7 a 11 dígitos antes de @'.$datos['rol'].'.uptex.edu.mx para el perfil elegido.',
-            ]);
-        }
 
         DB::transaction(function () use ($datos, $email): void {
-            $usuario = User::firstOrCreate(['email' => $email], [
-                'name' => $datos['name'],
-                'password' => $datos['password'],
-                'email_tipo' => $datos['rol'],
-            ]);
-            if (! $usuario->wasRecentlyCreated) {
-                throw ValidationException::withMessages(['email' => 'El correo ya está registrado.']);
+            if (User::where('email', $email)->exists()) {
+                throw ValidationException::withMessages(['email' => 'Ese correo ya está registrado.']);
             }
 
-            $usuario->estado_registro = 'aprobado';
+            $tipo = $datos['rol'];
+            $usuario = new User([
+                'name' => $datos['name'],
+                'email' => $email,
+                'password' => Str::random(48),
+                'email_tipo' => $tipo,
+                'area' => $tipo === 'personal' ? ($datos['area'] ?? null) : null,
+            ]);
+            $usuario->estado_registro = 'pendiente';
             $usuario->debe_cambiar_password = true;
             $usuario->save();
-            $rol = Rol::firstOrCreate(['nombre_rol' => ucfirst($datos['rol'])]);
+            $rol = Rol::firstOrCreate(['nombre_rol' => ucfirst($tipo)]);
             $usuario->roles()->attach($rol->getKey());
         });
 
-        return redirect()->route('coordinacion.registros')->with('status', 'Cuenta creada. Entrega la contraseña temporal a su titular.');
+        return redirect()->route('coordinacion.registros')->with('status', 'Correo precargado. Su titular podrá verificarlo y crear su contraseña desde Registrarse.');
     }
 
     public function mostrarCambioInicial(Request $request): View|RedirectResponse
@@ -136,36 +132,118 @@ class AuthController extends Controller
 
     public function registrar(Request $request): RedirectResponse
     {
-        $datos = $this->credenciales($request, true);
+        $datos = $request->validate(['email' => ['required', 'email', 'max:254']]);
+        $email = mb_strtolower(trim($datos['email']));
+        $usuario = User::where('email', $email)
+            ->where('estado_registro', 'pendiente')
+            ->where('debe_cambiar_password', true)
+            ->whereIn('email_tipo', ['personal', 'profesor', 'tecnico', 'almacen'])
+            ->first();
 
-        DB::transaction(function () use ($datos): void {
-            $fecha = now('America/Mexico_City')->toDateString();
+        if ($usuario !== null) {
+            $codigo = DB::transaction(function () use ($email, $usuario): ?string {
+                $actual = User::whereKey($usuario->getKey())->lockForUpdate()->first();
+                if (! $actual || $actual->estado_registro !== 'pendiente' || ! $actual->debe_cambiar_password) {
+                    return null;
+                }
 
-            DB::table('cupos_diarios_registro')->insertOrIgnore(['fecha' => $fecha, 'solicitudes' => 0]);
-            $cupoReservado = DB::table('cupos_diarios_registro')
-                ->where('fecha', $fecha)
-                ->where('solicitudes', '<', self::LIMITE_DIARIO_SOLICITUDES)
-                ->increment('solicitudes');
+                $fecha = now('America/Mexico_City')->toDateString();
+                $cupos = DB::table('cupos_correo_alta')->where('user_id', $actual->getKey());
+                $cupo = $cupos->first();
+                $envios = $cupo?->fecha === $fecha ? (int) $cupo->envios : 0;
+                if ($envios >= self::LIMITE_DIARIO_CORREOS_ALTA) {
+                    return null;
+                }
 
-            if ($cupoReservado === 0) {
-                throw ValidationException::withMessages([
-                    'email' => 'Se alcanzó el límite diario de 30 solicitudes de cuenta. Intenta mañana.',
+                $tabla = DB::table(config('auth.passwords.users.table'))->where('email', $email);
+                $anterior = $tabla->first();
+                if ($anterior?->created_at && now()->lt(Carbon::parse($anterior->created_at)->addMinute())) {
+                    return null;
+                }
+
+                $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                $tabla->updateOrInsert(['email' => $email], [
+                    'token' => '0:'.$this->firmaCodigo($email, $codigo),
+                    'created_at' => now(),
                 ]);
+                $cupos->updateOrInsert(['user_id' => $actual->getKey()], [
+                    'fecha' => $fecha,
+                    'envios' => $envios + 1,
+                ]);
+
+                return $codigo;
+            }, 3);
+
+            if ($codigo !== null) {
+                try {
+                    Mail::raw("Tu código para activar tu cuenta de SIRE-M es: {$codigo}.\n\nEs válido durante 5 minutos.", function ($mensaje) use ($email): void {
+                        $mensaje->to($email)->subject('Activa tu cuenta de SIRE-M');
+                    });
+                } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+                    report($exception);
+                }
+            }
+        }
+
+        return redirect()->route('register')
+            ->with('registro_email', $email)
+            ->with('status', 'Si el correo fue precargado por Coordinación, recibirás un código válido durante 5 minutos para crear tu contraseña.');
+    }
+
+    public function completarRegistro(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'email' => ['required', 'email', 'max:254'],
+            'codigo' => ['required', 'string', 'regex:/^[0-9]{6}$/D'],
+            'password' => ['required', 'string', 'max:20', PasswordRule::min(7)->mixedCase()->numbers()->symbols(), 'confirmed',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (self::contieneSecuenciasNumericas((string) $value)) {
+                        $fail('La contraseña no puede contener cuatro o más dígitos consecutivos o repetidos.');
+                    }
+                },
+            ],
+        ]);
+        $email = mb_strtolower(trim($datos['email']));
+
+        $activado = DB::transaction(function () use ($email, $datos): bool {
+            $usuario = User::where('email', $email)->lockForUpdate()->first();
+            if (! $usuario || $usuario->estado_registro !== 'pendiente' || ! $usuario->debe_cambiar_password
+                || ! in_array($usuario->email_tipo, ['personal', 'profesor', 'tecnico', 'almacen'], true)) {
+                return false;
             }
 
-            $rol = Rol::firstOrCreate(['nombre_rol' => 'Alumno']);
-            $usuario = new User([
-                'name' => implode(' ', [$datos['nombres'], $datos['apellido_paterno'], $datos['apellido_materno']]),
-                'email' => mb_strtolower($datos['email']),
-                'password' => $datos['password'],
-                'email_tipo' => 'alumno',
-            ]);
-            $usuario->estado_registro = 'pendiente';
+            $tabla = DB::table(config('auth.passwords.users.table'))->where('email', $email);
+            $registro = $tabla->first();
+            if (! $registro?->created_at || now()->gte(Carbon::parse($registro->created_at)->addMinutes(5))) {
+                return false;
+            }
+
+            [$intentos, $firma] = array_pad(explode(':', $registro->token, 2), 2, '');
+            if ($firma === '' || (int) $intentos >= 5) {
+                return false;
+            }
+            if (! hash_equals($firma, $this->firmaCodigo($email, $datos['codigo']))) {
+                $tabla->update(['token' => ((int) $intentos + 1).':'.$firma]);
+
+                return false;
+            }
+
+            $usuario->password = $datos['password'];
+            $usuario->estado_registro = 'aprobado';
+            $usuario->debe_cambiar_password = false;
+            $usuario->email_verified_at = now();
+            $usuario->setRememberToken(Str::random(60));
             $usuario->save();
-            $usuario->roles()->attach($rol->getKey());
+            $tabla->delete();
+
+            return true;
         }, 3);
 
-        return redirect()->route('login')->with('status', 'Tu solicitud de registro está siendo procesada.');
+        if (! $activado) {
+            throw ValidationException::withMessages(['codigo' => 'El código no es válido o ha caducado. Solicita uno nuevo.']);
+        }
+
+        return redirect()->route('login')->with('status', 'Cuenta activada. Ya puedes iniciar sesión con tu correo y contraseña.');
     }
 
     public function cambiarEstadoCuenta(Request $request, User $usuario): RedirectResponse
@@ -203,7 +281,7 @@ class AuthController extends Controller
         if ($this->authService->obtenerTipoCuentaDesdeEmail($email) !== null) {
             $codigo = DB::transaction(function () use ($email): ?string {
                 $usuario = User::where('email', $email)->lockForUpdate()->first();
-                if ($usuario?->estado_registro !== 'aprobado') {
+                if (! $usuario || $usuario->estado_registro !== 'aprobado' || $usuario->email_tipo === 'alumno') {
                     return null;
                 }
 
@@ -262,7 +340,7 @@ class AuthController extends Controller
 
         $actualizada = DB::transaction(function () use ($email, $datos): bool {
             $usuario = User::where('email', $email)->lockForUpdate()->first();
-            if ($usuario?->estado_registro !== 'aprobado') {
+            if (! $usuario || $usuario->estado_registro !== 'aprobado' || $usuario->email_tipo === 'alumno') {
                 return false;
             }
 
@@ -313,7 +391,7 @@ class AuthController extends Controller
         return redirect()->route('home');
     }
 
-    private function credenciales(Request $request, bool $registro = false): array
+    private function credenciales(Request $request): array
     {
         $mensaje = 'Error, los datos ingresados no coinciden';
         $reglas = [
@@ -321,46 +399,7 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'max:20'],
         ];
 
-        if ($registro) {
-            $reglas['rol'] = ['prohibited'];
-            $reglas['nombres'] = ['required', 'string', 'max:100'];
-            $reglas['apellido_paterno'] = ['required', 'string', 'max:76'];
-            $reglas['apellido_materno'] = ['required', 'string', 'max:76'];
-            $reglas['password'] = [
-                'required',
-                'string',
-                'max:20',
-                PasswordRule::min(7)->mixedCase()->numbers()->symbols(),
-                'confirmed',
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    if (self::contieneSecuenciasNumericas((string) $value)) {
-                        $fail('La contraseña no puede contener cuatro o más dígitos consecutivos o repetidos.');
-                    }
-                },
-            ];
-        }
-
-        $datos = $request->validate($reglas, ['email.*' => $mensaje, 'rol.*' => $mensaje], [
-            'nombres' => 'nombres',
-            'apellido_paterno' => 'apellido paterno',
-            'apellido_materno' => 'apellido materno',
-        ]);
-
-        if (! $registro) {
-            return $datos;
-        }
-
-        try {
-            $this->authService->validarCoincidenciaCorreoRol($datos['email'], 'alumno');
-        } catch (BusinessRuleException $exception) {
-            throw ValidationException::withMessages(['email' => $exception->getMessage()]);
-        }
-
-        if (User::where('email', mb_strtolower($datos['email']))->exists()) {
-            throw ValidationException::withMessages(['email' => 'El correo ya está registrado.']);
-        }
-
-        return $datos;
+        return $request->validate($reglas, ['email.*' => $mensaje]);
     }
 
     private static function contieneSecuenciasNumericas(string $password): bool

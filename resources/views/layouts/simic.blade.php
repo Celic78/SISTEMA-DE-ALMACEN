@@ -20,7 +20,7 @@
         }
         if ($user->isTecnico() || $user->isAdmin()) { $navigation += ['cuadrillas.index' => ['Mis órdenes', '▤']]; }
         if ($user->isAlmacen() || $user->isAdmin()) { $navigation += ['almacen.solicitudes' => ['Solicitudes', '▤'], 'almacen.index' => ['Inventario', '▧'], 'almacen.bitacora' => ['Bitácora', '≡']]; }
-        if (! $isCoordinator && ! $user->isTecnico() && ! $user->isAlmacen()) { $navigation += ['reportes.create' => ['Nuevo reporte', '⊕'], 'reportes.index' => ['Mis reportes', '▤']]; }
+        if (! $isCoordinator && ! $user->isTecnico()) { $navigation += ['reportes.create' => ['Nuevo reporte', '⊕'], 'reportes.index' => ['Mis reportes', '▤']]; }
     @endphp
     <div class="workspace">
         <button class="sidebar-shade" data-close-menu aria-label="Cerrar menú" hidden></button>
