@@ -3,15 +3,7 @@
 @section('title', $titulo)
 
 @section('content')
-    <header class="module-heading">
-        <span class="module-heading-icon">
-            @include('partials.inicio-icono', ['icono' => 'inventario'])
-        </span>
-        <div class="module-heading-copy">
-            <h1>{{ $material->seccion?->nombre_seccion ?? 'Inventario' }}</h1>
-        </div>
-        @include('partials.ilustracion-modulo', ['figura' => 'inventario', 'detalle' => 'requisiciones'])
-    </header>
+    <h1 class="mb-4 text-2xl font-bold">{{ $material->seccion?->nombre_seccion ?? 'Inventario' }}</h1>
     <section class="warehouse-operation rounded-xl border border-slate-200 bg-white" aria-labelledby="warehouse-operation-title">
         <a class="button button-secondary" href="{{ route($rutaInventario, $volver) }}">← Volver</a>
         <h2 id="warehouse-operation-title" class="text-xl font-bold">{{ $titulo }}</h2>

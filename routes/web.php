@@ -1,7 +1,7 @@
 <?php
 
-use App\Controllers\ActividadController;
 use App\Controllers\AlmacenController;
+use App\Controllers\ActividadController;
 use App\Controllers\AuthController;
 use App\Controllers\BienEspacioController;
 use App\Controllers\PerfilController;
@@ -11,9 +11,8 @@ use App\Controllers\RequisicionController;
 use App\Controllers\TecnicoController;
 use App\Controllers\UbicacionController;
 use App\Http\Controllers\EvidenciaController;
-use App\Http\Controllers\InicioController;
-use App\Http\Middleware\RegistrarBitacoraSistema;
 use App\Http\Middleware\RequirePersonalPassword;
+use App\Http\Middleware\RegistrarBitacoraSistema;
 use App\Http\Requests\AgendaRecoleccionRequest;
 use App\Models\BitacoraSistema;
 use App\Models\CategoriaSolicitud;
@@ -25,11 +24,13 @@ use App\Models\Rol;
 use App\Models\Solicitud;
 use App\Models\User;
 use App\Services\AlmacenService;
+use App\Services\AuthService;
 use App\Services\CoordinacionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
@@ -66,9 +67,19 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
     Route::get('/primer-acceso', [AuthController::class, 'mostrarCambioInicial'])->name('password.initial.edit');
     Route::post('/primer-acceso', [AuthController::class, 'cambiarPasswordInicial'])->middleware('throttle:10,1')->name('password.initial.update');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::redirect('/panel', '/inicio');
-    Route::get('/inicio', [InicioController::class, 'show'])->name('dashboard');
-    Route::put('/inicio/accesos', [InicioController::class, 'update'])->name('inicio.accesos.update');
+    Route::get('/panel', function (Request $request, AuthService $authService): RedirectResponse {
+        $usuario = $request->user();
+
+        if (! $authService->puedeUsarCuenta($usuario)) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login');
+        }
+
+        return redirect()->to($authService->determinarRutaDestino($usuario));
+    })->name('dashboard');
 
     Route::middleware('role:Personal,Profesor,Coordinador,Tecnico,Almacen')->group(function (): void {
         Route::get('/reportes/crear', [ReporteController::class, 'crear'])->name('reportes.create');

@@ -3,15 +3,7 @@
 @section('title', 'Coordinación')
 
 @section('content')
-    <header class="module-heading">
-        <span class="module-heading-icon">
-            @include('partials.inicio-icono', ['icono' => 'incidencias'])
-        </span>
-        <div class="module-heading-copy">
-            <h1>Coordinación de mantenimiento</h1>
-        </div>
-        @include('partials.ilustracion-modulo', ['figura' => 'incidencias', 'detalle' => 'ordenes'])
-    </header>
+    <h1 class="mb-4 text-2xl font-bold">Coordinación de mantenimiento</h1>
     @include('partials.alerts')
     @php
         $filtroActual = request('estado') === 'nuevas' ? 'pendientes' : request('estado', 'pendientes');
@@ -42,9 +34,7 @@
                 @forelse ($recurrentes as $grupo)
                     <p>{{ $grupo->ubicacion_libre }} · {{ $grupo->categoria?->nombre_categoria }} · {{ $grupo->total }}</p>
                 @empty
-                    <p class="module-empty">
-                        @include('partials.estado-vacio-icono', ['figura' => 'incidencias'])
-                        Sin recurrencias registradas.</p>
+                    <p>Sin recurrencias registradas.</p>
                 @endforelse
             </div>
     </details>
@@ -139,9 +129,7 @@
                                 <button class="button button-primary" type="submit">Reasignar orden</button>
                             </form>
                         @else
-                            <p class="module-empty">
-                                @include('partials.estado-vacio-icono', ['figura' => 'incidencias'])
-                                No hay técnicos activos disponibles para reasignar esta orden.</p>
+                            <p>No hay técnicos activos disponibles para reasignar esta orden.</p>
                         @endif
                     </details>
                 @endif
@@ -284,9 +272,7 @@
                 @endif
             </article>
         @empty
-            <p class="module-empty" data-live-key="empty">
-                @include('partials.estado-vacio-icono', ['figura' => 'incidencias'])
-                {{ request('estado') === 'desactivados' ? 'No hay reportes desactivados.' : 'No hay órdenes para este estado.' }}</p>
+            <p data-live-key="empty">{{ request('estado') === 'desactivados' ? 'No hay reportes desactivados.' : 'No hay órdenes para este estado.' }}</p>
         @endforelse
     </div>
     {{ $ordenes->links() }}

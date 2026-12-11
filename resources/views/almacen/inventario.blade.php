@@ -3,15 +3,7 @@
 @section('title', $categoria['etiqueta'] ?? 'Inventario')
 
 @section('content')
-    <header class="module-heading">
-        <span class="module-heading-icon">
-            @include('partials.inicio-icono', ['icono' => 'inventario'])
-        </span>
-        <div class="module-heading-copy">
-            <h1>{{ $categoria['etiqueta'] ?? 'Inventario de materiales' }}</h1>
-        </div>
-        @include('partials.ilustracion-modulo', ['figura' => 'inventario', 'detalle' => 'requisiciones'])
-    </header>
+    <h1 class="mb-4 text-2xl font-bold">{{ $categoria['etiqueta'] ?? 'Inventario de materiales' }}</h1>
     @include('partials.alerts')
     @php
         $rutaInventario = $esCoordinacion ? 'coordinacion.inventario' : 'almacen.index';
@@ -103,9 +95,7 @@
                 @endunless
             </article>
         @empty
-            <p class="module-empty">
-                @include('partials.estado-vacio-icono', ['figura' => 'inventario'])
-                No hay materiales para esta búsqueda.</p>
+            <p>No hay materiales para esta búsqueda.</p>
         @endforelse
     </div>
     {{ $materiales->links() }}

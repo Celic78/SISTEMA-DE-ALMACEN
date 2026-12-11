@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Models\BitacoraSistema;
 use App\Models\OrdenTrabajo;
-use App\Models\Solicitud;
 use App\Models\User;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -25,36 +24,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        View::composer('inicio', function (BladeView $view): void {
-            $usuario = auth()->user();
-            if ($usuario?->email_tipo !== 'coordinador') {
-                return;
-            }
-
-            $hoy = now('America/Mexico_City')->startOfDay();
-            $zonaAplicacion = config('app.timezone');
-            $reporteDelDia = route('coordinacion.reportes-incidencias', ['periodo' => 'dia', 'fecha' => $hoy->toDateString()]);
-            $incidencias = Solicitud::query()
-                ->where('created_at', '>=', $hoy->copy()->setTimezone($zonaAplicacion))
-                ->where('created_at', '<', $hoy->copy()->addDay()->setTimezone($zonaAplicacion))
-                ->latest()->latest('id_solicitud')->limit(5)
-                ->get(['id_solicitud', 'descripcion_falla', 'created_at'])
-                ->map(fn (Solicitud $solicitud): array => [$solicitud->descripcion_falla, $solicitud->created_at, $reporteDelDia]);
-
-            $datos = $view->getData();
-            $accesos = $datos['accesos'];
-            $accesos['coordinacion.movimientos'][0] = 'Entradas / Salidas';
-            $view->with([
-                'actividadTitulo' => 'Incidencias del día',
-                'actividad' => $incidencias,
-                'actividadUrl' => $reporteDelDia,
-                'accesos' => $accesos,
-                'seleccion' => $usuario->accesos_inicio === null ? [
-                    'coordinacion.inventario', 'coordinacion.cuadrillas', 'coordinacion.movimientos', 'reportes.create',
-                ] : $datos['seleccion'],
-            ]);
-        });
-
         View::composer('layouts.private', function (BladeView $view): void {
             $usuario = auth()->user();
 

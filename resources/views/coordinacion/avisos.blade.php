@@ -3,15 +3,7 @@
 @section('title', 'Avisos de mantenimiento')
 
 @section('content')
-    <header class="module-heading">
-        <span class="module-heading-icon">
-            @include('partials.inicio-icono', ['icono' => 'calendario'])
-        </span>
-        <div class="module-heading-copy">
-            <h1>Avisos de mantenimiento</h1>
-        </div>
-        @include('partials.ilustracion-modulo', ['figura' => 'calendario', 'detalle' => 'proceso'])
-    </header>
+    <h1 class="mb-4 text-2xl font-bold">Avisos de mantenimiento</h1>
     @include('partials.alerts')
     <section class="mb-6 rounded-xl border border-slate-200 bg-white p-4">
         <h2 class="font-bold">Publicar aviso de mantenimiento</h2>

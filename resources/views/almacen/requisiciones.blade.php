@@ -3,15 +3,7 @@
 @section('title', 'Reportes y Requisiciones')
 
 @section('content')
-    <header class="module-heading">
-        <span class="module-heading-icon">
-            @include('partials.inicio-icono', ['icono' => 'requisiciones'])
-        </span>
-        <div class="module-heading-copy">
-            <h1>Requisiciones de materiales @if ($orden > 0) · Orden #{{ $orden }} @endif</h1>
-        </div>
-        @include('partials.ilustracion-modulo', ['figura' => 'requisiciones', 'detalle' => 'inventario'])
-    </header>
+    <h1 class="mb-4 text-2xl font-bold">Requisiciones de materiales @if ($orden > 0) · Orden #{{ $orden }} @endif</h1>
     @include('partials.alerts')
     @if ($esCoordinacion)
         @php
@@ -96,9 +88,7 @@
                 @endif
             </article>
         @empty
-            <p class="module-empty" data-live-key="empty">
-                @include('partials.estado-vacio-icono', ['figura' => 'requisiciones'])
-                No hay requisiciones en esta sección.</p>
+            <p data-live-key="empty">No hay requisiciones en esta sección.</p>
         @endforelse
     </div>
     {{ $paginasRequisiciones->links() }}

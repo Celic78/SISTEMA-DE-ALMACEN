@@ -45,7 +45,7 @@
         @if ($mostrarPestanas)
             <nav class="access-tabs" aria-label="Acceso institucional">
                 <a href="{{ route('login') }}" @if (! $registro) aria-current="page" @endif>Inicio de sesión</a>
-                <a href="{{ route('register') }}" @if ($registro) aria-current="page" @endif>Activar mi cuenta</a>
+                <a href="{{ route('register') }}" @if ($registro) aria-current="page" @endif>Registrarse</a>
             </nav>
         @endif
         <h1 id="access-title">{{ $titulo }}</h1>
@@ -56,7 +56,7 @@
             <p class="form-message" role="status">{{ session('status') }}</p>
         @endif
         @if ($registro)
-            <p class="registration-notice">Usa el correo personal o institucional que proporcionaste a Coordinación. Si tu cuenta ya está activa, inicia sesión o recupera tu contraseña.</p>
+            <p class="registration-notice">Escribe el correo que te proporcionaste a Coordinación. Te enviaremos un código para verificarlo.</p>
         @endif
         <form method="POST" action="{{ route($destino) }}">
             @csrf
@@ -103,7 +103,7 @@
             @if (request()->routeIs('login'))
                 <p class="mb-4"><a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a></p>
             @endif
-            <button class="button button-primary" type="submit">{{ $recuperacion ? 'Enviar código' : ($registro ? ($registroVerificacion ? 'Activar cuenta' : 'Enviar código') : ($restablecer ? $titulo : 'Entrar')) }}</button>
+            <button class="button button-primary" type="submit">{{ $recuperacion ? 'Enviar código' : ($registro ? ($registroVerificacion ? 'Crear cuenta' : 'Enviar código') : ($restablecer ? $titulo : 'Entrar')) }}</button>
         </form>
         @if ($registroVerificacion)
             <form method="POST" action="{{ route('register.store') }}" class="mt-3">

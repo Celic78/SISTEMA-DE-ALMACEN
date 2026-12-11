@@ -4,15 +4,7 @@
 
 @section('content')
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <header class="module-heading">
-            <span class="module-heading-icon">
-                @include('partials.inicio-icono', ['icono' => 'reportes'])
-            </span>
-            <div class="module-heading-copy">
-                <h1>@yield('title')</h1>
-            </div>
-            @include('partials.ilustracion-modulo', ['figura' => 'reportes', 'detalle' => 'historial'])
-        </header>
+        <h1 class="text-2xl font-bold">@yield('title')</h1>
         <a class="button button-primary" href="{{ route('reportes.create') }}">Nuevo reporte</a>
     </div>
     @include('partials.alerts')
@@ -85,9 +77,7 @@
                 @endif
             </article>
         @empty
-            <p class="module-empty" data-live-key="empty">
-                @include('partials.estado-vacio-icono', ['figura' => 'reportes'])
-                Todavía no has registrado reportes.</p>
+            <p data-live-key="empty">Todavía no has registrado reportes.</p>
         @endforelse
     </div>
     {{ $solicitudes->links() }}
