@@ -11,6 +11,7 @@ use App\Controllers\RequisicionController;
 use App\Controllers\TecnicoController;
 use App\Controllers\UbicacionController;
 use App\Http\Controllers\EvidenciaController;
+use App\Http\Controllers\InicioController;
 use App\Http\Middleware\RequirePersonalPassword;
 use App\Http\Middleware\RegistrarBitacoraSistema;
 use App\Http\Requests\AgendaRecoleccionRequest;
@@ -67,7 +68,7 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
     Route::get('/primer-acceso', [AuthController::class, 'mostrarCambioInicial'])->name('password.initial.edit');
     Route::post('/primer-acceso', [AuthController::class, 'cambiarPasswordInicial'])->middleware('throttle:10,1')->name('password.initial.update');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::get('/panel', function (Request $request, AuthService $authService): RedirectResponse {
+    Route::get('/panel', function (Request $request, AuthService $authService, InicioController $inicioController): View|RedirectResponse {
         $usuario = $request->user();
 
         if (! $authService->puedeUsarCuenta($usuario)) {
@@ -78,7 +79,7 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
             return redirect()->route('login');
         }
 
-        return redirect()->to($authService->determinarRutaDestino($usuario));
+        return $inicioController->show($request);
     })->name('dashboard');
 
     Route::middleware('role:Personal,Profesor,Coordinador,Tecnico,Almacen')->group(function (): void {

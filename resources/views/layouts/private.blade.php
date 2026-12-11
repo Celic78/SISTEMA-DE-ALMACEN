@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Panel') · SIRE-M</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=menu-movil-1' }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=inicio-panel-1' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
 </head>
@@ -22,7 +22,7 @@
             'almacen' => 'Almacén',
             default => $persona->isAdmin() ? 'Administrador' : 'Solicitante',
         };
-        $enlaces = match ($persona->email_tipo) {
+        $enlaces = ['dashboard' => 'Inicio'] + match ($persona->email_tipo) {
             'coordinador' => ['coordinacion.index' => 'Incidencias', 'coordinacion.reportes-incidencias' => 'Reportes de incidencias', 'coordinacion.actividad' => 'Actividad del sistema', 'coordinacion.cuadrillas' => 'Cuadrillas', 'coordinacion.registros' => 'Perfiles', 'coordinacion.ubicaciones' => 'Edificios y espacios', 'coordinacion.avisos.index' => 'Avisos de mantenimiento', 'coordinacion.inventario' => 'Inventario de materiales', 'coordinacion.movimientos' => 'Entradas / Salidas', 'coordinacion.requisiciones' => 'Requisiciones', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'coordinacion.historial' => 'Historial'],
             'tecnico' => ['cuadrillas.index' => 'Órdenes asignadas', 'reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes'],
             'almacen' => ['reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'reportes.estado' => 'Estado de reporte'],
