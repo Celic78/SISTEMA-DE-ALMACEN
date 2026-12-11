@@ -4,6 +4,7 @@ use App\Controllers\AlmacenController;
 use App\Controllers\ActividadController;
 use App\Controllers\AuthController;
 use App\Controllers\BienEspacioController;
+use App\Controllers\HistorialController;
 use App\Controllers\PerfilController;
 use App\Controllers\ReporteController;
 use App\Controllers\ReporteIncidenciasController;
@@ -111,26 +112,7 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
         Route::patch('/coordinacion/espacios/{espacio}/bienes/{bien}', [BienEspacioController::class, 'update'])->name('coordinacion.bienes.update');
         Route::delete('/coordinacion/espacios/{espacio}/bienes/{bien}', [BienEspacioController::class, 'destroy'])->name('coordinacion.bienes.destroy');
         Route::post('/coordinacion/personal', [AuthController::class, 'crearPersonal'])->name('coordinacion.personal.store');
-        Route::get('/coordinacion/historial', function (Request $request): View {
-            $filtros = $request->validate([
-                'folio' => ['nullable', 'integer', 'min:1'],
-                'mes' => ['nullable', 'date_format:Y-m'],
-            ]);
-            $ordenes = OrdenTrabajo::with(['solicitud.espacio.edificio', 'tecnico', 'evidenciasCierre', 'reporteFinal'])
-                ->where(fn ($estados) => $estados
-                    ->whereIn('estado', ['resuelta', 'cerrada', 'concluida'])
-                    ->orWhere(fn ($desactivadas) => $desactivadas->where('estado', 'cancelada')->whereNotNull('motivo_desactivacion')))
-                ->when($filtros['folio'] ?? null, fn ($ordenes, $folio) => $ordenes->where('id_solicitud', $folio))
-                ->when($filtros['mes'] ?? null, function ($ordenes, string $mes): void {
-                    $inicio = Carbon::parse($mes.'-01', 'America/Mexico_City');
-                    $ordenes->whereHas('solicitud', fn ($solicitudes) => $solicitudes
-                        ->where('created_at', '>=', $inicio->copy()->setTimezone(config('app.timezone')))
-                        ->where('created_at', '<', $inicio->copy()->addMonth()->setTimezone(config('app.timezone'))));
-                })
-                ->latest('id_orden')->paginate(15)->withQueryString();
-
-            return view('coordinacion.historial', compact('ordenes'));
-        })->name('coordinacion.historial');
+        Route::get('/coordinacion/historial', HistorialController::class)->name('coordinacion.historial');
         Route::get('/coordinacion', function (Request $request, CoordinacionService $servicio): View {
             $estados = match ($request->query('estado')) {
                 'pendientes', 'nuevas' => ['abierta'],

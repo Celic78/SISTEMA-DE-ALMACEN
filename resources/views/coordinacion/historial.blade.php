@@ -14,6 +14,12 @@
         <button class="button button-secondary">Buscar</button>
     </form>
 
+    @php($parametrosExportacion = request()->except(['page', 'formato']))
+    <div class="mb-5 flex flex-wrap gap-2">
+        <a class="button button-secondary" href="{{ route('coordinacion.historial', $parametrosExportacion + ['formato' => 'excel']) }}">Descargar Excel editable (.csv)</a>
+        <a class="button button-secondary" href="{{ route('coordinacion.historial', $parametrosExportacion + ['formato' => 'pdf']) }}" target="_blank" rel="noopener">Generar PDF / Imprimir</a>
+    </div>
+
     <div class="grid gap-4">
         @forelse ($ordenes as $orden)
             @php

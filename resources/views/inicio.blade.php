@@ -4,15 +4,6 @@
 
 @section('content')
     <div class="home-dashboard">
-        <header class="home-hero">
-            <span class="home-hero-icon" aria-hidden="true">⌂</span>
-            <div>
-                <h1>Inicio</h1>
-                <p>{{ $subtitulo }}</p>
-            </div>
-            <div class="home-hero-art" aria-hidden="true"><span>⚒</span><span>▤</span></div>
-        </header>
-
         <section class="home-stats" aria-label="Resumen del sistema">
             @foreach ($indicadores as $indicador)
                 <a class="home-stat home-stat-{{ $indicador['color'] }}" href="{{ $indicador['url'] }}">
