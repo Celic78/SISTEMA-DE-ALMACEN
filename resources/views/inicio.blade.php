@@ -4,6 +4,19 @@
 
 @section('content')
     <div class="home-dashboard">
+        <section class="home-notifications" data-live-notifications aria-live="polite" aria-label="Notificaciones">
+            <h1>Notificaciones</h1>
+            @forelse ($notificaciones as $notificacion)
+                <a class="home-notification" href="{{ $notificacion['url'] }}">
+                    <strong>{{ $notificacion['cantidad'] }}</strong>
+                    <span>{{ $notificacion['texto'] }}</span>
+                    <span class="home-notification-arrow" aria-hidden="true">›</span>
+                </a>
+            @empty
+                <p class="home-notifications-empty">No tienes notificaciones pendientes.</p>
+            @endforelse
+        </section>
+
         <section class="home-stats" aria-label="Resumen del sistema">
             @foreach ($indicadores as $indicador)
                 <a class="home-stat home-stat-{{ $indicador['color'] }}" href="{{ $indicador['url'] }}">

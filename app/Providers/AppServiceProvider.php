@@ -24,26 +24,68 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        View::composer('layouts.private', function (BladeView $view): void {
+        View::composer('inicio', function (BladeView $view): void {
             $usuario = auth()->user();
+            $notificaciones = [];
 
             if ($usuario?->email_tipo === 'coordinador') {
-                $view->with([
-                    'solicitudesDeAccesoPendientes' => User::where('estado_registro', 'pendiente')->count(),
-                    'reportesPendientesDeRevision' => OrdenTrabajo::where('estado', 'abierta')->whereHas('solicitud')->count(),
-                    'ordenesPorAutorizar' => OrdenTrabajo::where('estado', 'requiere_aprobacion')->whereHas('solicitud')->count(),
-                ]);
+                $solicitudes = User::where('estado_registro', 'pendiente')->count();
+                $reportes = OrdenTrabajo::where('estado', 'abierta')->whereHas('solicitud')->count();
+                $ordenes = OrdenTrabajo::where('estado', 'requiere_aprobacion')->whereHas('solicitud')->count();
+
+                if ($solicitudes > 0) {
+                    $notificaciones[] = [
+                        'cantidad' => $solicitudes,
+                        'texto' => $solicitudes === 1 ? 'Solicitud de acceso pendiente' : 'Solicitudes de acceso pendientes',
+                        'url' => route('coordinacion.registros'),
+                    ];
+                }
+
+                if ($reportes > 0) {
+                    $notificaciones[] = [
+                        'cantidad' => $reportes,
+                        'texto' => $reportes === 1 ? 'Reporte por revisar' : 'Reportes por revisar',
+                        'url' => route('coordinacion.index', ['estado' => 'nuevas']),
+                    ];
+                }
+
+                if ($ordenes > 0) {
+                    $notificaciones[] = [
+                        'cantidad' => $ordenes,
+                        'texto' => $ordenes === 1 ? 'Orden por autorizar' : 'Órdenes por autorizar',
+                        'url' => route('coordinacion.index', ['estado' => 'autorizaciones']),
+                    ];
+                }
             } elseif ($usuario?->email_tipo === 'almacen') {
-                $view->with('requisicionesPorAprobar', BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')
+                $requisiciones = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')
                     ->where(fn ($consulta) => $consulta->whereNull('descripcion->estado_requisicion')
                         ->orWhere('descripcion->estado_requisicion', 'pendiente'))
-                    ->count());
+                    ->count();
+
+                if ($requisiciones > 0) {
+                    $notificaciones[] = [
+                        'cantidad' => $requisiciones,
+                        'texto' => $requisiciones === 1 ? 'Requisición por aprobar' : 'Requisiciones por aprobar',
+                        'url' => route('almacen.requisiciones'),
+                    ];
+                }
             } elseif ($usuario?->email_tipo === 'tecnico') {
-                $view->with('asignacionesPendientes', OrdenTrabajo::asignadasA($usuario->id)
+                $asignaciones = OrdenTrabajo::asignadasA($usuario->id)
                     ->whereIn('estado', ['asignada', 'aprobada'])
                     ->with(['tecnico:id,name', 'tecnicoApoyo:id,name'])
-                    ->latest('id_orden')->limit(5)->get());
+                    ->latest('id_orden')->limit(5)->get();
+
+                foreach ($asignaciones as $asignacion) {
+                    $companero = $asignacion->nombreCompaneroTecnico((int) $usuario->id);
+                    $notificaciones[] = [
+                        'cantidad' => 1,
+                        'texto' => 'Orden #'.$asignacion->getKey().' asignada'.($companero ? ' · Trabajarás con '.$companero : ''),
+                        'url' => route('cuadrillas.index').'#orden-'.$asignacion->getKey(),
+                    ];
+                }
             }
+
+            $view->with('notificaciones', $notificaciones);
         });
     }
 }

@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Panel') · SIRE-M</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=inicio-panel-2' }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=inicio-notificaciones-2' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
 </head>
@@ -64,58 +64,6 @@
                     <span>Oscuro</span>
                 </button>
             </header>
-            @isset($solicitudesDeAccesoPendientes, $reportesPendientesDeRevision)
-                <div data-live-notifications aria-live="polite">
-                    @if ($solicitudesDeAccesoPendientes || $reportesPendientesDeRevision || $ordenesPorAutorizar)
-                        <nav class="pending-notifications" aria-label="Notificaciones pendientes">
-                            @if ($solicitudesDeAccesoPendientes)
-                                <a class="pending-notification pending-notification-access" href="{{ route('coordinacion.registros') }}">
-                                    <strong>{{ $solicitudesDeAccesoPendientes }}</strong>
-                                    {{ $solicitudesDeAccesoPendientes === 1 ? 'Solicitud de acceso pendiente' : 'Solicitudes de acceso pendientes' }}
-                                </a>
-                            @endif
-                            @if ($reportesPendientesDeRevision)
-                                <a class="pending-notification pending-notification-reports" href="{{ route('coordinacion.index', ['estado' => 'nuevas']) }}">
-                                    <strong>{{ $reportesPendientesDeRevision }}</strong>
-                                    {{ $reportesPendientesDeRevision === 1 ? 'Reporte por revisar' : 'Reportes por revisar' }}
-                                </a>
-                            @endif
-                            @if ($ordenesPorAutorizar)
-                                <a class="pending-notification pending-notification-reports" href="{{ route('coordinacion.index', ['estado' => 'autorizaciones']) }}">
-                                    <strong>{{ $ordenesPorAutorizar }}</strong> {{ $ordenesPorAutorizar === 1 ? 'Orden por autorizar' : 'Órdenes por autorizar' }}
-                                </a>
-                            @endif
-                        </nav>
-                    @endif
-                </div>
-            @endisset
-            @isset($requisicionesPorAprobar)
-                <div data-live-notifications aria-live="polite">
-                @if ($requisicionesPorAprobar > 0)
-                <nav class="pending-notifications" aria-label="Requisiciones pendientes">
-                    <a class="pending-notification pending-notification-reports" href="{{ route('almacen.requisiciones') }}">
-                        <strong>{{ $requisicionesPorAprobar }}</strong> {{ $requisicionesPorAprobar === 1 ? 'Requisición por aprobar' : 'Requisiciones por aprobar' }}
-                    </a>
-                </nav>
-                @endif
-                </div>
-            @endisset
-            @isset($asignacionesPendientes)
-                <div data-live-notifications aria-live="polite">
-                    @if ($asignacionesPendientes->isNotEmpty())
-                        <nav class="pending-notifications" aria-label="Órdenes pendientes de atención">
-                            @foreach ($asignacionesPendientes as $asignacion)
-                                <a class="pending-notification pending-notification-reports" href="{{ route('cuadrillas.index') }}#orden-{{ $asignacion->getKey() }}">
-                                    Orden #{{ $asignacion->getKey() }} asignada
-                                    @if ($companero = $asignacion->nombreCompaneroTecnico((int) $persona->id))
-                                        · Trabajarás con {{ $companero }}
-                                    @endif
-                                </a>
-                            @endforeach
-                        </nav>
-                    @endif
-                </div>
-            @endisset
             @yield('content')
         </main>
     </div>

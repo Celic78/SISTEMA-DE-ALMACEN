@@ -608,6 +608,28 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
 }
 
 .home-dashboard { display: grid; gap: 1.6rem; min-width: 0; }
+.home-notifications { display: grid; gap: .55rem; }
+.home-notifications h1 { margin: 0; font-size: 1.2rem; }
+.home-notification {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: .6rem .9rem;
+    border: 1px solid #be185d;
+    border-radius: .55rem;
+    color: #831843;
+    background: #fce7f3;
+    font-weight: 700;
+    text-decoration: none;
+}
+.home-notification:hover { text-decoration: underline; }
+.home-notification:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.home-notification strong { display: grid; place-items: center; min-width: 1.65rem; min-height: 1.65rem; padding-inline: .25rem; border: 1px solid currentColor; border-radius: 999px; font-size: .85rem; }
+.home-notification-arrow { margin-inline-start: .35rem; font-size: 1.4rem; line-height: 1; }
+.home-notifications-empty { margin: 0; color: var(--muted); }
+[data-theme="dark"] .home-notification { border-color: #f9a8d4; color: #fce7f3; background: #701a42; }
 .home-stat-icon, .home-quick-icon {
     display: grid;
     flex: 0 0 auto;
