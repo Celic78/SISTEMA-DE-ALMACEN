@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Panel') · SIRE-M</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=movimientos-tabla-1' }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=menu-movil-1' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
 </head>
@@ -31,7 +31,7 @@
         };
     @endphp
     <div class="workspace">
-        <aside class="workspace-sidebar" aria-label="Panel de usuario">
+        <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="Panel de usuario">
             <div class="workspace-sidebar-header">
                 <div class="brand">
                     <img class="brand-mark" src="{{ asset('mantresc-logo.png') }}" alt="" width="72" height="72">
@@ -45,8 +45,14 @@
                 @include('partials.menu-modulos')
             </div>
         </aside>
+        <button type="button" class="workspace-menu-backdrop" data-close-workspace-menu aria-label="Cerrar menú" hidden></button>
         <main class="workspace-content">
             <header class="workspace-topbar">
+                <button type="button" class="workspace-menu-toggle" data-workspace-menu-toggle aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Abrir menú">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
                 @include('partials.avatar-perfil', ['usuario' => $persona])
                 <div class="workspace-identity">
                     <strong>{{ $persona->name }}</strong>
@@ -113,6 +119,50 @@
             @yield('content')
         </main>
     </div>
+    <script>
+        (() => {
+            const workspace = document.querySelector('.workspace');
+            const sidebar = document.getElementById('workspace-sidebar');
+            const toggle = document.querySelector('[data-workspace-menu-toggle]');
+            const backdrop = document.querySelector('[data-close-workspace-menu]');
+            const mobileQuery = window.matchMedia('(max-width: 900px)');
+
+            if (!workspace || !sidebar || !toggle || !backdrop) {
+                return;
+            }
+
+            const setMenuOpen = (isOpen, returnFocus = false) => {
+                const shouldOpen = mobileQuery.matches && isOpen;
+                workspace.classList.toggle('is-menu-open', shouldOpen);
+                document.body.classList.toggle('workspace-menu-open', shouldOpen);
+                toggle.setAttribute('aria-expanded', String(shouldOpen));
+                toggle.setAttribute('aria-label', shouldOpen ? 'Cerrar menú' : 'Abrir menú');
+                sidebar.setAttribute('aria-hidden', String(mobileQuery.matches && !shouldOpen));
+                backdrop.hidden = !shouldOpen;
+
+                if (shouldOpen) {
+                    sidebar.querySelector('nav a')?.focus({ preventScroll: true });
+                } else if (returnFocus) {
+                    toggle.focus({ preventScroll: true });
+                }
+            };
+
+            toggle.addEventListener('click', () => {
+                setMenuOpen(toggle.getAttribute('aria-expanded') !== 'true');
+            });
+            backdrop.addEventListener('click', () => setMenuOpen(false, true));
+            sidebar.querySelectorAll('nav a').forEach((link) => {
+                link.addEventListener('click', () => setMenuOpen(false));
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+                    setMenuOpen(false, true);
+                }
+            });
+            mobileQuery.addEventListener('change', () => setMenuOpen(false));
+            setMenuOpen(false);
+        })();
+    </script>
     <script src="{{ asset('mantresc-visor.js') }}" defer></script>
     <script type="module" src="{{ asset('mantresc-live.js').'?v=5' }}"></script>
     @stack('scripts')

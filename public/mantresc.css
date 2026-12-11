@@ -547,6 +547,66 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
     .report-progress li:nth-child(odd)::before { content: none; }
 }
 
+.workspace-menu-toggle {
+    display: none;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: .55rem;
+    border: 1px solid var(--air-force-blue);
+    border-radius: .65rem;
+    color: var(--beige);
+    background: var(--dark-teal);
+    cursor: pointer;
+}
+.workspace-menu-toggle svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2; }
+.workspace-menu-toggle:focus-visible, .workspace-menu-backdrop:focus-visible { outline: 3px solid var(--beige); outline-offset: 2px; }
+.workspace-menu-backdrop { display: none; }
+
+@media (max-width: 900px) {
+    .workspace-sidebar {
+        position: fixed;
+        z-index: 1001;
+        inset: 0 auto 0 0;
+        width: min(86vw, 22rem);
+        height: 100vh;
+        height: 100dvh;
+        overflow-y: auto;
+        padding: 1rem;
+        border: 0;
+        border-right: 1px solid var(--dark-teal);
+        box-shadow: 1rem 0 2.5rem rgb(0 0 0 / 25%);
+        transform: translateX(-105%);
+        visibility: hidden;
+        transition: transform .22s ease, visibility .22s ease;
+    }
+    .workspace.is-menu-open .workspace-sidebar { transform: translateX(0); visibility: visible; }
+    .workspace-sidebar-header { flex-wrap: nowrap; }
+    .workspace-sidebar nav { grid-template-columns: minmax(0, 1fr); }
+    .workspace-sidebar nav a { display: flex; align-items: center; min-height: 2.9rem; }
+    .workspace-controls { margin-top: auto; }
+    .workspace-menu-toggle { display: inline-grid; }
+    .workspace-menu-backdrop:not([hidden]) {
+        display: block;
+        position: fixed;
+        z-index: 1000;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: rgb(0 15 20 / 62%);
+        cursor: default;
+    }
+    body.workspace-menu-open { overflow: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-sidebar { transition: none; }
+}
+
 .registration-notice {
     margin: 0 0 1rem;
     padding: .7rem .85rem;
