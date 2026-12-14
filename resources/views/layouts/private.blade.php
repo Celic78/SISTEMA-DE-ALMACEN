@@ -6,14 +6,14 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Panel') · SIRE-M</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=inicio-notificaciones-2' }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=cuadrillas-actividad-sticky-1' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
 </head>
 <body class="workspace-body">
     @php
         $persona = auth()->user();
-        $rolPerfil = match ($persona->email_tipo) {
+        $rolPerfil = $persona->isAdmin() ? 'Superadministradora' : match ($persona->email_tipo) {
             'personal' => $persona->area ?: 'Personal',
             'alumno' => 'Personal no habilitado',
             'profesor' => 'Profesor',

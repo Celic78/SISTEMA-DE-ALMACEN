@@ -23,7 +23,7 @@
         $destino = $registro ? ($registroVerificacion ? 'register.complete' : 'register.store') : ($recuperacion ? 'password.email' : ($restablecer ? 'password.update' : 'login.store'));
     @endphp
     <div class="access-layout">
-        <a class="access-back" href="{{ route('home') }}">← Volver</a>
+        <a class="access-back sticky-back" href="{{ route('home') }}">← Volver</a>
         @if ($errors->any())
             <ul class="form-message access-errors" role="alert">
                 @foreach ($errors->all() as $error)

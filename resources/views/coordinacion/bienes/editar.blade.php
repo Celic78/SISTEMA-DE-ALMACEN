@@ -3,7 +3,7 @@
 @section('title', 'Editar ficha del bien')
 
 @section('content')
-    <a class="button button-secondary" href="{{ route('coordinacion.bienes.index', $espacio) }}"><span aria-hidden="true">←</span> Volver</a>
+    <a class="button button-secondary sticky-back" href="{{ route('coordinacion.bienes.index', $espacio) }}"><span aria-hidden="true">←</span> Volver</a>
     <h1 class="mt-2 text-2xl font-bold">Editar {{ $bien->nombre }}</h1>
     <p class="mb-4 text-slate-600">{{ $espacio->edificio->nombre }} · {{ $espacio->nombre_espacio }}</p>
     @include('partials.alerts')

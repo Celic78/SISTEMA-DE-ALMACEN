@@ -7,18 +7,20 @@ use App\Http\Controllers\Controller;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\AuthService;
+use App\Services\NotificacionesSirem;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AuthController extends Controller
 {
@@ -179,7 +181,7 @@ class AuthController extends Controller
                     Mail::raw("Tu código para activar tu cuenta de SIRE-M es: {$codigo}.\n\nEs válido durante 5 minutos.", function ($mensaje) use ($email): void {
                         $mensaje->to($email)->subject('Activa tu cuenta de SIRE-M');
                     });
-                } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+                } catch (TransportExceptionInterface $exception) {
                     report($exception);
                 }
             }
@@ -190,7 +192,7 @@ class AuthController extends Controller
             ->with('status', 'Si el correo fue precargado por Coordinación, recibirás un código válido durante 5 minutos para crear tu contraseña.');
     }
 
-    public function completarRegistro(Request $request): RedirectResponse
+    public function completarRegistro(Request $request, NotificacionesSirem $notificaciones): RedirectResponse
     {
         $datos = $request->validate([
             'email' => ['required', 'email', 'max:254'],
@@ -243,10 +245,22 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['codigo' => 'El código no es válido o ha caducado. Solicita uno nuevo.']);
         }
 
+        $cuentaActivada = User::where('email', $email)->first();
+        if ($cuentaActivada !== null) {
+            $notificaciones->enviar(
+                $notificaciones->coordinacion(),
+                'Cuenta de personal activada',
+                $cuentaActivada->name.' activó su cuenta con el correo '.$cuentaActivada->email.'.',
+                route('coordinacion.registros'),
+                'cuenta_activada',
+                $cuentaActivada
+            );
+        }
+
         return redirect()->route('login')->with('status', 'Cuenta activada. Ya puedes iniciar sesión con tu correo y contraseña.');
     }
 
-    public function cambiarEstadoCuenta(Request $request, User $usuario): RedirectResponse
+    public function cambiarEstadoCuenta(Request $request, User $usuario, NotificacionesSirem $notificaciones): RedirectResponse
     {
         $datos = $request->validate(['estado' => ['required', 'in:aprobado,desactivado']]);
         $desactivar = $datos['estado'] === 'desactivado';
@@ -269,6 +283,17 @@ class AuthController extends Controller
                     ->where('user_id', $cuenta->getKey())->delete();
             }
         });
+
+        $notificaciones->enviar(
+            [$usuario->fresh()],
+            $desactivar ? 'Cuenta desactivada' : 'Cuenta reactivada',
+            $desactivar
+                ? 'Coordinación desactivó tu acceso a SIRE-M. Contacta a Coordinación si consideras que es un error.'
+                : 'Coordinación reactivó tu acceso a SIRE-M. Ya puedes iniciar sesión.',
+            route('login'),
+            'estado_cuenta',
+            $request->user()
+        );
 
         return back()->with('status', $desactivar ? 'Cuenta desactivada.' : 'Cuenta reactivada.');
     }
@@ -318,7 +343,7 @@ class AuthController extends Controller
                     Mail::raw("Tu código de recuperación de SIRE-M es: {$codigo}.\n\nEs válido durante 5 minutos.", function ($mensaje) use ($email): void {
                         $mensaje->to($email)->subject('Código de recuperación de SIRE-M');
                     });
-                } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface $exception) {
+                } catch (TransportExceptionInterface $exception) {
                     report($exception);
                 }
             }

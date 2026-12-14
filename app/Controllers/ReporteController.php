@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\CategoriaSolicitud;
 use App\Models\Espacio;
 use App\Models\Plantel;
+use App\Models\User;
+use App\Services\NotificacionesSirem;
 use App\Services\SolicitudService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +53,7 @@ class ReporteController extends Controller
             ->get(['id', 'nombre', 'codigo_inventario', 'ubicacion_interna']));
     }
 
-    public function guardar(Request $request): RedirectResponse
+    public function guardar(Request $request, NotificacionesSirem $notificaciones): RedirectResponse
     {
         $momentoDelReporte = now('America/Mexico_City');
         $datos = $request->validate([
@@ -103,6 +105,16 @@ class ReporteController extends Controller
         } catch (BusinessRuleException $exception) {
             throw ValidationException::withMessages(['reporte' => $exception->getMessage()]);
         }
+
+        $notificaciones->enviar(
+            $notificaciones->coordinacion()->push($request->user()),
+            'Nuevo reporte recibido',
+            'Se registró el reporte #'.$solicitud->getKey().': '.mb_strimwidth($solicitud->descripcion_falla, 0, 180, '…'),
+            fn (User $destinatario): string => $destinatario->isCoordinador()
+                ? route('coordinacion.index', ['estado' => 'nuevas'])
+                : route('reportes.index'),
+            'reporte_nuevo'
+        );
 
         return redirect()->route('reportes.index')->with('status', 'Reporte #'.$solicitud->getKey().' registrado.');
     }

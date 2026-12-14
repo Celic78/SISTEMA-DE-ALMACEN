@@ -9,7 +9,9 @@ use App\Models\BitacoraSistema;
 use App\Models\Existencia;
 use App\Models\Material;
 use App\Models\OrdenTrabajo;
+use App\Models\User;
 use App\Services\AlmacenService;
+use App\Services\NotificacionesSirem;
 use App\Services\TecnicoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class RequisicionController extends Controller
 {
-    public function solicitar(AgendaRecoleccionRequest $request, OrdenTrabajo $orden, TecnicoService $tecnicoService): RedirectResponse
+    public function solicitar(AgendaRecoleccionRequest $request, OrdenTrabajo $orden, TecnicoService $tecnicoService, NotificacionesSirem $notificaciones): RedirectResponse
     {
         $lista = $request->validate(['insumos' => ['nullable', 'array', 'max:15'], 'insumos.*' => ['array:id_material,cantidad']]);
         $insumos = array_values(array_filter($lista['insumos'] ?? [], fn (array $insumo): bool => filled($insumo['id_material'] ?? null) || filled($insumo['cantidad'] ?? null)));
@@ -144,12 +146,27 @@ class RequisicionController extends Controller
             }
         });
 
+        $destinatarios = $notificaciones->almacen();
+        if (! $esCoordinacion) {
+            $destinatarios = $destinatarios->concat($notificaciones->coordinacion());
+        }
+        $notificaciones->enviar(
+            $destinatarios,
+            'Nueva solicitud de material',
+            'Se solicitó material para la orden #'.$orden->getKey().'. Revisa la requisición y su fecha de recolección.',
+            fn (User $destinatario): string => $destinatario->isAlmacen()
+                ? route('almacen.requisiciones', ['vista' => 'pendientes'])
+                : route('coordinacion.requisiciones'),
+            'requisicion_material',
+            $request->user()
+        );
+
         $destino = $esCoordinacion ? back() : redirect()->route('cuadrillas.index', ['estado' => 'proceso']);
 
         return $destino->with('status', 'Solicitud enviada a Almacén.');
     }
 
-    public function solicitarFueraDeCatalogo(AgendaRecoleccionRequest $request, OrdenTrabajo $orden): RedirectResponse
+    public function solicitarFueraDeCatalogo(AgendaRecoleccionRequest $request, OrdenTrabajo $orden, NotificacionesSirem $notificaciones): RedirectResponse
     {
         $datos = $request->validate([
             'nombre_material' => ['required', 'string', 'max:120'],
@@ -178,10 +195,25 @@ class RequisicionController extends Controller
             ]);
         }, 3);
 
+        $destinatarios = $notificaciones->almacen();
+        if (! $request->routeIs('coordinacion.ordenes.solicitar-material')) {
+            $destinatarios = $destinatarios->concat($notificaciones->coordinacion());
+        }
+        $notificaciones->enviar(
+            $destinatarios,
+            'Solicitud de material no catalogado',
+            'Se solicitó "'.$datos['nombre_material'].'" para la orden #'.$orden->getKey().'.',
+            fn (User $destinatario): string => $destinatario->isAlmacen()
+                ? route('almacen.requisiciones', ['vista' => 'pendientes'])
+                : route('coordinacion.requisiciones'),
+            'requisicion_fuera_catalogo',
+            $request->user()
+        );
+
         return back()->with('status', 'Solicitud enviada directamente a Almacén.');
     }
 
-    public function aprobar(Request $request, BitacoraSistema $registro, AlmacenService $almacen): RedirectResponse
+    public function aprobar(Request $request, BitacoraSistema $registro, AlmacenService $almacen, NotificacionesSirem $notificaciones): RedirectResponse
     {
         abort_if($request->user()->email_tipo === 'coordinador', 403);
 
@@ -227,10 +259,24 @@ class RequisicionController extends Controller
             throw ValidationException::withMessages(['entrega' => $exception->getMessage()]);
         }
 
+        $detalle = json_decode((string) $registro->fresh()->descripcion, true, flags: JSON_THROW_ON_ERROR);
+        $orden = OrdenTrabajo::with(['tecnico', 'solicitud.usuario'])->find($detalle['id_orden'] ?? 0);
+        $destinatarios = $notificaciones->coordinacion()->concat(collect([$orden?->tecnico, $orden?->solicitud?->usuario]));
+        $notificaciones->enviar(
+            $destinatarios,
+            'Solicitud de material aprobada',
+            'Almacén aprobó y registró la salida de materiales de la orden #'.($orden?->getKey() ?? '—').'.',
+            fn (User $destinatario): string => $destinatario->isTecnico()
+                ? route('cuadrillas.index')
+                : ($destinatario->isCoordinador() ? route('coordinacion.requisiciones') : route('reportes.index')),
+            'requisicion_aprobada',
+            $request->user()
+        );
+
         return back()->with('status', 'Requisición aprobada. Se registró la salida.');
     }
 
-    public function registrarRecoleccion(Request $request, BitacoraSistema $registro, AlmacenService $almacen): RedirectResponse
+    public function registrarRecoleccion(Request $request, BitacoraSistema $registro, AlmacenService $almacen, NotificacionesSirem $notificaciones): RedirectResponse
     {
         abort_if($request->user()->email_tipo === 'coordinador', 403);
 
@@ -262,6 +308,21 @@ class RequisicionController extends Controller
             $detalle['fecha_resultado_recoleccion'] = now()->toDateTimeString();
             $actual->update(['descripcion' => json_encode($detalle, JSON_THROW_ON_ERROR)]);
         }, 3);
+
+        $detalle = json_decode((string) $registro->fresh()->descripcion, true, flags: JSON_THROW_ON_ERROR);
+        $orden = OrdenTrabajo::with(['tecnico', 'solicitud.usuario'])->find($detalle['id_orden'] ?? 0);
+        $estado = $recogido ? 'recogido' : 'no recogido';
+        $destinatarios = $notificaciones->coordinacion()->concat(collect([$orden?->tecnico, $orden?->solicitud?->usuario]));
+        $notificaciones->enviar(
+            $destinatarios,
+            'Estado de recolección actualizado',
+            'El material de la orden #'.($orden?->getKey() ?? '—').' fue marcado como '.$estado.'.',
+            fn (User $destinatario): string => $destinatario->isTecnico()
+                ? route('cuadrillas.index')
+                : ($destinatario->isCoordinador() ? route('coordinacion.requisiciones') : route('reportes.index')),
+            'recoleccion_material',
+            $request->user()
+        );
 
         return back()->with('status', $recogido ? 'Material marcado como recogido.' : 'Material no recogido. Las existencias se reintegraron.');
     }

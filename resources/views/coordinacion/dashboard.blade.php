@@ -9,7 +9,7 @@
         $filtroActual = request('estado') === 'nuevas' ? 'pendientes' : request('estado', 'pendientes');
     @endphp
     @if ($filtroActual !== 'pendientes')
-        <a class="button button-secondary mb-4" href="{{ route('coordinacion.index') }}">← Volver a pendientes</a>
+        <a class="button button-secondary sticky-back mb-4" href="{{ route('coordinacion.index') }}">← Volver a pendientes</a>
     @endif
     <details class="mb-5 rounded-xl border border-slate-200 bg-white p-4">
         <summary class="cursor-pointer font-bold">Métricas de mantenimiento</summary>

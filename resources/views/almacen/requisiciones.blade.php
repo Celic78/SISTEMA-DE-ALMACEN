@@ -10,10 +10,10 @@
             $desde = request('desde');
             $estadoRegreso = in_array($desde, ['pendientes', 'asignadas', 'proceso', 'terminadas', 'duplicados', 'autorizaciones', 'desactivados'], true) ? $desde : 'pendientes';
         @endphp
-        <a class="button button-secondary mb-4" href="{{ route('coordinacion.index', ['estado' => $estadoRegreso]) }}{{ $orden > 0 ? '#orden-'.$orden : '' }}">← Volver a incidencias</a>
+        <a class="button button-secondary sticky-back mb-4" href="{{ route('coordinacion.index', ['estado' => $estadoRegreso]) }}{{ $orden > 0 ? '#orden-'.$orden : '' }}">← Volver a incidencias</a>
         <p class="mb-4">Consulta el material solicitado y su estado. Almacén aprueba y registra la recolección.</p>
     @else
-        <a class="button button-secondary mb-4" href="{{ route('almacen.movimientos') }}">← Volver a entradas y salidas</a>
+        <a class="button button-secondary sticky-back mb-4" href="{{ route('almacen.movimientos') }}">← Volver a entradas y salidas</a>
     @endif
     <nav class="mb-4 flex flex-wrap gap-2" aria-label="Estado de las requisiciones">
         @foreach (['pendientes' => 'Pendientes', 'recogidas' => 'Recogidas', 'otras' => 'No recogidas y canceladas'] + ($esCoordinacion ? ['todas' => 'Todas'] : []) as $filtro => $etiqueta)

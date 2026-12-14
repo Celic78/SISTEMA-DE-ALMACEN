@@ -1095,3 +1095,17 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
 .recoleccion-dias button:disabled, .recoleccion-navegacion button:disabled { opacity: .45; cursor: not-allowed; }
 .material-request-fields :is(input, select) { width: 100%; }
 .material-request-note, .material-request-fields .material-search-status { grid-column: 1 / -1; }
+.sticky-back {
+    position: sticky;
+    top: .75rem;
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 16%);
+}
+
+[data-shift-form][hidden] {
+    display: none;
+}

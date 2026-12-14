@@ -11,6 +11,7 @@ use App\Models\Material;
 use App\Models\OrdenTrabajo;
 use App\Models\User;
 use App\Services\CoordinacionService;
+use App\Services\NotificacionesSirem;
 use App\Services\TecnicoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -86,7 +87,7 @@ class TecnicoController extends Controller
     /**
      * Actualiza el estado dentro del flujo de atención de la orden de trabajo.
      */
-    public function actualizarEstado(Request $request): RedirectResponse|JsonResponse
+    public function actualizarEstado(Request $request, NotificacionesSirem $notificaciones): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'id_orden' => ['required', 'integer', 'exists:ordenes_trabajo,id_orden'],
@@ -98,7 +99,7 @@ class TecnicoController extends Controller
         ]);
 
         /** @var OrdenTrabajo $orden */
-        $orden = OrdenTrabajo::with('solicitud')->findOrFail($validated['id_orden']);
+        $orden = OrdenTrabajo::with('solicitud.usuario')->findOrFail($validated['id_orden']);
         /** @var User $tecnico */
         $tecnico = Auth::user();
         abort_unless($tecnico !== null && (int) $orden->id_tecnico === (int) $tecnico->id, 403);
@@ -158,6 +159,17 @@ class TecnicoController extends Controller
                 ]);
             }
 
+            $notificaciones->enviar(
+                $notificaciones->coordinacion()->concat(collect([$orden->solicitud?->usuario])),
+                'Reporte actualizado',
+                'La orden #'.$orden->getKey().' cambió a "'.$nuevoEstado.'".'.(filled($validated['comentarios'] ?? null) ? ' Nota: '.mb_strimwidth($validated['comentarios'], 0, 160, '…') : ''),
+                fn (User $destinatario): string => $destinatario->isCoordinador()
+                    ? route('coordinacion.index', ['estado' => $nuevoEstado === 'resuelta' ? 'terminadas' : 'proceso'])
+                    : route('reportes.index'),
+                'cambio_estado_reporte',
+                $tecnico
+            );
+
             $mensaje = "Estado de la orden #{$orden->id_orden} actualizado con éxito a '{$nuevoEstado}'.";
 
             if ($request->wantsJson()) {
@@ -182,7 +194,7 @@ class TecnicoController extends Controller
     /**
      * Registra la estimación y compromiso de tiempo SLA para la resolución de la orden.
      */
-    public function estimarTiempo(Request $request): RedirectResponse|JsonResponse
+    public function estimarTiempo(Request $request, NotificacionesSirem $notificaciones): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'id_orden' => ['required', 'integer', 'exists:ordenes_trabajo,id_orden'],
@@ -217,6 +229,17 @@ class TecnicoController extends Controller
                     $validated['comentarios'] ?? null
                 );
             });
+
+            $notificaciones->enviar(
+                $notificaciones->coordinacion()->concat(collect([$orden->solicitud?->usuario])),
+                'Trabajo iniciado',
+                'El técnico inició la orden #'.$orden->getKey().' y registró un compromiso de '.$validated['horas_estimadas_sla'].' horas.',
+                fn (User $destinatario): string => $destinatario->isCoordinador()
+                    ? route('coordinacion.index', ['estado' => 'proceso'])
+                    : route('reportes.index'),
+                'orden_iniciada',
+                $tecnico
+            );
 
             $mensaje = "Compromiso SLA registrado: {$validated['horas_estimadas_sla']} hrs estimadas para la orden #{$orden->id_orden}. Labores iniciadas.";
 

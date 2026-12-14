@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Services\BusquedaAproximada;
-
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -108,7 +107,8 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
-        return $this->hasAnyRol(['Administrador', 'Admin']);
+        return mb_strtolower(trim((string) $this->email)) === mb_strtolower((string) config('auth.correo_superadministrador'))
+            || $this->hasAnyRol(['Administrador', 'Admin']);
     }
 
     #[Scope]
@@ -135,7 +135,9 @@ class User extends Authenticatable
 
     public function tieneAccesoPrivilegiadoRestringido(): bool
     {
-        return $this->email !== config('auth.correo_coordinadora') && $this->isCoordinador();
+        return ! $this->isAdmin()
+            && mb_strtolower(trim((string) $this->email)) !== mb_strtolower((string) config('auth.correo_coordinadora'))
+            && $this->isCoordinador();
     }
 
     /**

@@ -6,7 +6,7 @@
     <h1 class="mb-4 text-2xl font-bold">{{ $requisicion > 0 ? 'Reporte de salida · Orden #'.$orden : 'Historial de movimientos' }}</h1>
     @include('partials.alerts')
     @if ($requisicion > 0)
-        <a class="button button-secondary mb-4" href="{{ route($esCoordinacion ? 'coordinacion.requisiciones' : 'almacen.requisiciones', ['orden' => $orden, 'desde' => request('desde')]) }}">← Volver a requisiciones</a>
+        <a class="button button-secondary sticky-back mb-4" href="{{ route($esCoordinacion ? 'coordinacion.requisiciones' : 'almacen.requisiciones', ['orden' => $orden, 'desde' => request('desde')]) }}">← Volver a requisiciones</a>
     @endif
     @unless ($requisicion > 0)
     @php($rutaMovimientos = $esCoordinacion ? 'coordinacion.movimientos' : 'almacen.movimientos')

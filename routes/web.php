@@ -1,7 +1,7 @@
 <?php
 
-use App\Controllers\AlmacenController;
 use App\Controllers\ActividadController;
+use App\Controllers\AlmacenController;
 use App\Controllers\AuthController;
 use App\Controllers\BienEspacioController;
 use App\Controllers\HistorialController;
@@ -13,8 +13,9 @@ use App\Controllers\TecnicoController;
 use App\Controllers\UbicacionController;
 use App\Http\Controllers\EvidenciaController;
 use App\Http\Controllers\InicioController;
-use App\Http\Middleware\RequirePersonalPassword;
+use App\Http\Controllers\NotificacionController;
 use App\Http\Middleware\RegistrarBitacoraSistema;
+use App\Http\Middleware\RequirePersonalPassword;
 use App\Http\Requests\AgendaRecoleccionRequest;
 use App\Models\BitacoraSistema;
 use App\Models\CategoriaSolicitud;
@@ -28,6 +29,7 @@ use App\Models\User;
 use App\Services\AlmacenService;
 use App\Services\AuthService;
 use App\Services\CoordinacionService;
+use App\Services\NotificacionesSirem;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,6 +71,8 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
     Route::get('/primer-acceso', [AuthController::class, 'mostrarCambioInicial'])->name('password.initial.edit');
     Route::post('/primer-acceso', [AuthController::class, 'cambiarPasswordInicial'])->middleware('throttle:10,1')->name('password.initial.update');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/notificaciones/{notification}', [NotificacionController::class, 'abrir'])
+        ->name('notificaciones.abrir');
     Route::get('/panel', function (Request $request, AuthService $authService, InicioController $inicioController): View|RedirectResponse {
         $usuario = $request->user();
 
@@ -218,7 +222,7 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
             return back()->with('status', 'Costo real registrado.');
         })->name('coordinacion.ordenes.costo');
 
-        Route::post('/coordinacion/ordenes/{orden}/asignar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
+        Route::post('/coordinacion/ordenes/{orden}/asignar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio, NotificacionesSirem $notificaciones): RedirectResponse {
             $datos = $request->validate([
                 'id_tecnico' => ['required', 'integer'],
                 'id_tecnico_apoyo' => ['nullable', 'integer', 'different:id_tecnico', 'prohibited_if:tecnico_extra,1'],
@@ -269,12 +273,41 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
                 );
             });
 
+            $ordenActual = OrdenTrabajo::with('solicitud.usuario')->findOrFail($orden->getKey());
+            $destinatarios = User::whereKey(array_filter([$datos['id_tecnico'], $datos['id_tecnico_apoyo'] ?? null]))->get();
+            if ($ordenActual->solicitud?->usuario !== null) {
+                $destinatarios->push($ordenActual->solicitud->usuario);
+            }
+            $notificaciones->enviar(
+                $destinatarios,
+                'Nueva orden asignada',
+                'La orden #'.$ordenActual->getKey().' fue asignada a tu cuadrilla. '.mb_strimwidth((string) $ordenActual->solicitud?->descripcion_falla, 0, 160, '…'),
+                fn (User $destinatario): string => $destinatario->isTecnico()
+                    ? route('cuadrillas.index')
+                    : ($destinatario->isCoordinador() ? route('coordinacion.index') : route('reportes.index')),
+                'orden_asignada',
+                $request->user()
+            );
+
             return back()->with('status', 'Asignación guardada.');
         })->name('coordinacion.ordenes.asignar');
 
-        Route::patch('/coordinacion/ordenes/{orden}/reasignar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
+        Route::patch('/coordinacion/ordenes/{orden}/reasignar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio, NotificacionesSirem $notificaciones): RedirectResponse {
             $datos = $request->validate(['id_tecnico' => ['required', 'integer']]);
+            $tecnicoAnterior = User::find($orden->id_tecnico);
             $servicio->reasignarOrden($orden, (int) $datos['id_tecnico'], $request->user());
+            $ordenActual = OrdenTrabajo::with('solicitud.usuario')->findOrFail($orden->getKey());
+            $destinatarios = collect([User::find($datos['id_tecnico']), $tecnicoAnterior, $ordenActual->solicitud?->usuario]);
+            $notificaciones->enviar(
+                $destinatarios,
+                'Orden reasignada',
+                'La orden #'.$ordenActual->getKey().' cambió de técnico responsable.',
+                fn (User $destinatario): string => $destinatario->isTecnico()
+                    ? route('cuadrillas.index')
+                    : ($destinatario->isCoordinador() ? route('coordinacion.index') : route('reportes.index')),
+                'orden_reasignada',
+                $request->user()
+            );
 
             return back()->with('status', 'Orden reasignada. Se conservó el avance.');
         })->name('coordinacion.ordenes.reasignar');
@@ -282,16 +315,24 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
         Route::get('/coordinacion/requisiciones', [AlmacenController::class, 'requisicionesPendientes'])->name('coordinacion.requisiciones');
         Route::post('/coordinacion/ordenes/{orden}/requisiciones', [RequisicionController::class, 'solicitar'])->name('coordinacion.ordenes.requisicion');
         Route::post('/coordinacion/ordenes/{orden}/material', [RequisicionController::class, 'solicitarFueraDeCatalogo'])->name('coordinacion.ordenes.solicitar-material');
-        Route::post('/coordinacion/ordenes/{orden}/preaviso', function (AgendaRecoleccionRequest $request, OrdenTrabajo $orden, AlmacenService $almacen): RedirectResponse {
+        Route::post('/coordinacion/ordenes/{orden}/preaviso', function (AgendaRecoleccionRequest $request, OrdenTrabajo $orden, AlmacenService $almacen, NotificacionesSirem $notificaciones): RedirectResponse {
             $datos = $request->validate([
                 'instrucciones' => ['required', 'string', 'max:500'],
             ]);
             abort_unless($orden->tecnico !== null && in_array($orden->estado, ['asignada', 'aprobada', 'en_proceso', 'en_espera'], true), 409);
             $almacen->registrarPreavisoCoordinacion($orden, $request->user(), $request->momento(), $datos['instrucciones']);
+            $notificaciones->enviar(
+                $notificaciones->almacen(),
+                'Preaviso de recolección',
+                'Coordinación envió un preaviso para la orden #'.$orden->getKey().'.',
+                route('almacen.requisiciones'),
+                'preaviso_almacen',
+                $request->user()
+            );
 
             return back()->with('status', 'Preaviso enviado a Almacén.');
         })->name('coordinacion.ordenes.preaviso');
-        Route::post('/coordinacion/ordenes/{orden}/decidir', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
+        Route::post('/coordinacion/ordenes/{orden}/decidir', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio, NotificacionesSirem $notificaciones): RedirectResponse {
             $datos = $request->validate([
                 'decision' => ['required', 'in:aprobar,rechazar'],
                 'motivo' => ['required', 'string', 'max:500'],
@@ -308,12 +349,35 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
                 $servicio->sincronizarEstadoSolicitudesHijas($actual->solicitud, $actual->estado, $request->user(), $datos['motivo']);
             });
 
+            $ordenActual = OrdenTrabajo::with('solicitud.usuario')->findOrFail($orden->getKey());
+            $notificaciones->enviar(
+                collect([$ordenActual->tecnico, $ordenActual->solicitud?->usuario]),
+                'Decisión sobre la orden',
+                'La solicitud de autorización para la orden #'.$ordenActual->getKey().' fue '.($datos['decision'] === 'aprobar' ? 'aprobada' : 'rechazada').'.',
+                fn (User $destinatario): string => $destinatario->isTecnico()
+                    ? route('cuadrillas.index')
+                    : ($destinatario->isCoordinador() ? route('coordinacion.index') : route('reportes.index')),
+                'decision_orden',
+                $request->user()
+            );
+
             return back()->with('status', 'Decisión registrada.');
         })->name('coordinacion.ordenes.decidir');
 
-        Route::patch('/coordinacion/ordenes/{orden}/desactivar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio): RedirectResponse {
+        Route::patch('/coordinacion/ordenes/{orden}/desactivar', function (Request $request, OrdenTrabajo $orden, CoordinacionService $servicio, NotificacionesSirem $notificaciones): RedirectResponse {
             $datos = $request->validate(['motivo_desactivacion' => ['required', 'string', 'max:500']]);
             $servicio->desactivarReporte($orden, $request->user(), $datos['motivo_desactivacion']);
+            $ordenActual = OrdenTrabajo::with('solicitud.usuario')->findOrFail($orden->getKey());
+            $notificaciones->enviar(
+                collect([$ordenActual->solicitud?->usuario, $ordenActual->tecnico]),
+                'Reporte desactivado',
+                'El reporte de la orden #'.$ordenActual->getKey().' fue desactivado. Motivo: '.$datos['motivo_desactivacion'],
+                fn (User $destinatario): string => $destinatario->isTecnico()
+                    ? route('cuadrillas.index')
+                    : route('reportes.index'),
+                'reporte_desactivado',
+                $request->user()
+            );
 
             return back()->with('status', 'Reporte desactivado.');
         })->name('coordinacion.ordenes.desactivar');
@@ -408,6 +472,20 @@ Route::middleware(['auth', RequirePersonalPassword::class, RegistrarBitacoraSist
 
             return view('coordinacion.cuadrillas', compact('tecnicos', 'buscar'));
         })->name('coordinacion.cuadrillas');
+        Route::get('/coordinacion/cuadrillas/{usuario}/reportes', function (User $usuario): View {
+            abort_unless($usuario->email_tipo === 'tecnico' && $usuario->hasRol('Tecnico'), 404);
+            $usuario->load('roles');
+            $rolTecnico = $usuario->roles->firstWhere('nombre_rol', 'Tecnico');
+            $ordenes = OrdenTrabajo::asignadasA((int) $usuario->getKey())
+                ->with(['solicitud.espacio.edificio', 'solicitud.categoria', 'solicitud.prioridad'])
+                ->latest('id_orden')->paginate(20)->withQueryString();
+
+            return view('coordinacion.cuadrilla-reportes', [
+                'tecnico' => $usuario,
+                'turno' => $rolTecnico?->pivot?->turno_tecnico,
+                'ordenes' => $ordenes,
+            ]);
+        })->name('coordinacion.cuadrillas.reportes');
         Route::patch('/coordinacion/cuadrillas/{usuario}', function (Request $request, User $usuario): RedirectResponse {
             abort_unless($usuario->email_tipo === 'tecnico' && $usuario->estado_registro === 'aprobado', 404);
             $rol = $usuario->roles()->where('nombre_rol', 'Tecnico')->firstOrFail();

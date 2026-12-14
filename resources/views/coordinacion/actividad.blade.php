@@ -34,20 +34,54 @@
             <tbody>
                 @forelse ($actividad as $registro)
                     @php($detalle = json_decode((string) $registro->descripcion, true))
+                    @php
+                        $accionesLegibles = [
+                            'coordinacion.cuadrillas.actualizar' => 'Actualizó el turno de un técnico',
+                            'REQUISICION_MATERIALES_ALMACEN' => 'Solicitó materiales al almacén',
+                            'ENTREGA_REQUISICION' => 'Registró la entrega de una requisición',
+                            'SOLICITUD_INSUMOS_TECNICO' => 'Un técnico solicitó materiales',
+                            'AVANCE_ORDEN' => 'Actualizó el avance de una orden',
+                            'INSTRUCCIONES_ASIGNACION' => 'Agregó instrucciones a una asignación',
+                            'CAMBIO_ESTADO_ORDEN' => 'Actualizó el estado de una orden',
+                        ];
+                        $accionLegible = $accionesLegibles[$registro->accion] ?? ucfirst(str_replace(['.', '_', '/'], [' · ', ' ', ' '], $registro->accion));
+                        $etiquetasCampos = [
+                            'turno_tecnico' => 'Turno', 'estado' => 'Estado', 'id_orden' => 'Orden',
+                            'id_solicitud' => 'Reporte', 'id_material' => 'Material', 'material_id' => 'Material',
+                            'cantidad' => 'Cantidad', 'tipo' => 'Movimiento', 'comentarios' => 'Comentario',
+                            'observaciones' => 'Observaciones', 'descripcion' => 'Descripción', 'nombre' => 'Nombre',
+                            'fecha' => 'Fecha', 'fecha_recoleccion' => 'Fecha de recolección', 'hora_recoleccion' => 'Hora de recolección',
+                        ];
+                        $valoresLegibles = [
+                            'matutino' => 'Matutino', 'vespertino' => 'Vespertino', 'en_proceso' => 'En proceso',
+                            'en_espera' => 'En espera', 'en_pruebas' => 'En pruebas', 'asignada' => 'Asignada',
+                            'resuelta' => 'Resuelta', 'aprobada' => 'Aprobada', 'rechazada' => 'Rechazada',
+                            'entrada' => 'Entrada', 'salida' => 'Salida', 'pendiente' => 'Pendiente', 'recogida' => 'Recogida',
+                        ];
+                        $parametrosLegibles = is_array($detalle['parametros'] ?? null)
+                            ? collect($detalle['parametros'])->reject(fn ($valor, $campo) => in_array($campo, ['_token', '_method', 'page', 'buscar'], true) || is_array($valor) || $valor === null || $valor === '')
+                            : collect();
+                    @endphp
                     <tr>
                         <td>{{ $registro->fecha?->copy()->setTimezone('America/Mexico_City')->format('d/m/Y H:i:s') }}</td>
                         <td>{{ $registro->usuario?->area ?: ucfirst((string) ($registro->usuario?->email_tipo ?? 'Cuenta eliminada')) }}</td>
                         <td>{{ $registro->usuario?->name ?? 'Cuenta eliminada' }}</td>
-                        <td><strong>{{ str_replace(['.', '_'], [' · ', ' '], $registro->accion) }}</strong>
-                            @if (isset($detalle['status_code']))<small class="block">Resultado HTTP {{ $detalle['status_code'] }}</small>@endif
-                        </td>
+                        <td><strong>{{ $accionLegible }}</strong></td>
                         <td class="max-w-xl">
                             @if (is_array($detalle))
-                                @if (! empty($detalle['ruta']))<small class="block">{{ $detalle['metodo'] ?? '' }} /{{ $detalle['ruta'] }}</small>@endif
-                                @if (! empty($detalle['ip']))<small class="block">IP: {{ $detalle['ip'] }}</small>@endif
-                                @if (! empty($detalle['parametros']))<pre class="max-h-36 overflow-auto whitespace-pre-wrap text-xs">{{ json_encode($detalle['parametros'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>@endif
+                                @if ($parametrosLegibles->isNotEmpty())
+                                    <ul class="list-inside list-disc">
+                                        @foreach ($parametrosLegibles as $campo => $valor)
+                                            <li><strong>{{ $etiquetasCampos[$campo] ?? ucfirst(str_replace('_', ' ', $campo)) }}:</strong> {{ $valoresLegibles[mb_strtolower((string) $valor)] ?? $valor }}</li>
+                                        @endforeach
+                                    </ul>
+                                @elseif (! empty($detalle['message']))
+                                    {{ $detalle['message'] }}
+                                @else
+                                    <span>Se guardó el registro de esta acción.</span>
+                                @endif
                             @else
-                                {{ $registro->descripcion }}
+                                {{ $registro->descripcion ?: 'Se guardó el registro de esta acción.' }}
                             @endif
                         </td>
                     </tr>

@@ -10,7 +10,7 @@
     } }}</h1>
     @include('partials.alerts')
     @if (in_array(request('estado'), ['proceso', 'terminadas'], true))
-        <a class="button button-secondary mb-4" href="{{ route('cuadrillas.index') }}">← Volver a órdenes asignadas</a>
+        <a class="button button-secondary sticky-back mb-4" href="{{ route('cuadrillas.index') }}">← Volver a órdenes asignadas</a>
     @endif
     <div class="grid gap-4" data-live-panel>
         @forelse ($ordenes as $orden)

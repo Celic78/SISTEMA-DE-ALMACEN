@@ -85,6 +85,17 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
 
+            if ($usuario !== null && method_exists($usuario, 'notifications')) {
+                $avisosGuardados = $usuario->unreadNotifications()->latest()->limit(8)->get();
+                foreach ($avisosGuardados as $aviso) {
+                    $notificaciones[] = [
+                        'cantidad' => 1,
+                        'texto' => ($aviso->data['titulo'] ?? 'Notificación').': '.($aviso->data['mensaje'] ?? ''),
+                        'url' => route('notificaciones.abrir', $aviso->getKey()),
+                    ];
+                }
+            }
+
             $view->with('notificaciones', $notificaciones);
         });
     }

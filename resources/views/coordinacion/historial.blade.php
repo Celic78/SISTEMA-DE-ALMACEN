@@ -5,7 +5,7 @@
 @section('content')
     <h1 class="mb-4 text-2xl font-bold">Historial de reportes</h1>
     <div class="mb-5 flex">
-        <a class="button button-secondary" href="{{ route('coordinacion.index') }}">← Volver a Incidencias</a>
+        <a class="button button-secondary sticky-back" href="{{ route('coordinacion.index') }}">← Volver a Incidencias</a>
     </div>
 
     <form method="GET" action="{{ route('coordinacion.historial') }}" class="mb-4 flex flex-wrap items-end gap-3">
