@@ -19,7 +19,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public const CORREO_COORDINADORA = '9000001@coordinador.uptex.edu.mx';
+    public const CORREO_COORDINADORA = 'celiccorteslopez2007@gmail.com';
 
     /**
      * The attributes that are mass assignable.

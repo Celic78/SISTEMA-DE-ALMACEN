@@ -4,7 +4,8 @@ use App\Models\User;
 
 return [
     'correo_coordinadora' => env('COORDINADORA_CORREO', User::CORREO_COORDINADORA),
-    'correo_superadministrador' => env('SUPERADMIN_CORREO', 'celiccorteslopez2007@gmail.com'),
+    'correo_superadministrador' => env('SUPERADMIN_CORREO', User::CORREO_COORDINADORA),
+    'superadmin_temp_password' => env('SUPERADMIN_TEMP_PASSWORD'),
 
     /*
     |--------------------------------------------------------------------------

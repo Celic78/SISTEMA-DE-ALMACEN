@@ -421,7 +421,7 @@ class AuthController extends Controller
         $mensaje = 'Error, los datos ingresados no coinciden';
         $reglas = [
             'email' => ['required', 'string', 'max:254'],
-            'password' => ['required', 'string', 'max:20'],
+            'password' => ['required', 'string', 'max:72'],
         ];
 
         return $request->validate($reglas, ['email.*' => $mensaje]);
