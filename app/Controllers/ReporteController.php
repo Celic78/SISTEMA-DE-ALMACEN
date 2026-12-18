@@ -9,6 +9,7 @@ use App\Models\Espacio;
 use App\Models\Plantel;
 use App\Models\User;
 use App\Services\NotificacionesSirem;
+use App\Services\CatalogoUbicaciones;
 use App\Services\SolicitudService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -30,16 +31,18 @@ class ReporteController extends Controller
         return view('reportes.mis-reportes', compact('solicitudes'));
     }
 
-    public function crear(): View
+    public function crear(CatalogoUbicaciones $catalogo): View
     {
         $plantel = Plantel::where('nombre', Plantel::PRINCIPAL)->first();
-        $edificios = $plantel?->edificios()->whereNull('baja_en')->with('espacios')->orderBy('nombre')->get() ?? collect();
+        $edificios = $plantel?->edificios()->whereNull('baja_en')->orderBy('nombre')->get() ?? new \Illuminate\Database\Eloquent\Collection;
+        $espaciosCatalogo = $catalogo->espacios($edificios)->where('seleccionable_reporte', true)->values();
 
         $momentoDelReporte = now('America/Mexico_City');
 
         return view('reportes.crear', [
             'momentoDelReporte' => $momentoDelReporte,
             'edificios' => $edificios,
+            'espaciosCatalogo' => $espaciosCatalogo,
         ]);
     }
 
@@ -53,7 +56,7 @@ class ReporteController extends Controller
             ->get(['id', 'nombre', 'codigo_inventario', 'ubicacion_interna']));
     }
 
-    public function guardar(Request $request, NotificacionesSirem $notificaciones): RedirectResponse
+    public function guardar(Request $request, NotificacionesSirem $notificaciones, CatalogoUbicaciones $catalogo): RedirectResponse
     {
         $momentoDelReporte = now('America/Mexico_City');
         $datos = $request->validate([
@@ -86,7 +89,7 @@ class ReporteController extends Controller
             $datos['bien_reportado'] = $datos['nombre_bien'].(isset($datos['numero_bien']) ? ' · '.$datos['numero_bien'] : '');
         }
 
-        $datos['ubicacion_libre'] = $espacio->edificio->nombre.' · '.$espacio->nombre_espacio;
+        $datos['ubicacion_libre'] = $espacio->edificio->nombre.' · '.$catalogo->ruta($espacio);
         $datos['id_categoria'] = CategoriaSolicitud::firstOrCreate(['nombre_categoria' => CategoriaSolicitud::INMUEBLE])->getKey();
         $archivo = $request->file('evidencia');
         $datos['fecha_hallazgo'] = $momentoDelReporte->toDateTimeString();

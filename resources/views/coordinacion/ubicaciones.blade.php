@@ -18,7 +18,7 @@
         </section>
         @if ($edificiosActivos->isNotEmpty())
             <section class="rounded-xl border border-slate-200 bg-white p-4">
-                <h2 class="mb-3 font-bold">Agregar aula, laboratorio u otro espacio</h2>
+                <h2 class="mb-3 font-bold">Agregar nivel, área o espacio</h2>
                 <form class="flex flex-wrap items-end gap-3" method="POST" action="{{ route('coordinacion.ubicaciones.espacios') }}">
                     @csrf
                     <label class="grid gap-1">Edificio
@@ -32,8 +32,18 @@
                     <label class="grid gap-1">Tipo de espacio
                         <select class="rounded border p-2" name="tipo_espacio" required>
                             <option value="">Selecciona un tipo</option>
-                            @foreach (['Aula', 'Laboratorio', 'Baño', 'Oficina', 'Otro'] as $tipo)
+                            @foreach (['Planta', 'Zona', 'Área', 'Aula', 'Laboratorio', 'Baño', 'Oficina', 'Acceso', 'Otro'] as $tipo)
                                 <option @selected(old('tipo_espacio') === $tipo)>{{ $tipo }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="grid gap-1">Pertenece a (opcional)
+                        <select class="rounded border p-2" name="id_espacio_padre">
+                            <option value="">Nivel superior del edificio</option>
+                            @foreach ($espacios as $opcionPadre)
+                                @if ($edificiosActivos->contains('id_edificio', $opcionPadre->id_edificio))
+                                    <option value="{{ $opcionPadre->getKey() }}" @selected((string) old('id_espacio_padre') === (string) $opcionPadre->getKey())>{{ $opcionPadre->ruta_completa }}</option>
+                                @endif
                             @endforeach
                         </select>
                     </label>
@@ -49,7 +59,7 @@
         @endif
         @foreach ($edificios as $edificio)
             <details class="rounded-xl border border-slate-200 bg-white p-4">
-                <summary class="cursor-pointer font-bold">{{ $edificio->nombre }} · {{ $edificio->espacios->count() }} espacios @if ($edificio->baja_en) · Dado de baja @endif</summary>
+                <summary class="cursor-pointer font-bold">{{ $edificio->nombre }} · {{ $edificio->espacios_count }} espacios @if ($edificio->baja_en) · Dado de baja @endif</summary>
                 @unless ($edificio->baja_en)
                     @include('coordinacion.confirmar-baja', [
                         'accion' => 'Dar de baja edificio',
@@ -58,11 +68,13 @@
                         'nombre' => $edificio->nombre,
                     ])
                 @endunless
-                <ul class="mt-3 list-disc pl-5">
-                    @forelse ($edificio->espacios->sortBy('nombre_espacio', SORT_NATURAL | SORT_FLAG_CASE) as $espacio)
-                        <li class="mb-2">
-                            {{ $espacio->nombre_espacio }} · {{ $espacio->tipo_espacio }}
-                            <a class="underline" href="{{ route('coordinacion.bienes.index', $espacio) }}">Ver inventario ({{ $espacio->bienes_count }})</a>
+                <ul class="mt-3 space-y-2">
+                    @forelse ($espacios->where('id_edificio', $edificio->getKey())->sortBy('ruta_catalogo', SORT_NATURAL | SORT_FLAG_CASE) as $espacio)
+                        <li class="border-l-2 border-slate-200 pl-3" style="margin-left: {{ min((int) $espacio->profundidad_catalogo, 4) * 1.25 }}rem">
+                            <span class="font-medium">{{ $espacio->nombre_espacio }}</span>
+                            <span class="text-slate-600">· {{ $espacio->tipo_espacio }} · {{ $espacio->piso }}</span>
+                            <span class="text-slate-500">· {{ $espacio->bienes_count }} artículos activos</span>
+                            <a class="ml-2 underline" href="{{ route('coordinacion.bienes.index', $espacio) }}">Inventario</a>
                         </li>
                     @empty
                         <li>Agrega un espacio para habilitar reportes en este edificio.</li>

@@ -12,9 +12,18 @@ class CodigoBienEspacio
 
     public function prefijo(Espacio $espacio): string
     {
-        $edificio = preg_match('/^Edificio\s+([0-9]+)$/iD', trim($espacio->edificio->nombre), $numero)
+        $edificioNombre = trim($espacio->edificio->nombre);
+        $edificio = [
+            'Docencia 1' => 'E06',
+            'Rectoría' => 'E07',
+            'Docencia 2' => 'E08',
+            'Laboratorios y Talleres' => 'E09',
+            'Cafetería' => 'E10',
+            'Papelería' => 'E11',
+            'Taller de música' => 'E12',
+        ][$edificioNombre] ?? (preg_match('/^Edificio\s+([0-9]+)$/iD', $edificioNombre, $numero)
             ? sprintf('E%02d', (int) $numero[1])
-            : sprintf('EX%02d', $espacio->id_edificio);
+            : sprintf('EX%02d', $espacio->id_edificio));
 
         $tipo = match ($espacio->tipo_espacio) {
             'Aula' => 'A',
@@ -34,21 +43,7 @@ class CodigoBienEspacio
     public function siguiente(Espacio $espacio, string $nombre, ?string $sufijoAnterior = null): string
     {
         $prefijo = $this->prefijo($espacio);
-        $clave = match (strtok(strtolower(Str::ascii(trim($nombre))), ' -')) {
-            'silla', 'sillon', 'banco' => 'SIL',
-            'mesa', 'escritorio' => 'MES',
-            'computadora', 'computador', 'pc', 'laptop' => 'PC',
-            'pupitre' => 'PUP',
-            'pizarron' => 'PIZ',
-            'puerta' => 'PUE',
-            'persiana' => 'PER',
-            'bote' => 'BAS',
-            'armario', 'gabinete' => 'ARM',
-            'proyector' => 'PRO',
-            'ventana' => 'VEN',
-            'luminaria', 'lampara' => 'LUM',
-            default => 'BIE',
-        };
+        $clave = $this->clave($nombre);
 
         if ($sufijoAnterior !== null) {
             $codigo = $prefijo.'-'.$sufijoAnterior;
@@ -62,5 +57,33 @@ class CodigoBienEspacio
             ->max(fn (string $codigo): int => (int) substr($codigo, strlen($base)));
 
         return $base.sprintf('%02d', $ultimo + 1);
+    }
+
+    public function clave(string $nombre): string
+    {
+        return match (strtok(strtolower(Str::ascii(trim($nombre))), ' -')) {
+            'silla', 'sillon', 'banco' => 'SIL',
+            'mesa', 'escritorio' => 'MES',
+            'computadora', 'computador', 'pc', 'laptop' => 'PC',
+            'pupitre' => 'PUP',
+            'pizarron' => 'PIZ',
+            'puerta' => 'PUE',
+            'persiana' => 'PER',
+            'bote' => 'BAS',
+            'casillero' => 'CAS',
+            'televisor' => 'TV',
+            'armario', 'gabinete' => 'ARM',
+            'proyector' => 'PRO',
+            'ventana' => 'VEN',
+            'banca' => 'BAN',
+            'maceta' => 'MAC',
+            'extintor' => 'EXT',
+            'camara' => 'CAM',
+            'sanitario' => 'SAN',
+            'barandal' => 'BAR',
+            'modulo' => 'MOD',
+            'luminaria', 'lampara' => 'LUM',
+            default => 'BIE',
+        };
     }
 }

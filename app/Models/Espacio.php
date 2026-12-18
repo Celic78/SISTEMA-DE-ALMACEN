@@ -17,6 +17,7 @@ class Espacio extends Model
 
     protected $fillable = [
         'id_edificio',
+        'id_espacio_padre',
         'nombre_espacio',
         'tipo_espacio',
         'piso',
@@ -28,6 +29,16 @@ class Espacio extends Model
     public function edificio(): BelongsTo
     {
         return $this->belongsTo(Edificio::class, 'id_edificio', 'id_edificio');
+    }
+
+    public function padre(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'id_espacio_padre', 'id_espacio');
+    }
+
+    public function hijos(): HasMany
+    {
+        return $this->hasMany(self::class, 'id_espacio_padre', 'id_espacio');
     }
 
     /**

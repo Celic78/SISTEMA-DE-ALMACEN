@@ -7,6 +7,7 @@ use App\Models\BienEspacio;
 use App\Models\Espacio;
 use App\Models\Plantel;
 use App\Services\BusquedaAproximada;
+use App\Services\CatalogoUbicaciones;
 use App\Services\CodigoBienEspacio;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -64,7 +65,7 @@ class BienEspacioController extends Controller
         return redirect()->route('coordinacion.bienes.index', $espacio)->with('status', 'Bien agregado al espacio.');
     }
 
-    public function edit(Espacio $espacio, BienEspacio $bien): View
+    public function edit(Espacio $espacio, BienEspacio $bien, CatalogoUbicaciones $catalogo): View
     {
         $this->validarPlantel($espacio);
         abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
@@ -72,10 +73,10 @@ class BienEspacioController extends Controller
         $edificios = $espacio->edificio->plantel->edificios()
             ->where(fn ($consulta) => $consulta->whereNull('baja_en')->orWhereKey($espacio->id_edificio))
             ->whereHas('espacios')
-            ->with(['espacios' => fn ($espacios) => $espacios->orderBy('nombre_espacio')->orderBy('id_espacio')])
             ->orderBy('nombre')->get();
+        $espaciosCatalogo = $catalogo->espacios($edificios)->sortBy('ruta_catalogo', SORT_NATURAL | SORT_FLAG_CASE)->values();
 
-        return view('coordinacion.bienes.editar', compact('espacio', 'bien', 'edificios'));
+        return view('coordinacion.bienes.editar', compact('espacio', 'bien', 'edificios', 'espaciosCatalogo'));
     }
 
     public function update(Request $request, Espacio $espacio, BienEspacio $bien, CodigoBienEspacio $codigos): RedirectResponse

@@ -16,10 +16,10 @@
             <select id="espacio-destino" data-material-select class="rounded border p-2" name="id_espacio_destino" required>
                 @foreach ($edificios as $edificio)
                     <optgroup label="{{ $edificio->nombre }}">
-                        @foreach ($edificio->espacios as $opcion)
-                            @continue($edificio->baja_en !== null && ! $opcion->is($espacio))
+                        @foreach ($espaciosCatalogo->where('id_edificio', $edificio->getKey()) as $opcion)
+                            @continue($edificio->baja_en !== null && (int) $opcion->getKey() !== (int) $espacio->getKey())
                             <option value="{{ $opcion->getKey() }}" @selected((string) old('id_espacio_destino', $espacio->getKey()) === (string) $opcion->getKey())>
-                                {{ $edificio->nombre }} · {{ $opcion->nombre_espacio }}{{ $opcion->is($espacio) ? ' (actual)' : '' }}
+                                {{ $opcion->ruta_catalogo }}{{ (int) $opcion->getKey() === (int) $espacio->getKey() ? ' (actual)' : '' }}
                             </option>
                         @endforeach
                     </optgroup>

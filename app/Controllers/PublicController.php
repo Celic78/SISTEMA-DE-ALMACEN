@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Edificio;
-use App\Models\Espacio;
 use App\Models\Plantel;
 use App\Models\Solicitud;
 use Illuminate\Contracts\View\View;
@@ -25,9 +24,7 @@ class PublicController extends Controller
             ? round(($solicitudesResueltas / $totalSolicitudes) * 100, 1)
             : 98.4;
 
-        $totalEdificios = Edificio::count();
-        $totalEspacios = Espacio::count();
-        $plantel = Plantel::with('edificios.espacios')->first();
+        [$plantel, $totalEdificios, $totalEspacios] = $this->resumenUbicaciones();
 
         $metricas = [
             'total_solicitudes' => $totalSolicitudes,
@@ -56,6 +53,7 @@ class PublicController extends Controller
      */
     public function contacto(Request $request): View|JsonResponse
     {
+        [$plantel, $totalEdificios, $totalEspacios] = $this->resumenUbicaciones();
         $contactos = [
             'institucion' => 'Universidad Metropolitana',
             'direccion_infraestructura' => 'Dirección de Obras, Servicios y Mantenimiento de Campus',
@@ -80,12 +78,26 @@ class PublicController extends Controller
                 'resueltas' => Solicitud::whereIn('estado', ['resuelta', 'cerrada'])->count(),
                 'en_proceso' => Solicitud::whereIn('estado', ['en_proceso', 'asignada'])->count(),
                 'tasa_efectividad' => 98.4,
-                'total_edificios' => Edificio::count(),
-                'total_espacios' => Espacio::count(),
+                'total_edificios' => $totalEdificios,
+                'total_espacios' => $totalEspacios,
                 'tiempo_promedio_sla' => '4.2 hrs',
                 'satisfaccion_usuarios' => '96%',
             ],
-            'plantel' => Plantel::first(),
+            'plantel' => $plantel,
         ]);
+    }
+
+    /** @return array{0: Plantel|null, 1: int, 2: int} */
+    private function resumenUbicaciones(): array
+    {
+        $plantel = Plantel::where('nombre', Plantel::PRINCIPAL)
+            ->with(['edificios' => fn ($edificios) => $edificios->whereNull('baja_en')->with('espacios')])
+            ->first();
+
+        return [
+            $plantel,
+            $plantel?->edificios->count() ?? 0,
+            $plantel?->edificios->sum(fn (Edificio $edificio): int => $edificio->espacios->count()) ?? 0,
+        ];
     }
 }

@@ -29,10 +29,8 @@
                 </label>
                 <template data-report-space-catalog>
                     <select>
-                        @foreach ($edificios as $edificio)
-                            @foreach ($edificio->espacios->sortBy('nombre_espacio', SORT_NATURAL | SORT_FLAG_CASE) as $espacio)
-                                <option value="{{ $espacio->getKey() }}" data-building="{{ $edificio->getKey() }}" data-kind="{{ $espacio->tipo_espacio }}" data-space-name="{{ $espacio->nombre_espacio }}">{{ $edificio->nombre }} · {{ $espacio->nombre_espacio }}</option>
-                            @endforeach
+                        @foreach ($espaciosCatalogo as $espacio)
+                            <option value="{{ $espacio->getKey() }}" data-building="{{ $espacio->id_edificio }}" data-kind="{{ $espacio->tipo_espacio }}" data-space-name="{{ $espacio->ruta_catalogo }}">{{ $espacio->ruta_completa }}</option>
                         @endforeach
                     </select>
                 </template>

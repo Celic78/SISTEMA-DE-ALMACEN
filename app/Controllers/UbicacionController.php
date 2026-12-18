@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Edificio;
 use App\Models\Plantel;
+use App\Services\CatalogoUbicaciones;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,12 +14,13 @@ use Illuminate\Validation\ValidationException;
 
 class UbicacionController extends Controller
 {
-    public function index(): View
+    public function index(CatalogoUbicaciones $catalogo): View
     {
         $plantel = Plantel::where('nombre', Plantel::PRINCIPAL)->first();
-        $edificios = $plantel?->edificios()->with(['espacios' => fn ($espacios) => $espacios->withCount(['bienes' => fn ($bienes) => $bienes->where('estado', '!=', 'baja')])])->orderBy('nombre')->get() ?? collect();
+        $edificios = $plantel?->edificios()->withCount('espacios')->orderBy('nombre')->get() ?? new \Illuminate\Database\Eloquent\Collection;
+        $espacios = $catalogo->espacios($edificios);
 
-        return view('coordinacion.ubicaciones', ['edificios' => $edificios, 'edificiosActivos' => $edificios->whereNull('baja_en')]);
+        return view('coordinacion.ubicaciones', ['edificios' => $edificios, 'edificiosActivos' => $edificios->whereNull('baja_en'), 'espacios' => $espacios]);
     }
 
     public function guardarEdificio(Request $request): RedirectResponse
@@ -50,8 +52,9 @@ class UbicacionController extends Controller
     {
         $datos = $request->validate([
             'id_edificio' => ['required', 'integer'],
+            'id_espacio_padre' => ['nullable', 'integer'],
             'nombre_espacio' => ['required', 'string', 'max:100'],
-            'tipo_espacio' => ['required', Rule::in(['Aula', 'Laboratorio', 'Baño', 'Oficina', 'Otro'])],
+            'tipo_espacio' => ['required', Rule::in(['Planta', 'Zona', 'Área', 'Aula', 'Laboratorio', 'Baño', 'Oficina', 'Acceso', 'Otro'])],
             'piso' => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -63,9 +66,20 @@ class UbicacionController extends Controller
             throw ValidationException::withMessages(['id_edificio' => 'Selecciona un edificio activo del plantel.']);
         }
 
-        $espacio = $edificio->espacios()->firstOrCreate(['nombre_espacio' => $datos['nombre_espacio']], [
+        $padre = null;
+        if (! empty($datos['id_espacio_padre'])) {
+            $padre = $edificio->espacios()->find($datos['id_espacio_padre']);
+            if ($padre === null) {
+                throw ValidationException::withMessages(['id_espacio_padre' => 'Selecciona un nivel del mismo edificio.']);
+            }
+        }
+
+        $espacio = $edificio->espacios()->firstOrCreate([
+            'id_espacio_padre' => $padre?->getKey(),
+            'nombre_espacio' => $datos['nombre_espacio'],
+        ], [
             'tipo_espacio' => $datos['tipo_espacio'],
-            'piso' => $datos['piso'] ?? 'Sin especificar',
+            'piso' => ($datos['piso'] ?? null) ?: ($padre?->piso ?? 'Sin especificar'),
         ]);
 
         if (! $espacio->wasRecentlyCreated) {

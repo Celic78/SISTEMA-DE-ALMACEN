@@ -27,6 +27,22 @@
         <label data-periodos="mes anio" @if (! in_array($periodo, ['mes', 'anio'], true)) hidden @endif>Año
             <input type="number" name="anio" min="2000" max="9999" value="{{ $anio }}" class="block rounded border p-2">
         </label>
+        <label>Edificio
+            <select name="id_edificio" class="block rounded border p-2">
+                <option value="">Todos los edificios</option>
+                @foreach ($edificios as $edificio)
+                    <option value="{{ $edificio->getKey() }}" @selected((string) request('id_edificio') === (string) $edificio->getKey())>{{ $edificio->nombre }}{{ $edificio->baja_en ? ' (archivado)' : '' }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label>Área o espacio
+            <select name="id_espacio" class="block rounded border p-2">
+                <option value="">Todas las áreas y espacios</option>
+                @foreach ($espaciosCatalogo as $opcion)
+                    <option value="{{ $opcion->getKey() }}" data-building="{{ $opcion->id_edificio }}" @selected((string) request('id_espacio') === (string) $opcion->getKey())>{{ $opcion->ruta_completa }}</option>
+                @endforeach
+            </select>
+        </label>
         <button class="button button-primary">Generar reporte</button>
     </form>
     @php($parametrosExportacion = request()->except(['page', 'formato']))
@@ -56,5 +72,18 @@
         });
         periodoIncidencias.addEventListener('change', actualizarCamposIncidencias);
         actualizarCamposIncidencias();
+        const edificioIncidencias = filtroIncidencias.elements.id_edificio;
+        const espacioIncidencias = filtroIncidencias.elements.id_espacio;
+        const filtrarEspaciosIncidencias = () => {
+            const edificio = edificioIncidencias.value;
+            for (const opcion of espacioIncidencias.options) {
+                opcion.hidden = Boolean(edificio && opcion.dataset.building && opcion.dataset.building !== edificio);
+            }
+            if (espacioIncidencias.selectedOptions[0]?.hidden) {
+                espacioIncidencias.value = '';
+            }
+        };
+        edificioIncidencias.addEventListener('change', filtrarEspaciosIncidencias);
+        filtrarEspaciosIncidencias();
     </script>
 @endsection
