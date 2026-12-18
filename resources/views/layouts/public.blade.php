@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Sistema de Reportes Escolares y Mantenimiento') · SIRE-M</title>
-    <link rel="stylesheet" href="{{ asset('mantresc.css') }}">
+    <link rel="stylesheet" href="{{ asset('mantresc.css') }}?v={{ filemtime(public_path('mantresc.css')) }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
 </head>
 <body class="site-public @yield('body-class')">
