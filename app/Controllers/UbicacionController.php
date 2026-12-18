@@ -17,10 +17,14 @@ class UbicacionController extends Controller
     public function index(CatalogoUbicaciones $catalogo): View
     {
         $plantel = Plantel::where('nombre', Plantel::PRINCIPAL)->first();
-        $edificios = $plantel?->edificios()->withCount('espacios')->orderBy('nombre')->get() ?? new \Illuminate\Database\Eloquent\Collection;
+        $edificios = $plantel?->edificios()
+            ->whereNull('baja_en')
+            ->withCount('espacios')
+            ->orderBy('nombre')
+            ->get() ?? new \Illuminate\Database\Eloquent\Collection;
         $espacios = $catalogo->espacios($edificios);
 
-        return view('coordinacion.ubicaciones', ['edificios' => $edificios, 'edificiosActivos' => $edificios->whereNull('baja_en'), 'espacios' => $espacios]);
+        return view('coordinacion.ubicaciones', ['edificios' => $edificios, 'edificiosActivos' => $edificios, 'espacios' => $espacios]);
     }
 
     public function guardarEdificio(Request $request): RedirectResponse

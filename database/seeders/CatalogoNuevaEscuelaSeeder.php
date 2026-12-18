@@ -8,6 +8,7 @@ use App\Models\Plantel;
 use App\Services\CodigoBienEspacio;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Replaces the active demonstration location catalog with the supplied
@@ -36,13 +37,16 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
             foreach ($this->nombresEdificios as $nombre) {
                 $edificios[$nombre] = $plantel->edificios()->firstOrCreate(['nombre' => $nombre]);
                 if ($edificios[$nombre]->baja_en !== null) {
-                    $edificios[$nombre]->update(['baja_en' => null]);
+                    Edificio::whereKey($edificios[$nombre]->getKey())->update(['baja_en' => null]);
+                    $edificios[$nombre]->baja_en = null;
                 }
             }
 
             $plantel->edificios()->whereNull('baja_en')
                 ->whereNotIn('nombre', $this->nombresEdificios)
                 ->update(['baja_en' => now(), 'updated_at' => now()]);
+
+            $this->limpiarInstalacionesAnteriores($plantel);
 
             $this->docenciaUno($edificios['Docencia 1'], $codigos);
             $this->rectoria($edificios['Rectoría'], $codigos);
@@ -53,6 +57,69 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
                 $this->espacio($edificios[$nombre], $modulo, 'Área de servicio', 'Área', 'Exterior');
             }
         });
+    }
+
+    /**
+     * Removes legacy catalog rows only when no report, asset, or user points
+     * to their spaces. Referenced facilities remain archived for traceability.
+     */
+    private function limpiarInstalacionesAnteriores(Plantel $plantel): void
+    {
+        $edificiosAnteriores = $plantel->edificios()
+            ->whereNotIn('nombre', $this->nombresEdificios)
+            ->with('espacios')
+            ->get();
+
+        foreach ($edificiosAnteriores as $edificio) {
+            $espacios = $edificio->espacios;
+            $idsEspacios = $espacios->modelKeys();
+
+            if ($idsEspacios === []) {
+                $edificio->delete();
+                continue;
+            }
+
+            $tieneReferencias = collect([
+                ['table' => 'solicitudes', 'column' => 'id_espacio'],
+                ['table' => 'bienes_espacio', 'column' => 'id_espacio'],
+                ['table' => 'users', 'column' => 'id_espacio'],
+            ])->contains(fn (array $referencia): bool =>
+                Schema::hasTable($referencia['table'])
+                && DB::table($referencia['table'])->whereIn($referencia['column'], $idsEspacios)->exists()
+            );
+
+            if ($tieneReferencias) {
+                if ($edificio->baja_en === null) {
+                    Edificio::whereKey($edificio->getKey())->update(['baja_en' => now()]);
+                }
+                continue;
+            }
+
+            // The self-referencing parent FK is RESTRICT, so delete leaves first.
+            $pendientes = $espacios;
+            while ($pendientes->isNotEmpty()) {
+                $idsConHijos = $pendientes->pluck('id_espacio_padre')->filter()->all();
+                $hojas = $pendientes->reject(fn (Espacio $espacio): bool =>
+                    in_array($espacio->getKey(), $idsConHijos, false)
+                );
+
+                if ($hojas->isEmpty()) {
+                    // Malformed hierarchy: retain it safely instead of risking data loss.
+                    if ($edificio->baja_en === null) {
+                        Edificio::whereKey($edificio->getKey())->update(['baja_en' => now()]);
+                    }
+                    continue 2;
+                }
+
+                Espacio::whereIn('id_espacio', $hojas->modelKeys())->delete();
+                $idsEliminados = $hojas->modelKeys();
+                $pendientes = $pendientes->reject(fn (Espacio $espacio): bool =>
+                    in_array($espacio->getKey(), $idsEliminados, false)
+                );
+            }
+
+            $edificio->delete();
+        }
     }
 
     private function docenciaUno(Edificio $edificio, CodigoBienEspacio $codigos): void
