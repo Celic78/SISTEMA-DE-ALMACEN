@@ -1287,3 +1287,55 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
 @media (prefers-reduced-motion: no-preference) {
     html:has(.site-home) { scroll-behavior: smooth; }
 }
+
+/* Información pública de privacidad y cookies */
+.public-footer, .public-footer nav, .public-notice header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .25rem 1.25rem;
+}
+.site-public .notice-link {
+    background: none;
+    border: 0;
+    padding: .35rem 0;
+    color: var(--muted);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .22em;
+    cursor: pointer;
+}
+.public-footer .notice-link { min-height: 44px; }
+.site-public .access-privacy { font-size: .9rem; color: var(--muted); }
+.public-notice {
+    width: min(42rem, 94vw);
+    max-height: 88dvh;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 20px 60px rgb(1 22 30 / 24%);
+    overflow-wrap: anywhere;
+}
+.public-notice[open] { display: flex; flex-direction: column; }
+.public-notice::backdrop { background: rgb(1 22 30 / 65%); }
+html:has(.public-notice[open]) { overflow: hidden; }
+.public-notice header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+}
+.public-notice h2 { margin: 0; font-size: 1.25rem; }
+.public-notice h3 { margin: 1.25rem 0 .4rem; font-size: 1.05rem; }
+.public-notice .notice-body { overflow-y: auto; padding: 1.25rem; }
+.public-notice .notice-body:focus-visible { outline: 2px solid var(--muted); outline-offset: -3px; }
+.public-notice p, .public-notice ul { margin: 0 0 .8rem; }
+.public-notice ul { padding-left: 1.25rem; }
+.public-notice li + li { margin-top: .4rem; }
+.public-notice .notice-draft {
+    background: var(--active);
+    color: var(--active-text);
+    padding: .85rem;
+    border-radius: .65rem;
+}

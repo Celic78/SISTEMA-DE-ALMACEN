@@ -66,6 +66,7 @@
         td:nth-child(5) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .badge { display: inline-block; padding: 2px 7px; border: 1px solid var(--sage); border-radius: 12px; color: #315d5b; font-size: 10px; font-weight: 600; }
         .empty { padding: 18px; color: var(--muted); text-align: center; }
+        .report-privacy { color: var(--ink); font-size: 9pt; line-height: 1.4; break-inside: avoid; }
         @page {
             size: A4 landscape;
             margin: 14mm 12mm 18mm;
@@ -110,6 +111,7 @@
             <span><strong>Periodo:</strong> {{ request('desde', 'Inicio') }} — {{ request('hasta', 'Actual') }}</span>
             <span><strong>Movimientos:</strong> {{ $movimientos->count() }}</span>
         </section>
+        @include('partials.privacidad-reporte')
         <div class="actions"><button type="button" onclick="window.print()">Imprimir o guardar como PDF</button></div>
         @include('partials.simic-movements')
         <footer class="brand-caption">Listado de movimientos registrados · SIRE-M</footer>

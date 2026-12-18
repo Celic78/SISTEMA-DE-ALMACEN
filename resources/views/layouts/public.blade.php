@@ -39,7 +39,14 @@
     <main class="site-container">
         @yield('content')
     </main>
-    <footer class="site-container site-footer">SIRE-M · Sistema de Reportes Escolares y Mantenimiento</footer>
+    <footer class="site-container site-footer public-footer">
+        <span>SIRE-M · Sistema de Reportes Escolares y Mantenimiento</span>
+        <nav aria-label="Información sobre datos personales">
+            <button type="button" class="notice-link" aria-haspopup="dialog" aria-controls="privacidad">Aviso de privacidad</button>
+            <button type="button" class="notice-link" aria-haspopup="dialog" aria-controls="cookies">Aviso de cookies</button>
+        </nav>
+    </footer>
+    @include('public.avisos-legales')
     @stack('scripts')
 </body>
 </html>

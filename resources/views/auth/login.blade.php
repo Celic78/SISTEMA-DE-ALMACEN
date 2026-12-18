@@ -58,6 +58,9 @@
         @if ($registro)
             <p class="registration-notice">Escribe el correo que te proporcionaste a Coordinación. Te enviaremos un código para verificarlo.</p>
         @endif
+        <p class="access-privacy">Usamos tu correo para verificar tu identidad y gestionar el acceso.
+            <button type="button" class="notice-link" aria-haspopup="dialog" aria-controls="privacidad">Aviso de privacidad</button>
+        </p>
         <form method="POST" action="{{ route($destino) }}">
             @csrf
             @if (! $registroVerificacion)

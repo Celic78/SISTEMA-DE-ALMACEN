@@ -91,7 +91,7 @@
         td.centered { text-align: center; font-variant-numeric: tabular-nums; }
         td.numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .empty { padding: 18px; color: var(--muted); text-align: center; }
-        .print-footer { display: none; }
+        .report-privacy { color: var(--ink); font-size: 9pt; line-height: 1.4; break-inside: avoid; }
 
         @page {
             size: A4 landscape;
@@ -148,6 +148,7 @@
             <span><strong>Registros:</strong> {{ count($filas) }}</span>
         </section>
 
+        @include('partials.privacidad-reporte')
         <div class="actions"><button type="button" onclick="window.print()">Imprimir o guardar como PDF</button></div>
         <div class="table-wrap">
             <table>
