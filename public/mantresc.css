@@ -1144,6 +1144,7 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
 .site-home .home-menu summary::-webkit-details-marker,
 .site-home [aria-pressed="false"] .sun,
 .site-home [aria-pressed="true"] .moon { display: none; }
+.site-home .home-menu summary::marker { content: ""; }
 .site-home .home-tools :is(button, summary):hover,
 .site-home .home-menu[open] summary { background: var(--active); }
 .site-home .home-menu { position: relative; }
@@ -1153,13 +1154,20 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
     right: 0;
     z-index: 5;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
     gap: .25rem;
     width: min(16rem, 90vw);
     padding: .5rem;
     border: 1px solid var(--line);
     background: var(--surface);
 }
-.site-home .home-menu nav a { min-height: 44px; }
+.site-home .home-menu nav > a {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+}
 .site-home :is(.home-menu nav, .hero-guide, .notices, .button) {
     border-radius: var(--home-radius);
     box-shadow: var(--home-shadow);
@@ -1213,6 +1221,9 @@ nav a[aria-current="page"] { background: var(--active); color: var(--active-text
 .site-home .notices h2 { margin-bottom: .5rem; }
 .site-home .notices summary { padding-block: .75rem; color: var(--muted); }
 .site-home .notices article { padding: 1rem 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+@media (max-width: 760px) {
+    .site-home .home-tools > .theme-button { transform: translateY(-.2rem); }
+}
 @media (min-width: 40rem) {
     .site-home .brand small { display: block; }
     .site-home .brand-mark { width: 60px; height: 60px; }

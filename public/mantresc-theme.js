@@ -9,10 +9,9 @@
         root.dataset.theme = theme || (preference.matches ? 'dark' : 'light');
         const toggle = document.querySelector('[data-theme-toggle]');
         if (toggle) {
+            toggle.setAttribute('aria-label', root.dataset.theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro');
             if (toggle.hasAttribute('aria-pressed')) {
                 toggle.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
-            } else {
-                toggle.setAttribute('aria-label', root.dataset.theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro');
             }
         }
     }
