@@ -58,7 +58,7 @@
             </section>
         @endif
         @foreach ($edificios as $edificio)
-            <details class="rounded-xl border border-slate-200 bg-white p-4">
+            <details class="rounded-xl border border-slate-200 bg-white p-4" data-edificio-espacios>
                 <summary class="cursor-pointer font-bold">{{ $edificio->nombre }} · {{ $edificio->espacios_count }} espacios @if ($edificio->baja_en) · Dado de baja @endif</summary>
                 @unless ($edificio->baja_en)
                     @include('coordinacion.confirmar-baja', [
@@ -68,9 +68,17 @@
                         'nombre' => $edificio->nombre,
                     ])
                 @endunless
+                <label class="material-search-input mt-3 block max-w-xl">
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-4-4"></path>
+                    </svg>
+                    <span class="sr-only">Buscar espacios en {{ $edificio->nombre }}</span>
+                    <input type="search" autocomplete="off" data-buscar-espacio placeholder="Buscar en {{ $edificio->nombre }}…" aria-label="Buscar espacios en {{ $edificio->nombre }}">
+                </label>
                 <ul class="mt-3 space-y-2">
                     @forelse ($espacios->where('id_edificio', $edificio->getKey())->sortBy('ruta_catalogo', SORT_NATURAL | SORT_FLAG_CASE) as $espacio)
-                        <li class="border-l-2 border-slate-200 pl-3" style="margin-left: {{ min((int) $espacio->profundidad_catalogo, 4) * 1.25 }}rem">
+                        <li data-espacio-buscable="{{ $espacio->ruta_catalogo }} {{ $espacio->tipo_espacio }} {{ $espacio->piso }}" class="border-l-2 border-slate-200 pl-3" style="margin-left: {{ min((int) $espacio->profundidad_catalogo, 4) * 1.25 }}rem">
                             <span class="font-medium">{{ $espacio->nombre_espacio }}</span>
                             <span class="text-slate-600">· {{ $espacio->tipo_espacio }} · {{ $espacio->piso }}</span>
                             <span class="text-slate-500">· {{ $espacio->bienes_count }} artículos activos</span>
@@ -80,7 +88,40 @@
                         <li>Agrega un espacio para habilitar reportes en este edificio.</li>
                     @endforelse
                 </ul>
+                <p class="mt-3 text-sm text-slate-500" data-sin-coincidencias hidden>No hay espacios que coincidan con la búsqueda.</p>
             </details>
         @endforeach
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const normalizar = (texto) => texto
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLocaleLowerCase('es');
+
+            document.querySelectorAll('[data-edificio-espacios]').forEach((edificio) => {
+                const buscador = edificio.querySelector('[data-buscar-espacio]');
+                const espacios = [...edificio.querySelectorAll('[data-espacio-buscable]')];
+                const sinCoincidencias = edificio.querySelector('[data-sin-coincidencias]');
+
+                buscador?.addEventListener('input', () => {
+                    const consulta = normalizar(buscador.value.trim());
+                    let visibles = 0;
+
+                    espacios.forEach((espacio) => {
+                        const coincide = normalizar(espacio.dataset.espacioBuscable || '').includes(consulta);
+                        espacio.hidden = !coincide;
+                        visibles += coincide ? 1 : 0;
+                    });
+
+                    if (sinCoincidencias) {
+                        sinCoincidencias.hidden = consulta === '' || visibles > 0;
+                    }
+                });
+            });
+        })();
+    </script>
+@endpush
