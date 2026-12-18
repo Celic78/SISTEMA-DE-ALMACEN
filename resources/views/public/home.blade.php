@@ -18,22 +18,14 @@
                 </g>
             </svg>
         </button>
-        <details class="home-menu">
-            <summary aria-label="Menú principal">
-                <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                    <path d="M3 5h18M3 12h18M3 19h18"/>
-                </svg>
-            </summary>
-            <nav aria-label="Navegación principal">
-                <a href="{{ route('home') }}" aria-current="page">Inicio</a>
-                <a href="{{ route('servicios') }}">Módulos</a>
-                <a href="#avisos">Avisos</a>
-                <a href="{{ $acceso }}">{{ $usuarioAutorizado ? 'Mi panel' : 'Iniciar sesión' }}</a>
-            </nav>
-        </details>
+        <nav class="home-nav" aria-label="Navegación principal">
+            <a href="{{ route('home') }}" aria-current="page">Inicio</a>
+            <a href="{{ route('servicios') }}">Módulos</a>
+            <a href="#avisos">Avisos</a>
+            <a href="{{ $acceso }}">{{ $usuarioAutorizado ? 'Mi panel' : 'Iniciar sesión' }}</a>
+        </nav>
     </div>
 @endsection
-
 @section('content')
     <section class="hero" aria-labelledby="inicio-titulo">
         <div class="hero-copy">
@@ -47,9 +39,9 @@
         <aside class="hero-guide" id="pasos" tabindex="-1" aria-labelledby="hero-guide-title">
             <h2 id="hero-guide-title">Del reporte a la solución</h2>
             <ol>
-                <li><strong>Registra la falla</strong>Indica dónde ocurrió y describe el problema.</li>
-                <li><strong>Adjunta una foto</strong>Muestra el daño para facilitar la revisión.</li>
-                <li><strong>Consulta el avance</strong>Revisa el estado de tu reporte en el panel.</li>
+                <li><strong>Registra la falla</strong><span>Indica dónde ocurrió y describe el problema.</span></li>
+                <li><strong>Adjunta una foto</strong><span>Muestra el daño para facilitar la revisión.</span></li>
+                <li><strong>Consulta el avance</strong><span>Revisa el estado de tu reporte en el panel.</span></li>
             </ol>
         </aside>
     </section>
@@ -74,23 +66,3 @@
         @endif
     </section>
 @endsection
-
-@push('scripts')
-    <script>
-        (() => {
-            const menu = document.querySelector('.home-menu');
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && menu.open) {
-                    menu.open = false;
-                    menu.querySelector('summary').focus();
-                }
-            });
-            document.addEventListener('click', (event) => {
-                if (!menu.contains(event.target) || event.target.closest('a')) menu.open = false;
-            });
-            document.addEventListener('focusin', (event) => {
-                if (!menu.contains(event.target)) menu.open = false;
-            });
-        })();
-    </script>
-@endpush
