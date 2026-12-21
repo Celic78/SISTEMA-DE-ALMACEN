@@ -1,4 +1,8 @@
-# Sistema de Diseño y Guía de Estilos UI — SIMIC
+# Archivo de diseño de interfaces — referencia histórica
+
+> **Aviso de vigencia:** este documento fue preparado para SIMIC y contiene nombres, roles, rutas y componentes que no describen necesariamente la versión actual de SIRE-M. Para el análisis de usuarios, mapa de navegación, flujos, wireframes, estilos y evaluación vigentes, consulta [`docs/UI_UX_SIREM.md`](../UI_UX_SIREM.md). Las capturas y el contenido de este archivo se conservan únicamente como material histórico.
+
+## Contenido histórico de SIMIC
 > **SIMIC**: Sistema Integral de Mantenimiento e Infraestructura Campus  
 > **Institución**: Universidad Metropolitana — Dirección de Obras y Servicios / Almacén Central  
 > **Documento**: Especificación Técnica y Visual de Interfaces (`/docs/Interfaces`)
