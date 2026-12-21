@@ -82,7 +82,23 @@
                 setOpen(false);
                 toggle.focus();
             });
-            menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+            menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+                const target = new URL(link.href, window.location.href);
+                const current = new URL(window.location.href);
+                const samePage = target.origin === current.origin
+                    && target.pathname === current.pathname
+                    && target.search === current.search;
+
+                // No marques el enlace como inert mientras se procesa su navegación.
+                // Para enlaces a la página actual (Inicio, Avisos, o el apartado activo),
+                // espera al cambio de URL/fragmento y después cierra el panel.
+                if (samePage) {
+                    window.setTimeout(() => {
+                        setOpen(false);
+                        toggle.focus();
+                    }, 120);
+                }
+            }));
             document.addEventListener('keydown', (event) => {
                 if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
                     setOpen(false);

@@ -7,6 +7,7 @@ x-app: &app
     APP_ENV: local
     APP_DEBUG: "false"
     APP_KEY: ${APP_KEY:?Configura APP_KEY en el archivo .env}
+    SUPERADMIN_TEMP_PASSWORD: ${SUPERADMIN_TEMP_PASSWORD:?Configura SUPERADMIN_TEMP_PASSWORD en el archivo .env}
     APP_URL: http://127.0.0.1:${APP_DOCKER_PORT:-8080}
     DB_CONNECTION: mariadb
     DB_HOST: db

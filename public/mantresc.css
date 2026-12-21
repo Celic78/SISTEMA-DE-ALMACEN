@@ -1523,7 +1523,7 @@ html:has(.public-notice[open]) { overflow: hidden; }
     .site-public .public-nav > a[aria-current="page"] { background: var(--active); color: var(--active-text); }
     .public-menu-backdrop:not([hidden]) {
         position: fixed;
-        z-index: 130;
+        z-index: 110;
         inset: 0;
         display: block;
         width: 100%;

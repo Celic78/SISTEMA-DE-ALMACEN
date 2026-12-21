@@ -81,7 +81,7 @@
                 <ul class="mt-3 space-y-2">
                     @forelse ($espacios->where('id_edificio', $edificio->getKey())->sortBy('ruta_catalogo', SORT_NATURAL | SORT_FLAG_CASE) as $espacio)
                         <li data-espacio-buscable="{{ $espacio->ruta_catalogo }} {{ $espacio->tipo_espacio }} {{ $espacio->piso }}" class="border-l-2 border-slate-200 pl-3" style="margin-left: {{ min((int) $espacio->profundidad_catalogo, 4) * 1.25 }}rem">
-                            <span class="font-medium">{{ $espacio->nombre_espacio }}</span>
+                            <a class="font-medium underline underline-offset-2" href="{{ route('coordinacion.bienes.index', $espacio) }}" aria-label="Abrir inventario de {{ $espacio->ruta_catalogo }}">{{ $espacio->nombre_espacio }}</a>
                             <span class="text-slate-600">· {{ $espacio->tipo_espacio }} · {{ $espacio->piso }}</span>
                             <span class="text-slate-500">· {{ $espacio->bienes_count }} {{ $espacio->bienes_count === 1 ? 'mueble con código activo' : 'muebles con código activo' }}</span>
                             <a class="ml-2 underline" href="{{ route('coordinacion.bienes.index', $espacio) }}">Inventario</a>
