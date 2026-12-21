@@ -19,24 +19,24 @@
         @if ($edificiosActivos->isNotEmpty())
             <section class="rounded-xl border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 font-bold">Agregar nivel, área o espacio</h2>
-                <form class="flex flex-wrap items-end gap-3" method="POST" action="{{ route('coordinacion.ubicaciones.espacios') }}">
+                <form class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2" method="POST" action="{{ route('coordinacion.ubicaciones.espacios') }}">
                     @csrf
-                    <label class="grid gap-1">Edificio o área externa
-                        <select class="rounded border p-2" name="id_edificio" required>
+                    <label class="grid min-w-0 gap-1">Edificio o área externa
+                        <select class="w-full min-w-0 rounded border p-2" name="id_edificio" required>
                             <option value="">Selecciona un edificio o área externa</option>
                             @include('partials.opciones-ubicacion', ['ubicaciones' => $edificiosActivos, 'seleccion' => old('id_edificio')])
                         </select>
                     </label>
-                    <label class="grid gap-1">Tipo de espacio
-                        <select class="rounded border p-2" name="tipo_espacio" required>
+                    <label class="grid min-w-0 gap-1">Tipo de espacio
+                        <select class="w-full min-w-0 rounded border p-2" name="tipo_espacio" required>
                             <option value="">Selecciona un tipo</option>
                             @foreach (['Planta', 'Zona', 'Área', 'Aula', 'Laboratorio', 'Baño', 'Oficina', 'Acceso', 'Otro'] as $tipo)
                                 <option @selected(old('tipo_espacio') === $tipo)>{{ $tipo }}</option>
                             @endforeach
                         </select>
                     </label>
-                    <label class="grid gap-1">Pertenece a (opcional)
-                        <select class="rounded border p-2" name="id_espacio_padre">
+                    <label class="grid min-w-0 gap-1">Pertenece a (opcional)
+                        <select class="w-full min-w-0 rounded border p-2" name="id_espacio_padre">
                             <option value="">Nivel superior del edificio</option>
                             @foreach ($espacios as $opcionPadre)
                                 @if ($edificiosActivos->contains('id_edificio', $opcionPadre->id_edificio))
@@ -45,11 +45,11 @@
                             @endforeach
                         </select>
                     </label>
-                    <label class="grid gap-1">Nombre o número
-                        <input class="rounded border p-2" name="nombre_espacio" value="{{ old('nombre_espacio') }}" maxlength="100" placeholder="Ej. Aula 21" required>
+                    <label class="grid min-w-0 gap-1">Nombre o número
+                        <input class="w-full min-w-0 rounded border p-2" name="nombre_espacio" value="{{ old('nombre_espacio') }}" maxlength="100" placeholder="Ej. Aula 21" required>
                     </label>
-                    <label class="grid gap-1">Piso (opcional)
-                        <input class="rounded border p-2" name="piso" value="{{ old('piso') }}" maxlength="100">
+                    <label class="grid min-w-0 gap-1">Piso (opcional)
+                        <input class="w-full min-w-0 rounded border p-2" name="piso" value="{{ old('piso') }}" maxlength="100">
                     </label>
                     <button class="button button-primary">Agregar espacio</button>
                 </form>

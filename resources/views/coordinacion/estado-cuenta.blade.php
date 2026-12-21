@@ -4,6 +4,7 @@
         @csrf
         @method('PATCH')
         <button class="button {{ $desactivada ? 'button-primary' : 'button-secondary' }}" type="submit"
+            @unless ($desactivada) data-confirm="¿Desactivar esta cuenta? La persona perderá el acceso al sistema." @endunless
             name="estado" value="{{ $desactivada ? 'aprobado' : 'desactivado' }}">
             {{ $desactivada ? 'Reactivar cuenta' : 'Desactivar cuenta' }}
         </button>

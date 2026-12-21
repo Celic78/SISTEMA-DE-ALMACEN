@@ -14,7 +14,9 @@
         <button class="button button-secondary">Buscar</button>
     </form>
 
-    @php($parametrosExportacion = request()->except(['page', 'formato']))
+    @php
+        $parametrosExportacion = request()->except(['page', 'formato']);
+    @endphp
     <div class="mb-5 flex flex-wrap gap-2">
         <a class="button button-secondary" href="{{ route('coordinacion.historial', $parametrosExportacion + ['formato' => 'excel']) }}">Descargar Excel editable (.csv)</a>
         <a class="button button-secondary" href="{{ route('coordinacion.historial', $parametrosExportacion + ['formato' => 'pdf']) }}" target="_blank" rel="noopener">Generar PDF / Imprimir</a>
@@ -52,7 +54,9 @@
                         @endif
                         @if ($orden->reporteFinal?->resumen_ejecutivo)<p>{{ $orden->reporteFinal->resumen_ejecutivo }}</p>@endif
                         @foreach ($orden->evidenciasCierre as $evidencia)
-                            @php($url = \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia)))
+                            @php
+                                $url = \App\Services\EvidenciaService::urlVisible($evidencia->url_archivo, route('evidencias.cierre', $evidencia));
+                            @endphp
                             @if ($evidencia->tipo === 'fotografia')
                                 @include('partials.fotografia-evidencia', ['url' => $url, 'etiqueta' => 'Fotografía de cierre '.$loop->iteration])
                             @else

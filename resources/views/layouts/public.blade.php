@@ -6,8 +6,11 @@
     <title>@yield('title', 'Sistema de Reportes Escolares y Mantenimiento') · SIRE-M</title>
     <link rel="stylesheet" href="{{ asset('mantresc.css') }}?v={{ filemtime(public_path('mantresc.css')) }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('mantresc-acceso.css') }}?v={{ filemtime(public_path('mantresc-acceso.css')) }}">
+    <script defer src="{{ asset('mantresc-acceso.js') }}?v={{ filemtime(public_path('mantresc-acceso.js')) }}"></script>
 </head>
 <body class="site-public @yield('body-class')">
+    <a class="skip-main" href="#contenido-principal">Saltar al contenido</a>
     <header class="site-header">
         <div class="site-container navigation">
             <a class="brand" href="{{ route('home') }}">
@@ -39,8 +42,8 @@
             </nav>
         </div>
     </header>
-    <button class="public-menu-backdrop" data-public-menu-backdrop type="button" aria-label="Cerrar menú" hidden></button>
-    <main class="site-container">
+    <button class="public-menu-backdrop" data-public-menu-backdrop tabindex="-1" type="button" aria-label="Cerrar menú" hidden></button>
+    <main id="contenido-principal" tabindex="-1" class="site-container">
         @yield('content')
     </main>
     <footer class="site-container site-footer public-footer">
@@ -68,6 +71,7 @@
                 menu.setAttribute('aria-hidden', String(mobile.matches && !visible));
                 toggle.setAttribute('aria-expanded', String(visible));
                 toggle.setAttribute('aria-label', visible ? 'Cerrar menú' : 'Abrir menú');
+                document.querySelectorAll('main, footer, .skip-main').forEach(element => { element.inert = visible; });
                 backdrop.hidden = !visible;
                 document.body.classList.toggle('public-menu-open', visible);
                 if (visible && open) menu.querySelector('a')?.focus();

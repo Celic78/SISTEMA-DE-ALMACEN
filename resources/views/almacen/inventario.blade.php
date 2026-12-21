@@ -86,7 +86,7 @@
                         <form method="POST" action="{{ route('almacen.material.destroy', $material) }}">
                             @csrf
                             @method('DELETE')
-                            <button class="button button-secondary" @disabled(! $sePuedeEliminar)>Eliminar material</button>
+                            <button class="button button-secondary" @disabled(! $sePuedeEliminar) data-confirm="¿Eliminar este material del catálogo? Esta acción no se puede deshacer.">Eliminar material</button>
                             @unless ($sePuedeEliminar)
                                 <small>Conserva existencias, reservas o movimientos registrados.</small>
                             @endunless

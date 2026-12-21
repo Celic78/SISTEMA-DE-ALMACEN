@@ -83,7 +83,7 @@
                                     <form method="POST" action="{{ route('coordinacion.ordenes.desvincular', [$orden, $duplicado]) }}" class="mt-2">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="button button-secondary">Separar reporte #{{ $duplicado->getKey() }}</button>
+                                        <button class="button button-secondary" data-confirm="¿Separar este reporte del principal para atenderlo por separado?">Separar reporte #{{ $duplicado->getKey() }}</button>
                                     </form>
                                 </li>
                             @endforeach

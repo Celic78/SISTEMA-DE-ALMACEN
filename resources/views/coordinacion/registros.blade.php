@@ -38,11 +38,11 @@
     <section class="mb-6 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="alta-personal">
         <h2 id="alta-personal" class="font-bold">Pre-registrar al personal</h2>
         <p class="mt-1 text-sm text-slate-600">Agrega su correo y perfil. La persona verificará su buzón y creará su propia contraseña desde Registrarse.</p>
-        <form method="POST" action="{{ route('coordinacion.personal.store') }}" class="mt-3 grid gap-3 sm:grid-cols-2">
+        <form method="POST" action="{{ route('coordinacion.personal.store') }}" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             @csrf
             <label class="grid gap-1">Nombre completo <input class="rounded border p-2" name="name" maxlength="255" value="{{ old('name') }}" required></label>
             <label class="grid gap-1">Perfil de acceso
-                <select class="rounded border p-2" name="rol" required>
+                <select class="w-full min-w-0 rounded border p-2" name="rol" required>
                     <option value="personal" @selected(old('rol') === 'personal')>Personal (intendencia, jardinería u otra área)</option>
                     <option value="tecnico" @selected(old('rol') === 'tecnico')>Técnico</option>
                     <option value="profesor" @selected(old('rol') === 'profesor')>Personal docente</option>

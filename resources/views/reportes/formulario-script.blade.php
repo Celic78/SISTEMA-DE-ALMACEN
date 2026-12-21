@@ -17,7 +17,11 @@
         next.disabled = ultimoPaso;
         submit.hidden = !ultimoPaso;
         submit.disabled = !ultimoPaso;
-        if (focus) steps[index].querySelector('input, select, textarea')?.focus();
+        if (focus) {
+            const heading = steps[index].querySelector('h2');
+            heading.tabIndex = -1;
+            heading.focus();
+        }
     }
 
     next.addEventListener('click', () => {
@@ -161,7 +165,10 @@
     async function loadAssets(selectedName = '', selectedUnit = '') {
         const requestId = ++loadId;
         inventory = [];
-        status.hidden = true;
+        next.disabled = Boolean(space.value);
+        assetName.setAttribute('aria-busy', String(next.disabled));
+        status.hidden = !space.value;
+        status.textContent = space.value ? 'Cargando inventario…' : '';
         assetName.replaceChildren(new Option(space.value ? 'Cargando inventario…' : 'Primero selecciona un espacio', ''));
         showAssetUnits();
         if (!space.value) return;
@@ -174,6 +181,8 @@
             const items = await response.json();
             if (requestId !== loadId) return;
             inventory = items;
+            status.hidden = true;
+            status.textContent = '';
         } catch {
             if (requestId !== loadId) return;
             status.textContent = 'No se pudo consultar el inventario. Puedes escribir el nombre y número del bien.';
@@ -203,6 +212,8 @@
         assetName.add(new Option('Otro mueble o elemento no inventariado', otherValue));
         if (Array.from(assetName.options).some(option => option.value === selectedName)) assetName.value = selectedName;
         showAssetUnits(selectedUnit);
+        assetName.setAttribute('aria-busy', 'false');
+        next.disabled = false;
     }
 
     space.addEventListener('change', () => {

@@ -5,6 +5,7 @@
 @section('content')
     <section class="access-card">
         <h1>Nuevo reporte</h1>
+        <p>Los campos con asterisco (*) son obligatorios.</p>
         <p>Puedes registrar hasta {{ \App\Services\SolicitudService::LIMITE_DIARIO_REPORTES }} reportes por día.</p>
         @include('partials.alerts')
         <form method="POST" action="{{ route('reportes.store') }}" enctype="multipart/form-data" data-report-wizard>
@@ -67,13 +68,14 @@
                 </div>
 
                 <label>Describe la falla del inmueble
+                    <small>Escribe entre 10 y 2000 caracteres.</small>
                     <textarea name="descripcion_falla" rows="4" placeholder="Ej. La puerta del aula no cierra correctamente." minlength="10" maxlength="2000" class="rounded-lg border border-slate-300 p-2" required>{{ old('descripcion_falla') }}</textarea>
                 </label>
             </div>
             <div data-step hidden>
                 <h2>3. Evidencia</h2>
                 @include('partials.adjuntar-evidencia', [
-                    'etiqueta' => 'Fotografía del fallo',
+                    'etiqueta' => 'Fotografía de la falla (JPG, PNG o WebP, máximo 10 MB)',
                     'campo' => 'evidencia',
                     'formatos' => 'image/jpeg,image/png,image/webp',
                 ])

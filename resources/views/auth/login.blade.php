@@ -17,7 +17,7 @@
     <div class="access-layout">
         <a class="access-back sticky-back" href="{{ route('home') }}">← Volver</a>
         @if ($errors->any())
-            <ul class="form-message access-errors" role="alert">
+            <ul class="form-message access-errors" role="alert" data-validation-summary="{{ json_encode($errors->messages()) }}" tabindex="-1">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -48,7 +48,7 @@
             <p class="form-message" role="status">{{ session('status') }}</p>
         @endif
         @if ($registro)
-            <p class="registration-notice">Escribe el correo que te proporcionaste a Coordinación. Te enviaremos un código para verificarlo.</p>
+            <p class="registration-notice">Escribe el correo que proporcionaste a Coordinación. Te enviaremos un código para verificarlo.</p>
         @endif
         <p class="access-privacy">Usamos tu correo para verificar tu identidad y gestionar el acceso.
             <button type="button" class="notice-link" aria-haspopup="dialog" aria-controls="privacidad">Aviso de privacidad</button>

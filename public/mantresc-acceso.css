@@ -1,0 +1,67 @@
+/* Controles comunes de las páginas públicas y del panel. */
+.skip-main {
+    position: fixed;
+    top: .75rem;
+    left: .75rem;
+    z-index: 9999;
+    padding: .8rem 1rem;
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: .5rem;
+}
+.skip-main:not(:focus) { transform: translateY(-180%); }
+.site-home .home-actions .button-outline {
+    color: var(--muted);
+    border-color: currentColor;
+    background: var(--surface);
+}
+:is(.site-public, .workspace-body) :is(textarea, summary, [tabindex], input, select, button, a):focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 4px;
+    scroll-margin-block: 7rem;
+}
+.workspace-sidebar :is(button, a):focus-visible, .workspace-topbar :focus-visible, .site-header :focus-visible {
+    outline-color: var(--beige);
+}
+.site-header :focus-visible { outline-color: currentColor; }
+.sidebar-dismiss { display: none; }
+@media (max-width: 900px) {
+    .sidebar-dismiss {
+        display: block;
+        color: var(--beige);
+        border: 1px solid currentColor;
+        border-radius: .5rem;
+        min-height: 44px;
+        padding: .5rem;
+        cursor: pointer;
+    }
+}
+.field-error {
+    display: block;
+    padding: .4rem .6rem;
+    border-radius: .4rem;
+    background: var(--error-fill);
+    color: var(--error-text);
+    font-size: .95rem;
+    overflow-wrap: anywhere;
+}
+form [aria-invalid="true"] { box-shadow: 0 0 0 2px var(--error-text); }
+.required-mark { font-weight: bold; }
+form [aria-busy="true"] { cursor: progress; }
+.submit-feedback { margin-block: .5rem; color: inherit; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+    html:focus-within { scroll-behavior: auto; }
+    :is(.site-public, .workspace-body) *,
+    :is(.site-public, .workspace-body) *::before,
+    :is(.site-public, .workspace-body) *::after {
+        transition-duration: 0s !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* El panel debe admitir el foco desde el primer instante de apertura. */
+.workspace.is-menu-open .workspace-sidebar, .site-public .public-nav.is-open {
+    transition-property: transform;
+}

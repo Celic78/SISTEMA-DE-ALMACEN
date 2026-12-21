@@ -33,8 +33,8 @@
             <thead><tr><th>Fecha y hora</th><th>Perfil</th><th>Persona</th><th>Acción</th><th>Detalles</th></tr></thead>
             <tbody>
                 @forelse ($actividad as $registro)
-                    @php($detalle = json_decode((string) $registro->descripcion, true))
                     @php
+                        $detalle = json_decode((string) $registro->descripcion, true);
                         $accionesLegibles = [
                             'coordinacion.cuadrillas.actualizar' => 'Actualizó el turno de un técnico',
                             'REQUISICION_MATERIALES_ALMACEN' => 'Solicitó materiales al almacén',

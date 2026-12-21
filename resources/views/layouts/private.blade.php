@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="{{ asset('mantresc.css').'?v=cuadrillas-actividad-sticky-1' }}">
     <script src="{{ asset('mantresc-theme.js') }}"></script>
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('mantresc-acceso.css') }}?v={{ filemtime(public_path('mantresc-acceso.css')) }}">
+    <script defer src="{{ asset('mantresc-acceso.js') }}?v={{ filemtime(public_path('mantresc-acceso.js')) }}"></script>
 </head>
 <body class="workspace-body">
     @php
@@ -30,6 +32,7 @@
             default => ['reportes.create' => 'Nuevo reporte', 'reportes.index' => 'Mis reportes', 'reportes.estado' => 'Estado de reporte'],
         };
     @endphp
+    <a class="skip-main" href="#contenido-principal">Saltar al contenido</a>
     <div class="workspace">
         <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="Panel de usuario">
             <div class="workspace-sidebar-header">
@@ -41,12 +44,13 @@
                     </span>
                 </div>
             </div>
+            <button type="button" class="sidebar-dismiss" data-dismiss-sidebar>Cerrar menú</button>
             <div class="workspace-menu">
                 @include('partials.menu-modulos')
             </div>
         </aside>
-        <button type="button" class="workspace-menu-backdrop" data-close-workspace-menu aria-label="Cerrar menú" hidden></button>
-        <main class="workspace-content">
+        <button type="button" class="workspace-menu-backdrop" data-close-workspace-menu tabindex="-1" aria-label="Cerrar menú" hidden></button>
+        <main id="contenido-principal" tabindex="-1" class="workspace-content">
             <header class="workspace-topbar">
                 <button type="button" class="workspace-menu-toggle" data-workspace-menu-toggle aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Abrir menú">
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -85,11 +89,14 @@
                 document.body.classList.toggle('workspace-menu-open', shouldOpen);
                 toggle.setAttribute('aria-expanded', String(shouldOpen));
                 toggle.setAttribute('aria-label', shouldOpen ? 'Cerrar menú' : 'Abrir menú');
+                sidebar.inert = mobileQuery.matches && !shouldOpen;
+                document.getElementById('contenido-principal').inert = shouldOpen;
+                document.querySelector('.skip-main').inert = shouldOpen;
                 sidebar.setAttribute('aria-hidden', String(mobileQuery.matches && !shouldOpen));
                 backdrop.hidden = !shouldOpen;
 
                 if (shouldOpen) {
-                    sidebar.querySelector('nav a')?.focus({ preventScroll: true });
+                    sidebar.querySelector('[data-dismiss-sidebar]').focus();
                 } else if (returnFocus) {
                     toggle.focus({ preventScroll: true });
                 }
@@ -98,6 +105,7 @@
             toggle.addEventListener('click', () => {
                 setMenuOpen(toggle.getAttribute('aria-expanded') !== 'true');
             });
+            sidebar.querySelector('[data-dismiss-sidebar]').addEventListener('click', () => setMenuOpen(false, true));
             backdrop.addEventListener('click', () => setMenuOpen(false, true));
             sidebar.querySelectorAll('nav a').forEach((link) => {
                 link.addEventListener('click', () => setMenuOpen(false));
