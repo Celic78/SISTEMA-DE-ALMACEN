@@ -1,0 +1,392 @@
+\ifdefined\chapter
+  \let\finCapituloSire\relax
+\else
+  \documentclass[12pt,letterpaper,oneside,openright]{report}
+  \input{formato-sirem}
+  \def\finCapituloSire{\referenciasSire\end{document}}
+  \begin{document}
+  \setcounter{chapter}{2}
+\fi
+\chapter{Desarrollo}
+\leftskip=0pt\relax \rightskip=0pt\relax \parfillskip=0pt plus 1fil\relax
+\label{chap:desarrollo}
+
+El desarrollo de SIRE-M partió de dos preguntas que surgieron al revisar el proceso de atención en la UPTex. \textquestiondown{}Cómo localizar el reporte cuando cambia el técnico responsable? \textquestiondown{}Cómo saber a qué reparación se destinó una pieza que salió de almacén? La aplicación conserva el folio del reporte y vincula los movimientos de material con la orden de trabajo.
+
+\begingroup
+\ifdefined\shorthandoff\shorthandoff{<>}\fi
+\section{Arquitectura MVC y diagrama de bloques}
+
+SIRE-M utiliza una arquitectura cliente--servidor basada en el patrón \textbf{Modelo--Vista--Controlador (MVC)} en Laravel, organizada en capas. El \textbf{Modelo} representa las entidades y relaciones de la base de datos relacional (ubicaciones, solicitudes, órdenes de trabajo, materiales y movimientos). La \textbf{Vista} corresponde a las pantallas hechas con Blade, HTML, Tailwind CSS y JavaScript para cada perfil operativo. El \textbf{Controlador} recibe las peticiones del navegador, valida los permisos de acceso y coordina la respuesta apoyándose en los servicios del sistema (creación de órdenes, despacho de materiales y envío de notificaciones), además del almacenamiento de archivos para las fotografías y evidencias de cierre.
+
+La figura~\ref{fig:sire-bloques} resume las cinco capas que integran esta estructura: perfiles de usuario, presentación e interfaz (Vista), control y seguridad (Controlador), módulos operativos de negocio y persistencia e integración (Modelo, notificaciones y archivos).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/sirem-3-1.png}
+\caption{Bloques funcionales de la aplicación. Elaboración propia.}
+\label{fig:sire-bloques}
+\end{figure}
+
+\section{Organización del desarrollo con Scrum}
+
+El equipo utilizó Scrum para organizar el desarrollo de SIRE-M. La observación de las actividades de mantenimiento y las conversaciones con el personal orientaron la definición de las tareas. Por ejemplo, para atender un aviso verbal se necesitaba precisar la ubicación de la falla. Para dar seguimiento al trabajo también era necesario conservar el nombre del responsable y el estado de la orden.
+
+La tabla~\ref{tab:sire-roles-scrum} indica el rol asignado a cada integrante del equipo bajo este marco de trabajo. Además de su responsabilidad principal en Scrum, las tres integrantes colaboraron en el análisis, las pruebas y la documentación de la memoria.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{|p{.32\linewidth}|p{.22\linewidth}|p{.36\linewidth}|}
+\hline
+\textbf{Integrante} & \textbf{Rol en Scrum} & \textbf{Enfoque principal} \\
+\hline
+Durán García Keiry Nuria & Product Owner & Definición y priorización de requisitos y validación de funciones del sistema. \\
+\hline
+Flores Sanchez Tzianly Bricy & Scrum Master & Seguimiento de tareas, coordinación de avances y revisión de bloqueos del equipo. \\
+\hline
+Cinthya Celic Cortes Lopez & Desarrolladora & Implementación técnica de módulos, base de datos y pruebas del sistema. \\
+\hline
+\end{tabular}
+\caption{Asignación de roles Scrum en el equipo de desarrollo.}
+\label{tab:sire-roles-scrum}
+\end{table}
+
+La tabla~\ref{tab:sire-scrum} agrupa las funciones desarrolladas por área de trabajo y orden de integración durante el proyecto.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{|p{.14\linewidth}|p{.34\linewidth}|p{.42\linewidth}|}
+\hline
+\textbf{Área} & \textbf{Objetivo} & \textbf{Funciones desarrolladas} \\
+\hline
+Acceso & Identificar al personal y ubicar los bienes. & Acceso por perfil y administración de edificios, espacios y bienes. \\
+\hline
+Reportes & Conservar el aviso inicial. & Captura de la falla, fotografía de la falla, consulta del folio y detección de duplicados. \\
+\hline
+Órdenes & Dar seguimiento al trabajo. & Asignación, cambio de responsable, actualización de estado y evidencia de cierre. \\
+\hline
+Almacén & Relacionar las piezas con la orden. & Consulta de existencias, requisición, despacho, recolección e historial de movimientos. \\
+\hline
+\end{tabular}
+\caption{Funciones desarrolladas por área de trabajo en SIRE-M.}
+\label{tab:sire-scrum}
+\end{table}
+
+\section{Diseño del panel de inicio}
+
+El esquema de la figura~\ref{fig:sire-wireframe} organiza el panel de Coordinación según las consultas que se realizan al iniciar la jornada. Las notificaciones aparecen primero. Debajo se agrupan los indicadores de incidencias y los accesos a las tareas frecuentes. La figura~\ref{fig:dev-panel-coord} muestra la pantalla implementada.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/sirem-3-2.png}
+\caption{Wireframe del panel de inicio de coordinación.}
+\label{fig:sire-wireframe}
+\end{figure}
+
+\section{Roles y casos de uso}
+
+La figura~\ref{fig:sire-roles} agrupa las tareas habituales de mantenimiento en cuatro perfiles operativos. La tabla~\ref{tab:sire-casos-uso} describe sus funciones principales. Los permisos de administración del sistema quedan fuera de este diagrama.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/sirem-3-3.png}
+\caption{Responsabilidades principales de cada perfil.}
+\label{fig:sire-roles}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{|p{.25\linewidth}|p{.65\linewidth}|}
+\hline
+\textbf{Actor (Perfil)} & \textbf{Casos de uso principales} \\
+\hline
+Personal y profesorado & Registrar la falla y su ubicación, adjuntar la fotografía y consultar el avance de sus reportes. \\
+\hline
+Coordinación & Revisar duplicados, asignar o reasignar órdenes, administrar ubicaciones y consultar inventario y métricas. \\
+\hline
+Personal técnico & Consultar órdenes asignadas, registrar avances, solicitar materiales y adjuntar evidencia de cierre. \\
+\hline
+Almacén & Consultar existencias, registrar movimientos, despachar materiales y confirmar su recolección o reintegro. \\
+\hline
+\end{tabular}
+\caption{Casos de uso principales por perfil operativo.}
+\label{tab:sire-casos-uso}
+\end{table}
+
+\section{Diagrama relacional}
+
+La figura~\ref{fig:sire-rel-inc} resume las relaciones principales del mantenimiento correctivo. Un edificio agrupa espacios y cada espacio puede contener varios bienes. La solicitud identifica al usuario y al espacio afectado. Cuando se describe un bien fuera del catálogo, la solicitud conserva el nombre proporcionado sin exigir una clave de inventario. La orden conserva el identificador de la solicitud aunque cambie el técnico asignado. Para los avisos preventivos, el sistema puede conservar una ubicación escrita sin una clave de espacio. El catálogo también permite que un espacio pertenezca a otro mediante el campo \texttt{id\_espacio\_padre}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/sirem-3-4.png}
+\caption{Relaciones entre ubicaciones, reportes y órdenes de trabajo.}
+\label{fig:sire-rel-inc}
+\end{figure}
+
+La figura~\ref{fig:sire-rel-alm} distingue dos formas de recuperar la relación con una orden. En un movimiento de salida para reparación, la referencia está en el campo \texttt{id\_orden}. En una requisición, el identificador se guarda dentro de la descripción del evento en la bitácora. Una entrada por reposición puede existir sin una orden de trabajo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/sirem-3-5.png}
+\caption{Modelo relacional de almacén. La línea discontinua indica la referencia a la orden registrada en la descripción de la requisición.}
+\label{fig:sire-rel-alm}
+\end{figure}
+
+\section{Diccionario de datos}
+
+La tabla \ref{tab:sire-diccionario} documenta los campos principales de las tablas del sistema, especificando su tipo de dato, restricción o llave y la información que almacenan.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\setlength{\tabcolsep}{4pt}\begin{tabular}{|p{.28\linewidth}|p{.15\linewidth}|p{.15\linewidth}|p{.34\linewidth}|}
+\hline
+\textbf{Tabla y campo} & \textbf{Tipo de dato} & \textbf{Restricción} & \textbf{Descripción} \\
+\hline
+\texttt{edificios.\newline{}nombre} & \texttt{VARCHAR} & \texttt{NOT NULL} & Nombre oficial del edificio en la UPTex. \\
+\hline
+\texttt{espacios.\newline{}id\_\allowbreak{}edificio} & \texttt{BIGINT} & \texttt{FK}, \texttt{NOT NULL} & Identificador del edificio al que pertenece el aula o área. \\
+\hline
+\texttt{bienes\_\allowbreak{}espacio.\newline{}codigo\_\allowbreak{}inventario} & \texttt{VARCHAR} & \texttt{NOT NULL} & Código institucional que identifica el bien dentro del espacio. \\
+\hline
+\texttt{solicitudes.\newline{}id\_\allowbreak{}espacio} & \texttt{BIGINT} & \texttt{FK}, \texttt{NULL} & Espacio del catálogo. Se admite una ubicación libre en avisos preventivos. \\
+\hline
+\texttt{solicitudes.\newline{}descripcion\_\allowbreak{}falla} & \texttt{TEXT} & \texttt{NOT NULL} & Descripción del desperfecto capturada por el solicitante. \\
+\hline
+\texttt{ordenes\_\allowbreak{}trabajo.\newline{}id\_\allowbreak{}solicitud} & \texttt{BIGINT} & \texttt{FK}, \texttt{NOT NULL} & Identificador del reporte que originó la orden. \\
+\hline
+\texttt{ordenes\_\allowbreak{}trabajo.\newline{}id\_\allowbreak{}tecnico} & \texttt{BIGINT} & \texttt{FK}, \texttt{NULL} & Técnico responsable asignado (nulo mientras está abierta). \\
+\hline
+\texttt{ordenes\_\allowbreak{}trabajo.\newline{}estado} & \texttt{VARCHAR} & \texttt{NOT NULL} & Situación de la orden, por ejemplo, abierta, asignada, en espera o resuelta. \\
+\hline
+\texttt{materiales.\newline{}unidad\_\allowbreak{}medida} & \texttt{VARCHAR} & \texttt{NOT NULL} & Unidad de conteo del insumo (pieza, litro, kilogramo). \\
+\hline
+\texttt{existencias.\newline{}cantidad\_\allowbreak{}disponible} & \texttt{DECIMAL} & \texttt{NOT NULL} & Saldo registrado antes de descontar las reservas vigentes. \\
+\hline
+\texttt{movimientos\_\allowbreak{}material.\newline{}tipo\_\allowbreak{}movimiento} & \texttt{VARCHAR} & \texttt{NOT NULL} & Entrada o salida. El reintegro se registra como una entrada. \\
+\hline
+\texttt{movimientos\_\allowbreak{}material.\newline{}cantidad} & \texttt{DECIMAL} & \texttt{NOT NULL} & Cantidad de material afectada por el movimiento. \\
+\hline
+\texttt{bitacora\_\allowbreak{}sistema.\newline{}descripcion} & \texttt{TEXT} & \texttt{NULL} & Detalle del evento o requisición, incluyendo la orden vinculada. \\
+\hline
+\end{tabular}
+\caption{Diccionario de datos de los campos principales de SIRE-M.}
+\label{tab:sire-diccionario}
+\end{table}
+
+\section{Diagrama de flujo y reasignación}
+
+La figura~\ref{fig:sire-flujo} resume la atención de una incidencia que no requiere autorización adicional de costos. En la primera etapa, el sistema genera una orden y Coordinación revisa si la falla ya se había reportado. Si encuentra un duplicado, lo vincula con el reporte original. En los demás casos, asigna la orden a un técnico y puede reasignarla si es necesario.
+
+En la segunda etapa, el técnico determina si necesita materiales. Cuando la reparación requiere una pieza, Almacén verifica las existencias disponibles antes de despacharla. Si no hay unidades libres, el suministro queda pendiente. Si el técnico no recoge la pieza, el sistema reintegra la cantidad al inventario al registrarse la falta de recolección. La entrega de material y la resolución de la falla son operaciones distintas. Para cerrar la orden, el técnico comprueba el funcionamiento del bien, describe la solución y adjunta la evidencia.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=.54\textheight,keepaspectratio]{figuras/sirem-3-6.png}
+\caption{Atención de incidencias, asignación y reasignación, suministro de materiales y cierre.}
+\label{fig:sire-flujo}
+\end{figure}
+
+\subsection{Atención de un reporte paso a paso}
+
+\paragraph{Paso 1. Identificar la falla.}
+El usuario abre \emph{Nuevo reporte}, elige el edificio, la planta, el tipo de espacio y el lugar de la falla. Cuando la ubicación tiene un solo nivel, el sistema lo selecciona automáticamente. El usuario identifica el bien, describe el desperfecto, adjunta una fotografía y envía el formulario.
+
+\paragraph{Paso 2. Conservar el aviso y abrir la orden.}
+Al guardar el reporte se genera una orden vinculada a la solicitud mediante \texttt{id\_solicitud}. Si la falla es nueva, la orden queda abierta y sin técnico asignado. El aviso por correo permite a Coordinación consultar el folio y la descripción.
+
+\paragraph{Paso 3. Revisar posibles duplicados.}
+El sistema busca una solicitud principal con una orden que todavía admita vinculación. Primero compara el espacio, la categoría y el identificador del bien o, en su ausencia, el nombre registrado. Para comparar la descripción de la falla convierte las letras a minúsculas y reduce los espacios repetidos a uno. Cuando identifica una coincidencia, conserva la relación con la solicitud principal y marca la orden secundaria como \texttt{cancelada\_duplicada}. Coordinación también puede revisar los casos desde \emph{Posibles duplicados}.
+
+\paragraph{Paso 4. Asignación y reasignación de la orden.}
+Coordinación asigna la orden al técnico responsable (y, de ser necesario, a un técnico de apoyo), registrando la fecha de asignación y si requiere aprobación. En caso de que el técnico inicialmente asignado no pueda ejecutar la reparación o se requiera equilibrar la carga de trabajo, coordinación puede \textbf{reasignar} la orden a otro técnico desde el panel de órdenes, actualizando al responsable sin perder la trazabilidad de la solicitud original.
+
+\paragraph{Paso 5. Solicitud de material.}
+Si el técnico determina que necesita una refacción o consumible, genera una requisición vinculada a la orden desde su módulo de \emph{Cuadrillas}, e indica el material, la cantidad y el momento previsto de recolección.
+
+\paragraph{Paso 6. Despacho, recolección y reintegro.}
+Almacén revisa la reserva y registra la salida al despachar la pieza. La confirmación de entrega se realiza por separado. Si el técnico ya no necesita el material, Almacén cancela el despacho con un motivo. Si la cita venció y el técnico no acudió, se registra la inasistencia. En ambos casos el sistema conserva la salida y agrega una entrada por la misma cantidad.
+
+\paragraph{Paso 7. Documentación y cierre.}
+El técnico registra el avance de la orden. Para cerrarla debe adjuntar evidencia y completar las tareas pendientes. Si hay una requisición por aprobar o un despacho pendiente de recolección, el sistema bloquea el cierre. Si se canceló el despacho o no se recogió el material, el técnico debe explicar cómo atendió la falla. El sistema verifica que la explicación tenga al menos diez caracteres. Coordinación puede consultar el contenido para revisar si corresponde al trabajo realizado.
+
+\section{Diagrama de navegación}
+
+La figura \ref{fig:sire-nav} ilustra la navegación general de la plataforma. Tras iniciar sesión, cada usuario ingresa a su panel de inicio y accede únicamente a los módulos autorizados para su perfil.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figuras/sirem-3-7.png}
+\caption{Navegación desde el inicio de sesión hasta las operaciones de cada módulo.}
+\label{fig:sire-nav}
+\end{figure}
+
+\section{Diseño e implementación de los módulos}
+
+Las siguientes pantallas muestran cómo se distribuyen las consultas y las acciones entre las personas que intervienen en un reporte.
+
+\subsection{Organización del catálogo institucional}
+
+En la vista de Coordinación se distinguen cuatro edificios y tres áreas externas. La cafetería, la papelería y el taller de música se seleccionan por su propio nombre. La cifra que acompaña a cada edificio en la figura~\ref{fig:local-3-01} incluye niveles y agrupaciones. Por ejemplo, una planta puede contener un conjunto de aulas que, a su vez, contiene cada salón. Por esa razón, el número de registros no equivale al de locales físicos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.36\textheight,keepaspectratio]{figuras/3-01-ubicaciones.png}
+\caption{Edificios y áreas externas de la UPTex en el catálogo local.}
+\label{fig:local-3-01}
+\end{figure}
+
+
+En la figura~\ref{fig:local-3-04}, el Aula 2 de Docencia 2 aparece con cero muebles con código activo. El indicador cuenta las piezas identificadas individualmente. Para consultar las cantidades aproximadas por tipo de mueble, Coordinación abre la opción \emph{Inventario} del espacio seleccionado.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.18\textheight,keepaspectratio]{figuras/3-04-busqueda.png}
+\caption{Búsqueda del Aula 2 de Docencia 2 desde Coordinación.}
+\label{fig:local-3-04}
+\end{figure}
+
+
+\subsection{Reporte en las áreas externas}
+
+En la cafetería y el taller de música, el solicitante elige el espacio y el mueble que requiere atención. Puede seleccionar una mesa, una silla o escribir el nombre de otro elemento. Si la pieza lleva un número, puede anotarlo para facilitar su identificación. La figura~\ref{fig:externas-muebles} muestra ambos formularios. Las cantidades de muebles se consultan por separado en el inventario de cada espacio.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.45\linewidth]{figuras/cafe.png}\hfill
+\includegraphics[width=.45\linewidth]{figuras/musica.png}
+\caption{Selección de una mesa en la cafetería y de una silla en el taller de música.}
+\label{fig:externas-muebles}
+\end{figure}
+
+\subsection{Selección de la planta y el aula}
+
+El formulario filtra las opciones a medida que se elige la ubicación. Al seleccionar Docencia 1 aparecen las plantas baja y alta. Si se elige la planta baja y después la opción \emph{Aulas}, se ofrecen los números 1 a 10. Para la planta alta se ofrecen los números 11 a 27. El cambio de planta limpia el tipo de espacio, el aula y el bien que se habían elegido. Así se evita enviar la ubicación anterior por descuido.
+
+Al seleccionar el aula, el solicitante distingue entre los muebles de los estudiantes y el puesto docente. En la figura~\ref{fig:local-aula11} se eligió una silla de estudiante. Si el mueble carece de número, conviene describir su posición, por ejemplo, junto a la ventana en la última fila.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.51\textheight,keepaspectratio]{figuras/aula11.png}
+\caption{Selección de una silla en el Aula 11 de la planta alta de Docencia 1.}
+\label{fig:local-aula11}
+\end{figure}
+
+
+\subsection{Mobiliario de laboratorio}
+
+En el Laboratorio 1 de Docencia 2, el solicitante elige la planta baja, la opción \emph{Laboratorios} y la sala correspondiente. La figura~\ref{fig:local-mobiliario} muestra cómo se reporta una mesa sin número visible.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.47\textheight,keepaspectratio]{figuras/mobiliario.png}
+\caption{Selección de una mesa en el Laboratorio 1 de Docencia 2.}
+\label{fig:local-mobiliario}
+\end{figure}
+
+
+Coordinación consulta la distribución del laboratorio desde \emph{Edificios y espacios}. En la figura~\ref{fig:inv-lab-local}, las 36 sillas de estudiantes, las tres adicionales y la silla docente suman 40. Registrar varios avisos sobre una pieza deja intactas estas cantidades. El anexo~\ref{sec:muebles-lab} explica cómo se calcularon.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth]{figuras/list-mobiliario.png}
+\caption{Desglose del mobiliario en el inventario del Laboratorio 1 de Docencia 2.}
+\label{fig:inv-lab-local}
+\end{figure}
+
+\subsection{Registro de la incidencia}
+
+En Docencia 2 los seis salones se encuentran en la planta alta. En el caso del Aula 2, la puerta es parte de la instalación y se describe mediante la opción de captura manual. La figura~\ref{fig:local-puerta} ilustra esta selección en el formulario actualizado. La bisagra es el repuesto que el técnico solicita al determinar cómo atender la falla. De esta manera, el elemento que necesita reparación y el material de almacén quedan identificados por separado.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.43\textheight,keepaspectratio]{figuras/puerta.png}
+\caption{Ubicación de la puerta en Docencia 2, planta alta, Aula 2.}
+\label{fig:local-puerta}
+\end{figure}
+
+
+La descripción precisa qué parte de la puerta presenta la falla y qué dificultad ocasiona. La hora se registra al enviar el formulario. Después de adjuntar la fotografía, el solicitante puede recuperar el folio en \emph{Mis reportes}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.32\textheight,keepaspectratio]{figuras/3-03-descripcion.png}
+\caption{Descripción de la falla en la bisagra superior de la puerta.}
+\label{fig:local-3-03}
+\end{figure}
+
+
+\subsection{Asignación y solicitud de material}
+
+Coordinación revisa el aviso y asigna la orden. El técnico consulta el lugar, el nombre del bien y la descripción. Si requiere material, indica el tiempo estimado, el artículo, la cantidad y la cita de recolección. La figura~\ref{fig:local-3-05} muestra la solicitud de una bisagra. El tiempo indicado por el técnico representa una previsión y se guarda por separado de las horas de inicio y cierre.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.54\textheight,keepaspectratio]{figuras/3-05-solicitud.png}
+\caption{Aceptación de la orden y solicitud de una bisagra desde Cuadrillas.}
+\label{fig:local-3-05}
+\end{figure}
+
+
+\subsection{Despacho y control de la recolección}
+
+La requisición llega a Almacén con el folio de la orden. El personal puede comprobar qué artículo se solicitó y para qué fecha se acordó su entrega. Cuando la requisición está pendiente, Almacén revisa las cantidades antes de autorizar la salida.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.37\textheight,keepaspectratio]{figuras/3-06-orden1.png}
+\caption{Consulta de la requisición de la orden 1 antes del despacho.}
+\label{fig:local-3-06}
+\end{figure}
+
+
+Una vez despachada la pieza, el personal confirma la recolección o cancela la salida con una justificación. La opción de registrar una inasistencia se habilita después de la hora convenida. La validación también se realiza al guardar la operación. El registro del motivo permite distinguir un cambio de decisión de una cita incumplida.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.32\textheight,keepaspectratio]{figuras/4-19-cancelacion.png}
+\caption{Cancelación justificada de un despacho antes de la cita.}
+\label{fig:local-4-19}
+\end{figure}
+
+
+\subsection{Consulta de resultados por ubicación}
+
+Coordinación puede filtrar los reportes por edificio y espacio. Al seleccionar el Aula 2 de Docencia 2, el informe conserva los avisos dirigidos a esa ubicación. Cuando dos reportes corresponden a la misma incidencia, el folio principal permite identificar el trabajo que se atendió. Esto resulta útil para distinguir el número de personas que dieron aviso del número de órdenes que requirieron atención.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.4\textheight,keepaspectratio]{figuras/3-08-informes.png}
+\caption{Consulta de incidencias filtrada por edificio y aula.}
+\label{fig:local-3-08}
+\end{figure}
+
+
+\subsection{Inicio y seguimiento por perfil}
+
+Cada perfil cuenta con un panel de inicio adaptado a sus tareas diarias. Coordinación visualiza los indicadores de incidencias nuevas, órdenes en proceso y mantenimientos programados junto con accesos rápidos (figura \ref{fig:dev-panel-coord}), mientras que almacén visualiza el total de materiales en catálogo, materiales agotados y requisiciones pendientes (figura \ref{fig:dev-panel-alm}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.88\linewidth]{figuras/panel.jpg}
+\caption{Panel de inicio implementado para el perfil de coordinación.}
+\label{fig:dev-panel-coord}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.88\linewidth]{figuras/almacen-panel.jpg}
+\caption{Panel de inicio implementado para el perfil de almacén.}
+\label{fig:dev-panel-alm}
+\end{figure}
+
+\endgroup
+\finCapituloSire

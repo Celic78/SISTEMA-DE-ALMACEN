@@ -1,0 +1,356 @@
+\ifdefined\chapter
+  \let\finCapituloSire\relax
+\else
+  \documentclass[12pt,letterpaper,oneside,openright]{report}
+  \input{formato-sirem}
+  \def\finCapituloSire{\referenciasSire\end{document}}
+  \begin{document}
+  \setcounter{chapter}{1}
+\fi
+\chapter{Marco teórico}
+\label{chap:marco-teorico}
+
+La atención de una falla en un espacio universitario comprende el registro de lo ocurrido, la asignación del trabajo, el seguimiento de la reparación y, cuando se requieren insumos, su suministro. Este capítulo presenta los conceptos de mantenimiento, gestión de incidencias e inventario que explican ese proceso. También define las tecnologías y los instrumentos de diseño que sirven de base para documentar el sistema de la UPTex.
+
+\section{Mantenimiento de instalaciones}
+
+El mantenimiento de instalaciones comprende las acciones destinadas a conservar o recuperar las condiciones de funcionamiento de los espacios, sus equipos y su mobiliario. La selección de una estrategia depende de la función del bien, las consecuencias de su falla y los recursos de la institución. El Laboratorio Nacional del Noroeste del Pacífico distingue el mantenimiento reactivo o correctivo, el preventivo y el predictivo \cite{pnnlPriorizarMantenimiento}.
+
+\begin{description}
+    \item[Mantenimiento correctivo.] Se realiza en respuesta a una falla observada y busca restablecer la función del elemento afectado. La reparación de una puerta que dejó de cerrar o la sustitución de una pieza dañada del mobiliario son ejemplos de este tipo de intervención.
+    \item[Mantenimiento preventivo.] Comprende actividades programadas, como inspecciones o sustituciones periódicas, que buscan conservar el funcionamiento y reducir la probabilidad de falla.
+    \item[Mantenimiento predictivo.] Se apoya en mediciones de la condición de un equipo para identificar señales de deterioro y decidir cuándo intervenir.
+\end{description}
+
+El mantenimiento correctivo es el referente principal para este proyecto. El flujo comienza cuando una persona identifica una falla y comunica su ubicación y características. A partir de esa información, coordinación puede determinar el trabajo que requiere atención y tramitar su asignación.
+
+\subsection{Función del bien y consecuencias de una falla}
+
+En un aula, el valor de una reparación se entiende a partir del uso que debe recuperarse. Una mesa sostiene los materiales de trabajo y una puerta permite entrar, salir y cerrar el salón. Al reportar que una mesa se mueve cuando alguien escribe, la docente aporta una observación que el técnico puede reproducir. Determinar si se aflojó una unión o si hace falta sustituir una pieza corresponde a la inspección. Separar el síntoma de su posible causa permite registrar un aviso útil incluso cuando quien lo presenta desconoce el nombre de la pieza.
+
+Para priorizar el mantenimiento conviene considerar la función del bien, las consecuencias de su deterioro y los recursos disponibles \cite{pnnlPriorizarMantenimiento}. Dos avisos con la misma descripción pueden requerir decisiones distintas. Una puerta que no cierra en un almacén compromete el resguardo de materiales. El mismo defecto en un aula puede interrumpir una clase. Registrar el espacio permite interpretar el efecto de la falla antes de decidir el orden de atención. La prioridad asignada expresa esa decisión en un momento determinado y puede necesitar revisión si cambian las condiciones.
+
+\subsection{Intervención, verificación y antecedentes}
+
+Una intervención correctiva reúne tres actividades que conviene distinguir al documentarla. Primero se describe la condición encontrada. Después se indica la acción realizada. Finalmente se comprueba si el bien recuperó su función. En el ejemplo de la mesa, apretar la unión describe el trabajo realizado. Comprobar que la superficie permanece estable mientras se escribe permite valorar el resultado. Una fotografía puede mostrar la unión reparada, mientras que un comentario del técnico puede explicar cómo comprobó la estabilidad.
+
+Los antecedentes de un bien adquieren valor cuando aparece una nueva falla. Si dos avisos describen la misma mesa con un día de diferencia y la orden todavía está abierta, ambos pueden corresponder al mismo daño. Si la mesa volvió a utilizarse y presentó el mismo síntoma semanas después, interesa investigar una posible repetición. Para distinguir ambos casos se necesitan la identidad del bien, las fechas y el resultado de la intervención anterior. La coincidencia de palabras en las descripciones resulta insuficiente para decidir por sí sola.
+
+\section{Conservación de espacios educativos}
+
+\subsection{Inventario de instalaciones y evaluación de su estado}
+
+La planeación del mantenimiento escolar empieza por conocer los espacios que se utilizan y las condiciones en que se encuentran. La guía del National Center for Education Statistics dedica un capítulo a la revisión de instalaciones y al uso de los datos obtenidos para planear su conservación \cite{ncesEscuelas}. En una universidad, la información necesaria para localizar un aula cumple una función distinta de la que permite valorar si puede recibir a un grupo. Para localizarla bastan referencias de edificio y espacio. Para valorar su uso cuentan también las condiciones del mobiliario, los accesos y los elementos que requiere la actividad académica.
+
+Una forma de estudiar esta diferencia consiste en imaginar dos salones con el mismo número de mesas. En uno de ellos todas pueden usarse. En el otro, varias tienen una superficie inestable. Un inventario que solo enumere los bienes atribuiría a los dos salones la misma capacidad de trabajo. Una revisión de condición permitiría distinguir la cantidad instalada de la que efectivamente puede utilizarse. El dato que interesa a quien programa una clase es cuántos lugares estarán en condiciones de uso cuando llegue el grupo.
+
+La revisión del espacio y los avisos cotidianos se complementan. En una inspección se puede determinar qué salones se visitaron, qué elementos se observaron y cuáles quedaron fuera del recorrido. Los avisos aportan información sobre fallas que se manifiestan durante el uso. Por ejemplo, el movimiento de una mesa al escribir puede pasar inadvertido cuando se observa el aula vacía. Por su parte, una mesa apartada en un rincón podría llevar semanas sin utilizarse y generar pocos avisos. En la UPTex, esta diferencia importa porque el diagnóstico recoge ocasiones en las que el personal comunicó un problema únicamente de palabra.
+
+\subsection{Disponibilidad de un espacio para la docencia}
+
+La disponibilidad de un bien se interpreta en relación con la función que se espera de él y el periodo en que se necesita. El mantenimiento centrado en la confiabilidad parte del estudio de las funciones y de las consecuencias de perderlas \cite{ibmConfiabilidad}. En un entorno escolar, el horario de las actividades ayuda a precisar esas consecuencias. Una reparación de dos horas durante un receso y otra de igual duración durante una evaluación pueden representar la misma carga técnica y efectos académicos diferentes.
+
+El análisis cambia también con la unidad que se elija. Una mesa fuera de servicio reduce el número de lugares disponibles. El aula puede seguir utilizándose si quedan sitios suficientes. Si el grupo ocupa todos los lugares, la misma falla obliga a conseguir otro mueble o a reorganizar la actividad. Por ello, el número de bienes dañados y el número de clases afectadas describen fenómenos relacionados que requieren datos propios. Para conocer el segundo se necesitaría información sobre el uso real del espacio y las alternativas que estuvieron disponibles.
+
+Esta distinción delimita lo que puede estudiarse con SIRE-M. Los datos del edificio, el espacio y el bien permiten situar una incidencia. Para estimar una interrupción académica habría que relacionar esa información con el horario del grupo, la duración de la afectación y la posibilidad de usar otro espacio. En ausencia de esos datos, el efecto sobre las clases forma parte de la problemática comunicada por el personal. Queda abierta la medición de su frecuencia y duración.
+
+\subsection{Fallas recurrentes y causas comunes}
+
+Una falla recurrente aparece de nuevo después de que se recuperó la función del bien. Un conjunto de fallas semejantes también puede tener una causa compartida. La diferencia orienta preguntas distintas. Cuando una mesa pierde estabilidad varias veces, interesa revisar sus antecedentes particulares. Cuando numerosas mesas del mismo modelo presentan el problema por primera vez, conviene estudiar qué características comparten. El primer análisis sigue a un bien en el tiempo. El segundo compara varios bienes bajo condiciones semejantes.
+
+En una revisión hipotética de los antecedentes de un aula, cuatro avisos de mobiliario inestable podrían proceder de una sola mesa o de cuatro mesas diferentes. En el primer caso, la concentración de avisos justificaría revisar la duración de las reparaciones anteriores. En el segundo, sería pertinente conocer la antigüedad y el uso del conjunto. Para distinguirlos se necesita una referencia del bien que permanezca reconocible si este cambia de aula. El nombre del salón por sí solo agruparía historias diferentes.
+
+El periodo elegido para observar la repetición influye en el resultado. Una pieza reparada hace un día ha tenido menos oportunidad de presentar nuevamente una falla que otra reparada al inicio del semestre. Una comparación razonable puede fijar un mismo periodo de seguimiento para todos los bienes y separar aquellos cuya reparación es demasiado reciente. También debe considerar el tiempo de uso. Un escritorio utilizado en varios turnos recibe una exposición distinta de uno que permanece en una sala de reuniones ocasionales.
+
+\subsection{Selección de una estrategia de conservación}
+
+Una estrategia de conservación relaciona las consecuencias de la falla con la posibilidad de reconocer el deterioro a tiempo. El enfoque de confiabilidad examina qué función se pierde, cómo se manifiesta la pérdida y qué acción puede prevenirla o reducir sus efectos \cite{ibmConfiabilidad,pnnlPriorizarMantenimiento}. La elección depende de la condición observable del bien. Cuando el desgaste avanza gradualmente, una revisión periódica puede aportar información para programar el trabajo. Si el defecto surge de manera repentina, la capacidad de responder y conseguir un repuesto cobra mayor importancia.
+
+Para una familia de puertas de uso frecuente, una pregunta pertinente sería si el roce con el marco suele preceder a una dificultad para cerrar. Las descripciones del personal podrían proporcionar indicios. Para establecer que el roce anticipa la falla habría que observar también puertas que presentan roce y continúan funcionando, así como puertas que fallan sin mostrarlo. Examinar únicamente las reparaciones terminadas dejaría fuera esos casos y podría exagerar el valor del indicio.
+
+Desde esta perspectiva, un registro de mantenimiento permite formular hipótesis sobre la conservación del mobiliario. La conveniencia de programar una inspección requiere valorar la frecuencia del problema, el tiempo que demanda revisar los bienes y la posibilidad de intervenir antes de que se pierda su función. La existencia de una categoría de mantenimientos programados en la aplicación aporta un lugar para consultar actividades previstas. La eficacia de una frecuencia concreta de inspección requiere observaciones a lo largo del tiempo.
+
+\subsection{Mobiliario, puestos de trabajo y capacidad de uso}
+
+Una silla desocupada no siempre representa un lugar disponible para tomar clase. Para que un estudiante pueda escribir necesita también una superficie de trabajo, espacio para acercarse a ella y una silla en condiciones de uso. Si la cubierta de una mesa doble se desprende, dos personas podrían quedar sin lugar para trabajar aunque las dos sillas permanezcan en el salón. Este ejemplo permite distinguir tres unidades de análisis que suelen confundirse durante un recorrido por las aulas.
+
+La primera unidad es la pieza de mobiliario. Una mesa doble cuenta como una pieza cuando se identifica, se traslada o se repara. La segunda es el puesto de trabajo, formado por los elementos que una persona necesita para realizar una actividad. La tercera es el espacio educativo, donde se distribuyen los puestos de acuerdo con la tarea prevista. Una misma aula puede servir para escuchar una exposición y resultar insuficiente para un examen escrito que requiere una superficie de apoyo para cada estudiante.
+
+Para estimar una distribución inicial se puede partir del tamaño del grupo. Si dos personas comparten una mesa, la división del número de estudiantes entre dos determina cuántas mesas completas se ocupan. Cuando queda una persona sin pareja, se necesita otra mesa. En un grupo de 35 estudiantes se forman 17 parejas y queda un estudiante. Por ello la referencia de 18 mesas dobles resulta compatible con 36 sillas si cada mesa conserva sus dos lugares. La silla adicional surge de la forma de agrupar los puestos. La estimación por sí sola no permite afirmar que exista una silla de reserva.
+
+Para valorar la disponibilidad en una fecha concreta, el cálculo cambia de sentido. Se parte de las mesas y sillas que efectivamente pueden utilizarse. Si todas las mesas admiten dos estudiantes, el número de puestos completos queda limitado por la menor de dos cantidades, el número de sillas útiles y el doble del número de mesas útiles. La tabla~\ref{tab:puestos-teoricos} presenta tres escenarios hipotéticos para un grupo de 35 personas.
+
+\begin{table}[H]
+\centering
+\caption{Efecto de retirar mobiliario sobre los puestos de escritura.}
+\label{tab:puestos-teoricos}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{.37\linewidth}|r|r|r|r|}\hline
+Condición & Mesas & Sillas & Puestos & Faltantes \\ \hline
+Distribución de referencia & 18 & 36 & 36 & 0 \\ \hline
+Una silla fuera de uso & 18 & 35 & 35 & 0 \\ \hline
+Una mesa fuera de uso & 17 & 36 & 34 & 1 \\ \hline
+\end{tabular}
+\end{table}
+
+En los dos últimos escenarios hay una sola pieza fuera de servicio. La consecuencia para la clase es distinta. En el tercero, llevar una silla desde el salón de al lado dejaría pendiente el problema de la superficie de escritura. Para decidir qué trasladar, el personal necesita conocer la función que perdió el aula. Esta diferencia explica por qué conviene registrar el tipo de mueble aun cuando se desconoce su número patrimonial.
+
+El cálculo supone que ambas plazas de cada mesa están disponibles, que la distribución permite ocuparlas y que el escritorio del docente queda reservado para su trabajo. Una mesa arrimada a un muro, con acceso por un solo lado, podría admitir menos personas. Estas condiciones deben comprobarse durante el recorrido. Los puestos calculados tampoco determinan el aforo autorizado del inmueble.
+
+\subsection{Adecuación del mobiliario a la actividad escolar}
+
+Además del estado físico de cada mueble, en un salón influye que la mesa y la silla resulten adecuadas para escribir. La literatura de ergonomía escolar documenta diferencias entre criterios de ajuste dimensional \cite{castellucci2015} y entre la revisión física del mobiliario y la postura real del estudiantado \cite{depreli2024}. En SIRE-M el inventario se centra en ubicar cada pieza y reportar desperfectos físicos; cualquier evaluación ergonómica se plantea como una etapa posterior.
+
+\section{Gestión de incidencias y órdenes de trabajo}
+
+\subsection{Incidencia y reporte}
+
+En el contexto de esta memoria, una incidencia es una falla o condición observada que afecta el uso de un espacio o de un bien. El reporte es el registro con el que el personal comunica esa condición. Puede incluir una descripción, la ubicación, el bien afectado cuando es identificable y evidencia que ayude a interpretar la falla. En los sistemas de atención mediante tickets, estos datos aportan contexto para clasificar el caso, asignar responsables y dar seguimiento a las actuaciones \cite{glpiTicketsGestion}.
+
+Una descripción como \emph{mesa con una pata suelta} orienta el diagnóstico. Si el reporte indica el edificio y el aula, el técnico también cuenta con la información necesaria para localizar el bien. La clasificación permite agrupar incidencias de naturaleza semejante y la prioridad ayuda a ordenar su atención. Para establecer esta última se pueden considerar tanto el impacto de la falla sobre el servicio como la urgencia de atenderla \cite{glpiTicketsGestion}.
+
+\subsection{Orden de trabajo y seguimiento}
+
+La orden de trabajo es el registro operativo mediante el cual se organiza la intervención. Puede indicar la tarea requerida, la asignación, el estado y los recursos previstos. El reporte documenta la condición observada y la orden estructura el trabajo para atenderla. Esta distinción facilita relacionar lo que comunicó la persona solicitante con las acciones registradas por quienes realizan el mantenimiento \cite{ibmOrdenTrabajoMarco}.
+
+El estado indica en qué etapa se encuentra la atención. Cuando se actualiza y se conserva su historial, es posible distinguir una orden recién asignada de otra que está en ejecución, en espera de insumos o terminada. A efectos de este proyecto, la trazabilidad es la posibilidad de reconstruir el recorrido de una incidencia a partir de sus registros relacionados. Puede abarcar la ubicación reportada, la asignación, los cambios de estado y las solicitudes de materiales vinculadas.
+
+\subsection{Sistemas informatizados de gestión del mantenimiento}
+
+Un sistema informatizado de gestión del mantenimiento, conocido como CMMS por sus siglas en inglés, centraliza información para organizar actividades de mantenimiento. Entre sus funciones habituales se encuentran la administración de órdenes, el registro de equipos o instalaciones y la consulta de recursos requeridos para intervenir \cite{pnnlPriorizarMantenimiento,ibmOrdenTrabajoMarco}. Este concepto sirve para analizar el proyecto de la UPTex, en particular la relación entre los registros de atención y los insumos de almacén.
+
+\subsection{Identidad del reporte y continuidad del trabajo}
+
+La gestión de órdenes relaciona la solicitud inicial con la planificación, la ejecución y la documentación del trabajo \cite{ibmOrdenTrabajoMarco}. La identidad del registro permite seguir una intervención aun cuando cambien la persona responsable o la etapa de atención. En una conversación informal suele recuperarse el antecedente por el nombre de quien avisó. Ese criterio pierde precisión cuando una docente reporta varias fallas o cuando dos personas comunican el mismo problema. El identificador del reporte proporciona una referencia que permanece disponible después de la conversación.
+
+En SIRE-M, la orden conserva la referencia de la solicitud que la originó. La asociación permite partir del trabajo asignado y recuperar la descripción enviada desde el aula. También ayuda a interpretar qué representa cada cantidad en un informe. Si dos personas comunican el mismo desperfecto, existen dos avisos. Si esos avisos se agrupan y dan lugar a una sola reparación, contar ambos como intervenciones aumentaría artificialmente el volumen de trabajo. El número de reportes sirve para conocer la demanda comunicada. El número de órdenes atendidas responde a una pregunta distinta sobre la actividad de mantenimiento.
+
+\subsection{Estado actual e historial}
+
+El estado actual resume la situación de una orden en el momento de la consulta. Un historial conserva los cambios que permiten explicar cómo llegó a esa situación. Por ejemplo, dos órdenes pueden aparecer en proceso el mismo día: una recién asignada esa mañana y otra que estuvo detenida varios días en espera de una refacción. Sin el historial de fechas y cambios de estado, ambas se verían iguales en la lista. Para explicar la diferencia se requieren fechas y transiciones, además de la etiqueta visible en la lista.
+
+La distinción tiene consecuencias para la lectura del panel de SIRE-M. Un indicador en cero informa sobre la categoría, el perfil y el momento consultados. Para reconstruir la actividad de un mes se necesita definir qué fecha determina la inclusión de una orden. Una orden creada el último día de un mes y resuelta durante el siguiente pertenece al primero si se cuentan aperturas y al segundo si se cuentan resoluciones. Definir la unidad y el periodo antes de contar evita atribuir al sistema una mejora que los datos disponibles todavía no permiten medir.
+
+\subsection{Responsabilidad y tiempos de atención}
+
+La fecha del aviso, la de asignación y la de resolución marcan decisiones diferentes. El intervalo entre aviso y asignación expresa cuánto tiempo transcurrió hasta que se designó a una persona. El intervalo entre asignación y resolución puede incluir inspección, espera de materiales y pruebas. Atribuir todo el segundo intervalo a horas de reparación ocultaría las esperas. Asimismo, una orden que aún se encuentra abierta tiene una antigüedad, pero su tiempo total de resolución todavía se desconoce.
+
+Para evaluar posteriormente el problema señalado por el personal de la UPTex convendría comparar órdenes del mismo tipo y definir si se cuentan horas naturales u horas de servicio. Una falla avisada al final de la jornada puede permanecer abierta toda la noche aunque se asigne al inicio del turno siguiente. También habría que conservar los casos pendientes al informar cuántos trabajos se atendieron. Estas condiciones permiten diseñar una evaluación posterior sin convertir la consulta puntual del panel en una estimación del desempeño institucional.
+
+\subsection{Calidad de los datos desde la perspectiva del personal}
+
+Al recibir un aviso de una silla rota, el docente puede considerar suficiente indicar el aula. Al llegar a un salón vacío, el técnico podría encontrar 36 sillas parecidas y ninguna señal visible de la falla. En ese momento adquiere valor un dato que para el solicitante parecía secundario, por ejemplo, que el respaldo se mueve al apoyarse y que la silla se encontraba en la segunda fila junto a la ventana.
+
+Wang y Strong estudiaron qué entienden por calidad las personas que utilizan los datos. Su propuesta distingue dimensiones intrínsecas, contextuales, de representación y de acceso \cite{wang1996}. La primera dimensión considera la confianza que merece el dato. La segunda atiende a su utilidad para una tarea determinada. Las otras dos se refieren a la forma en que se expresa la información y a la posibilidad de consultarla cuando se necesita.
+
+En el ejemplo anterior, el número del aula puede ser exacto y, al mismo tiempo, insuficiente para reconocer la pieza. Agregar la posición de la silla mejora la descripción mientras se conserve la distribución del salón. Si el personal mueve las sillas para limpiar el aula antes de la visita, la referencia a la segunda fila pierde utilidad. Una etiqueta individual que permanece unida al mueble permitiría reconocerlo después del traslado. Esto explica la diferencia entre una descripción circunstancial y un identificador estable.
+
+En un catálogo escolar también importa saber de dónde procede cada cifra. Una cantidad estimada responde a una pregunta de planeación. Un conteo fechado responde a una pregunta sobre lo que se observó en un lugar y momento determinados. La tabla~\ref{tab:fuente-dato} compara el alcance de distintas fuentes que pueden coexistir en un mismo expediente.
+
+\begin{table}[H]
+\centering
+\caption{Interpretación de los datos sobre una silla de aula.}
+\label{tab:fuente-dato}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{.22\linewidth}|p{.31\linewidth}|p{.34\linewidth}|}\hline
+Fuente & Pregunta que permite atender & Comprobación adicional \\ \hline
+Distribución estimada & \textquestiondown{}Cuántas sillas se prevén para el grupo? & Contar las piezas presentes el día de la visita. \\ \hline
+Ficha individual & \textquestiondown{}Qué código identifica la silla registrada? & Localizar la etiqueta y confirmar la ubicación actual. \\ \hline
+Aviso de un usuario & \textquestiondown{}Qué ocurrió al utilizarla? & Revisar la pieza para determinar el origen de la falla. \\ \hline
+Inspección posterior & \textquestiondown{}Puede volver a utilizarse en esa fecha? & Observar el uso posterior para conocer la duración del arreglo. \\ \hline
+\end{tabular}
+\end{table}
+
+En una cafetería, conocer el número de mesas y la distribución habitual de asientos permite estimar cuántas sillas se esperan en el comedor. Una silla trasladada al taller de música modificaría el conteo de ambos espacios, aun cuando el total del plantel permaneciera igual. Para interpretar esa diferencia se necesita conocer la fecha y el lugar de cada observación.
+
+\subsection{Identificación de avisos sobre una misma falla}
+
+Cuando dos docentes comunican que una silla está rota en el mismo salón, existe la posibilidad de que cada uno haya utilizado una silla distinta. También puede ocurrir que describan la misma falla con palabras diferentes. Una persona señala que el respaldo está flojo y otra explica que la silla se inclina hacia atrás. En ambos casos, el parecido entre los textos ofrece una pista inicial cuya interpretación depende de la identidad de la pieza y del momento del aviso.
+
+Runeson, Alexandersson y Nyholm investigaron la detección de reportes duplicados de defectos de software mediante el procesamiento del lenguaje natural \cite{runeson2007}. El problema que comparten ambos contextos es decidir si dos descripciones corresponden a un mismo hecho. En el mantenimiento de mobiliario existe además una dificultad física. En una misma aula puede haber decenas de objetos del mismo tipo con desperfectos semejantes. La investigación sobre defectos de software sirve como antecedente para analizar la comparación de avisos. El presente proyecto emplea reglas de comparación de registros.
+
+Agrupar dos avisos independientes puede dejar una segunda pieza sin atender. Mantener separados dos avisos del mismo daño puede provocar una visita innecesaria y exagerar el número de fallas. Las consecuencias de ambos errores son diferentes. Para revisar un criterio de agrupación se requieren ejemplos de los dos tipos, incluidos algunos casos en los que cambie una sola característica relevante.
+
+Para evaluar estas reglas en operación real conviene revisar tanto los avisos que se agruparon correctamente como aquellos que quedaron separados aunque correspondían al mismo daño, de modo que Coordinación pueda ajustar el criterio con casos reales del plantel.
+
+\subsection{Indicadores de atención y registros incompletos}
+
+Muchiri y colaboradores relacionan los indicadores de mantenimiento con los objetivos del servicio y las actividades que pueden explicar su desempeño \cite{muchiri2011}. En un plantel universitario, saber cuánto tarda el personal en responder y conocer cuántas clases se ven afectadas son preguntas distintas. La primera puede investigarse mediante las fechas de los avisos y de la primera actuación. La segunda exige conocer los horarios de clase y el intervalo durante el cual el espacio estuvo fuera de uso.
+
+La importancia de establecer primero la pregunta aparece también en el estudio de Conte y colaboradores sobre órdenes históricas de mantenimiento de sistemas de climatización. Los autores analizaron cómo influye la calidad de los datos en los resultados que se obtienen de esos registros \cite{conte2021}. Una fecha ausente puede impedir el cálculo de una duración y, sin embargo, dejar disponible la información necesaria para clasificar el tipo de falla.
+
+Cuando se reportan tiempos de respuesta en una semana, el promedio solo debe calcularse sobre las órdenes ya concluidas y mostrarse junto con el número de órdenes que permanecen abiertas, para no ocultar las que esperan refacciones. Si entre los cuatro pendientes están todas las reparaciones que requieren refacciones, el cálculo ocultaría la espera relacionada con el suministro.
+
+También importa elegir una base común al comparar edificios. Si un edificio con veinte aulas registra diez incidencias y otro con cinco registra cinco, el primero acumula más trabajo en términos absolutos. Al dividir por las aulas se obtienen, respectivamente, media incidencia y una incidencia por aula en el periodo. Un responsable que distribuye visitas puede necesitar el total de trabajos. Quien busca explicar por qué se deteriora el mobiliario necesitaría conocer, además, las horas de uso, el número de usuarios y el estado previo de las piezas.
+
+Estas diferencias afectan la lectura de los reportes escolares. Un aumento de avisos después de introducir un medio de registro puede deberse a que ahora quedan documentadas fallas que antes se comunicaban de palabra. Para atribuir el cambio al estado físico del plantel habría que comparar periodos con una cobertura de registro semejante y contrastar los avisos con observaciones de campo.
+
+\section{Gestión de bienes e inventario de almacén}
+
+\subsection{Bienes por ubicación}
+
+Un bien es un elemento físico que puede identificarse por atributos como su tipo, descripción y ubicación. Para el mantenimiento universitario, organizar la información mediante edificios y espacios permite conocer qué elementos se encuentran en un aula, oficina u otra área. El catálogo de bienes por espacio aporta contexto al reporte de una falla. Por ejemplo, ubicar la mesa reportada dentro de un aula facilita identificar qué elemento debe atender el técnico.
+
+\subsection{Existencias y movimientos}
+
+El inventario de almacén registra los materiales y repuestos disponibles. En este capítulo, \emph{existencia} se refiere a la cantidad que figura en el sistema para un material y \emph{movimiento} al registro de una operación que afecta o explica esa cantidad, como una entrada, una salida o una devolución. El control de repuestos forma parte de la coordinación del mantenimiento porque permite identificar la disponibilidad de insumos antes de ejecutar determinados trabajos \cite{ibmOrdenTrabajoMarco}.
+
+El historial de movimientos, también llamado kardex, permite consultar las operaciones registradas para un material. El nivel mínimo es un umbral de referencia que ayuda a identificar existencias que requieren revisión. La relación entre el saldo registrado y el inventario físico depende de la captura oportuna de los movimientos y de su verificación mediante conteos.
+
+\subsection{Requisición de materiales}
+
+La requisición es el registro con el que se solicita un material. En el flujo de mantenimiento puede identificar el insumo, la cantidad y la orden que lo requiere. El despacho documenta la atención de la solicitud por parte de almacén, mientras que el registro de recolección deja constancia de la entrega al responsable que recoge el material. Relacionar estos registros con la orden permite conocer qué insumos se solicitaron para cada reparación.
+
+\subsection{Catálogo, saldo registrado y existencia física}
+
+El catálogo responde a la pregunta de qué piezas reconoce la institución. Una descripción como \emph{bisagra de acero de tres pulgadas} distingue el repuesto por su material y medida. El saldo indica cuántas unidades figuran en el registro. La existencia física se obtiene al contar las piezas en un lugar y momento determinados. La guía de la GAO sobre conteos de inventario explica la importancia de organizar y verificar los conteos para obtener resultados consistentes \cite{gaoConteos}. Por ello, en SIRE-M el catálogo registra la descripción exacta del artículo y su unidad de medida para facilitar la conciliación física.
+
+Para comparar un saldo con un conteo físico hay que conservar la unidad de medida y el momento de la lectura. Por ejemplo, tres cajas y tres piezas representan cantidades distintas aunque el número sea el mismo. También puede haber una diferencia si se consulta el sistema por la mañana y se cuentan las piezas después de una entrega. En ese caso, verificar el movimiento intermedio ayuda a decidir si existe un error de registro. La cantidad por sí sola deja abiertas ambas explicaciones.
+
+\subsection{Reserva, cantidad libre y nivel mínimo}
+
+Una reserva compromete parte de la existencia para un trabajo previsto. La cantidad libre indica cuánto queda para nuevas solicitudes después de considerar esos compromisos. El nivel mínimo cumple otra función. Sirve de referencia para detectar materiales cuyo saldo merece atención al planear la reposición. Que una pieza esté por encima del mínimo no garantiza que haya suficientes unidades libres para una orden concreta. Para decidir un despacho hay que conocer también la cantidad solicitada y lo que ya está reservado.
+
+Por ejemplo, con seis piezas en almacén y cuatro reservadas, solo quedan dos libres para nuevas solicitudes; si una orden pide tres, deberá esperar o liberar una reserva previa. Esta regla evita comprometer dos veces el mismo material.
+
+\subsection{Salida, entrega y reintegro}
+
+Un movimiento documenta una operación sobre la existencia. Para interpretarlo interesa identificar el artículo, la cantidad, el motivo, la fecha y, cuando corresponda, la orden atendida. Si dos reparaciones utilizan la misma clase de repuesto, el nombre del artículo permite reunir sus salidas. La referencia de cada orden permite después distinguir a qué trabajo se destinó cada una. Ambas formas de consulta son necesarias para explicar el uso de materiales durante un periodo.
+
+El despacho y la recolección responden a preguntas sucesivas. En el primero interesa saber qué cantidad registró almacén como salida. En la segunda interesa saber si el técnico recogió esa cantidad. El diseño de SIRE-M contempla un reintegro cuando un insumo de catálogo despachado no se recoge. Su historial puede mostrar entonces una salida y una entrada asociadas al mismo trabajo. Para interpretar el consumo deben leerse ambas operaciones. Borrar la salida haría más difícil explicar por qué se preparó el material y por qué volvió a estar disponible.
+
+Por ejemplo, una salida de dos piezas seguida de una entrada por las mismas dos unidades produce un consumo neto de cero. El historial permite distinguir esta situación de otra en la que nunca hubo una solicitud.
+
+\subsection{Conciliación entre el inventario físico y los movimientos}
+
+La conciliación consiste en comparar las cantidades registradas con las que se encuentran físicamente en el almacén y explicar las diferencias. DeHoratius y Raman estudiaron la inexactitud de los registros de inventario en establecimientos comerciales y observaron que las diferencias variaban entre artículos y establecimientos \cite{dehoratius2008}. Aunque la actividad de un almacén escolar es distinta, el estudio plantea una pregunta útil para el mantenimiento universitario. \textquestiondown{}Qué información se pierde cuando se revisa únicamente el total de piezas?
+
+Un total global correcto puede ocultar diferencias por anaquel o sección cuando las piezas se mueven sin registrar el traslado. Por eso conviene verificar tanto el saldo total como la ubicación física donde se resguarda cada artículo.
+
+Antes de corregir un saldo se necesita fijar la hora del conteo. Si una pieza se entregó después del recuento y se consulta el saldo al final de la jornada, aparece una diferencia que puede aclararse mediante la hora del movimiento. También debe coincidir la unidad de medida. Una caja abierta y una cerrada pueden figurar como dos envases en el anaquel, aunque contengan cantidades distintas de piezas utilizables.
+
+Hay discrepancias que un conteo de almacén por sí solo tampoco revela. Una salida cargada a la orden equivocada puede dejar un saldo físico correcto y un historial de consumo incorrecto. Para examinar ese caso resulta útil cotejar el material solicitado, el trabajo al que se atribuyó la salida y la constancia de entrega. La revisión del saldo responde a cuántas piezas quedan. La revisión de la orden permite investigar para qué trabajo se utilizaron.
+
+En el caso de un repuesto que regresa al almacén se requiere además distinguir el retorno registrado del estado en que se recibió la pieza. Una bisagra devuelta con una hoja deformada sigue siendo una unidad física, aunque su uso en otra reparación requiera una revisión previa. Por ello, además de registrar la entrada en el sistema, Almacén revisa el estado físico de la pieza antes de volver a entregarla.
+
+\section{Aplicaciones web y control de acceso}
+
+Una aplicación web distribuye sus responsabilidades entre el navegador y el servidor. El navegador presenta formularios, consultas y otros elementos de interacción. El servidor recibe las solicitudes, verifica las reglas de acceso, aplica las reglas de operación y consulta o actualiza los datos persistentes. En un sistema de mantenimiento, esta estructura permite que los distintos perfiles consulten la información que corresponde a sus tareas.
+
+La autenticación permite verificar la identidad de quien accede a la aplicación. La autorización determina qué acciones puede realizar una vez identificada esa persona. El modelo de control de acceso basado en roles, o RBAC, agrupa permisos alrededor de funciones de trabajo y asocia a los usuarios con los roles pertinentes \cite{nistRbacMarco}. En el contexto de la UPTex, registrar un reporte, asignar una orden y despachar materiales son responsabilidades diferentes. La autorización en el servidor permite aplicar estas reglas cuando se recibe una solicitud, incluso si el usuario intenta acceder directamente a una operación.
+
+\subsection{Permisos por función y responsabilidad sobre la orden}
+
+El control de acceso basado en roles relaciona personas, funciones y operaciones autorizadas \cite{nistRbacMarco}. En mantenimiento, el rol explica por qué alguien puede realizar una clase de tarea. La relación con una orden concreta explica sobre qué trabajo puede actuar. Dos técnicos pueden tener el mismo rol y recibir órdenes distintas. Para registrar el avance de una de ellas, el código revisado comprueba que la persona que realiza la actualización sea la responsable de esa orden. El diagrama de roles del capítulo siguiente se interpreta junto con esta condición sobre el registro.
+
+Una operación también depende de la etapa del trabajo. El personal de almacén puede registrar el resultado de la recolección cuando la requisición se encuentra en la situación prevista para ello. La identidad del usuario, su función y el estado del registro responden a tres preguntas diferentes. Saber quién opera permite atribuir la acción. Conocer su función permite determinar si le corresponde. Consultar el estado permite decidir si la acción tiene sentido en ese momento.
+
+\subsection{Formularios y significado de los campos}
+
+En un formulario, la etiqueta comunica el propósito de cada control. El W3C recomienda asociar las etiquetas con sus campos para que las personas y las herramientas de asistencia puedan reconocer qué información se solicita \cite{w3cEtiquetas}. Esta recomendación es pertinente para el registro de una falla. El edificio, el espacio y el bien son tres referencias que una persona puede expresar en una sola frase al conversar, pero que el sistema necesita distinguir para recuperar el reporte después.
+
+En la consulta de SIRE-M, el campo de espacio indicaba que primero se debía elegir el edificio. La indicación explica por qué todavía no hay opciones disponibles. El nombre del campo informa qué dato se espera y la instrucción informa qué paso hace falta para proporcionarlo. Son dos elementos complementarios de la interfaz. Evaluar la accesibilidad de esa pantalla requeriría comprobar además la asociación de las etiquetas y la interacción con el teclado. La observación visual sustenta la descripción de la secuencia de captura.
+
+\section{Scrum como marco de trabajo}
+
+En Scrum el equipo organiza su trabajo en periodos de duración fija llamados \emph{sprints}. En cada periodo establece un objetivo y revisa el avance hacia un resultado que pueda utilizarse \cite{guiaScrumMarco}.
+
+La Guía Scrum distingue tres responsabilidades dentro del equipo \cite{guiaScrumMarco}.
+\begin{itemize}
+\item El \emph{Product Owner} ordena las necesidades del producto y comunica qué se pretende lograr.
+\item El \emph{Scrum Master} ayuda al equipo a aplicar Scrum y a resolver los obstáculos que dificultan el trabajo.
+\item Los desarrolladores elaboran el plan del periodo, lo ajustan según el avance y responden por la calidad del incremento.
+\end{itemize}
+
+El \emph{sprint} comprende cuatro eventos. En la planificación se acuerda un objetivo y se selecciona el trabajo. Durante la reunión diaria, los desarrolladores revisan el avance y adaptan el plan. En la revisión se examina el resultado con las personas interesadas. La retrospectiva se dedica a mejorar la forma de trabajar del equipo \cite{guiaScrumMarco}.
+
+Una función puede requerir varios ciclos de trabajo. Por ejemplo, al probar la entrega de una refacción puede surgir la necesidad de registrar qué ocurre si nadie la recoge. La modificación afecta tanto al inventario como al seguimiento de la orden. Por ello, contar los módulos terminados no permite determinar cuántos \emph{sprints} se realizaron.
+
+\section{Tecnologías de la aplicación}
+
+\subsection{PHP, Laravel y arquitectura MVC}
+
+En una aplicación web desarrollada con PHP, el servidor recibe las solicitudes y prepara una respuesta para el navegador. En el patrón modelo, vista y controlador (MVC), el modelo representa los datos, la vista presenta la información y el controlador coordina la atención de la solicitud.
+
+En SIRE-M, las rutas privadas aplican controles de acceso antes de mostrar la información. Los controladores reciben las solicitudes y los servicios reúnen operaciones como la creación de órdenes y el despacho de materiales. Las migraciones describen los cambios en la estructura de la base de datos.
+
+\subsection{Blade como motor de plantillas}
+
+Blade es el motor de plantillas nativo de Laravel y permite generar vistas HTML dinámicas sin mezclar código de negocio complejo dentro de la interfaz \cite{laravelBladeMarco}. Mediante herencia de plantillas y componentes reutilizables, es posible definir una estructura base con barra de navegación, encabezados, mensajes de confirmación y estilos comunes, heredándola en todas las pantallas del sistema.
+
+Por ejemplo, al modificar el pie de página compartido del portal público se actualizan tanto la portada como las vistas de acceso. De esa forma, los avisos de privacidad y cookies pueden consultarse desde distintas pantallas sin mantener copias del mismo texto.
+
+\subsection{JavaScript, Tailwind CSS y compilación con Vite}
+
+En el formulario de reportes, JavaScript actualiza la lista de espacios cuando se selecciona un edificio. Así se acota la consulta a las ubicaciones que corresponden a la selección del usuario.
+
+Las clases de utilidad de Tailwind CSS permiten controlar la presentación de los elementos \cite{tailwindLaravelMarco}. Vite prepara los recursos que se incluyen en las vistas privadas \cite{laravelViteMarco}. El portal público también carga una hoja de estilos propia, denominada \texttt{mantresc.css}.
+
+\section{Base de datos relacional}
+
+Una base de datos relacional organiza la información en tablas formadas por filas (registros) y columnas (atributos), vinculadas entre sí mediante claves. Una clave primaria identifica de manera única cada fila dentro de una tabla, mientras que una clave foránea establece la relación con la clave primaria de otra tabla. En un sistema de mantenimiento, estas relaciones permiten conectar el edificio con sus aulas, el reporte con su orden de trabajo y la orden con los materiales consumidos \cite{chenModeloEr,ibmDiagramaEr}.
+
+En Laravel, Eloquent permite expresar relaciones entre modelos \cite{laravelEloquentMarco}. Por ejemplo, una orden puede tener varios movimientos de material. Las transacciones de base de datos permiten que un conjunto de cambios se confirme o se revierta como una unidad \cite{laravelDatosMarco}.
+
+\subsection{Identidad, relaciones y restricciones}
+
+Una clave primaria identifica cada fila y una clave foránea expresa una referencia que debe apuntar a un registro válido, salvo los valores vacíos permitidos por el diseño \cite{chenModeloEr}. Esta distinción ayuda a leer el modelo de SIRE-M. El nombre de un aula facilita la comunicación entre personas, mientras que su identificador numérico permite almacenar la referencia sin ambigüedades aunque otro edificio utilice la misma denominación. Al documentar una orden interesa conservar tanto una descripción comprensible como la relación que permite localizar su origen.
+
+El significado de un campo vacío depende de la regla de negocio. Una orden recién abierta puede carecer de técnico porque aún no se ha asignado. En cambio, una referencia a una solicitud inexistente impediría recuperar el reporte de origen.
+
+\subsection{Transacciones y coherencia entre registros}
+
+En el despacho, la actualización del saldo y el registro de salida deben confirmarse juntos. Si se descuenta la pieza y falla el registro del movimiento, el inventario pierde su explicación. Una transacción permite revertir el descuento cuando ocurre ese error \cite{laravelDatosMarco}.
+
+La concurrencia aparece cuando dos personas operan sobre el mismo dato en momentos que se superponen. Si solo queda una unidad libre de un repuesto y llegan dos solicitudes al mismo tiempo, Ambas podrían parecer atendibles si solo se consulta el saldo inicial antes de confirmar. La decisión debe tomarse leyendo y bloqueando el valor vigente al confirmar la operación. En el módulo de despacho de SIRE-M, la lectura transaccional de existencias y la validación de unidades libres atienden este problema.
+
+\subsection{Datos actuales y hechos pasados}
+
+Un cambio legítimo puede modificar lo que muestra una consulta actual. Si coordinación reasigna un trabajo a otro técnico, para organizar la jornada interesa saber quién es el responsable vigente. Sin embargo, para explicar una demora o auditar una entrega puede ser necesario recuperar la asignación anterior o el historial completo de cambios. Una tabla con el estado actual resuelve la consulta operativa inmediata, mientras que una bitácora o historial de movimientos conserva la evidencia cronológica de lo ocurrido.
+
+La misma distinción se observa en almacén. El saldo expresa el resultado neto de varias operaciones sobre un mismo artículo, mientras que el historial de entradas, salidas y reintegros conserva el detalle que explica ese saldo. Un diseño relacional bien estructurado permite responder ambas necesidades a partir de claves comunes sin duplicar información innecesaria.
+
+\section{Instrumentos de diseño y documentación}
+
+Cada representación responde a una pregunta de diseño. El esquema de pantalla sitúa la información que verá la persona usuaria. Los casos de uso describen sus tareas y el modelo relacional permite localizar los datos necesarios para realizarlas.
+
+\subsection{Wireframes y mockups}
+
+Un \emph{wireframe} es un esquema de baja fidelidad que representa la distribución básica de una pantalla mediante bloques sencillos, sin enfocarse aún en colores definitivos ni tipografías finales. Su objetivo es validar la jerarquía de la información, el orden de los formularios y la ubicación de los botones principales antes de invertir tiempo en programación.
+
+Un \emph{mockup} representa la apariencia prevista de una pantalla con colores, tipografía e iconos \cite{nngFidelidadMarco}. Una captura, en cambio, documenta una pantalla que ya funciona. Esta diferencia importa al revisar qué se propuso durante el diseño y qué se implementó.
+
+\subsection{Lenguaje Unificado de Modelado (UML)}
+
+El Lenguaje Unificado de Modelado, o UML, es una especificación estándar mantenida por el Object Management Group para visualizar, especificar y documentar los componentes de un sistema de software \cite{omgUmlMarco}. Dentro de sus diagramas de comportamiento, el diagrama de casos de uso permite identificar a los actores (roles de usuario o sistemas externos) y las funciones específicas con las que interactúan dentro de los límites de la aplicación.
+
+En SIRE-M, solicitar una pieza, autorizar su salida y registrar su recolección son tareas distintas. El diagrama de casos de uso permite identificar al responsable de cada una. La comprobación de permisos requiere además pruebas con cuentas de distintos perfiles.
+
+\subsection{Diagrama entidad--relación y diccionario de datos}
+
+El modelo entidad--relación (E--R) representa las entidades principales de un dominio, sus atributos y las relaciones entre ellas, indicando la cardinalidad de cada vínculo: uno a uno (1:1), uno a muchos (1:N) o muchos a muchos (N:M) \cite{chenModeloEr}. A partir de este modelo conceptual se deriva el diagrama relacional, que concreta las tablas, tipos de datos, claves primarias y claves foráneas del gestor \cite{ibmDiagramaEr}.
+
+El diccionario de datos complementa ambos esquemas al documentar de forma tabular el significado exacto de cada campo \cite{usgsDiccionarioMarco}: nombre técnico de la columna, tipo de dato, longitud, si permite valores nulos, restricciones de integridad y valores permitidos (como los estados de una orden de trabajo o las unidades de medida en almacén). Sin un diccionario de datos claro, resulta difícil mantener o auditar la base de datos a mediano plazo.
+
+\subsection{Diagramas de flujo y navegación}
+
+El diagrama de flujo representa de forma secuencial los pasos de un proceso, las bifurcaciones por toma de decisiones (rombos) y los puntos de inicio y término. En mantenimiento resulta útil para mostrar qué ocurre cuando una falla requiere material de almacén frente a cuando se resuelve sin refacciones, así como los caminos alternativos ante un reporte duplicado o una devolución de pieza.
+
+Por su parte, el diagrama de navegación describe el mapa de pantallas y las rutas de transición disponibles para el usuario desde el inicio de sesión hasta los módulos internos. Mientras el diagrama de flujo explica el procedimiento operativo paso a paso, el diagrama de navegación muestra la estructura de menús y accesos que encuentra cada perfil en la aplicación web.
+\section{Fundamentos de la validación de un sistema de mantenimiento}
+
+\subsection{Criterios para decidir si una prueba es satisfactoria}
+
+Para validar cada módulo se definió de antemano el resultado esperado \cite{barr2015}. En almacén, el saldo final se contrastó de forma manual con el saldo inicial y los movimientos registrados. En las ubicaciones se verificaron los extremos de cada planta, en especial el salto de Docencia 1 entre el Aula 10 (planta baja) y el Aula 11 (planta alta). En el cierre de órdenes, el sistema valida que exista un archivo adjunto, mientras que confirmar que la foto corresponde al lugar reparado corresponde a Coordinación.
+
+\subsection{Relación entre la evidencia y las conclusiones}
+
+Runeson y Höst proponen delimitar el caso estudiado y hacer explícita la relación entre las fuentes de evidencia y las conclusiones en las investigaciones de ingeniería de software \cite{runeson2009}. Esta precaución resulta especialmente útil cuando se documenta una aplicación con capturas, informes y registros de una misma base de datos. La coincidencia entre esas vistas indica que la información se presenta de manera consistente. Un dato equivocado en el origen podría reproducirse en todas ellas.
+
+Una manera de valorar la independencia de las fuentes consiste en preguntar qué error descubriría cada una. La lectura de una orden por el técnico puede mostrar que durante la asignación se perdió el número del aula. Un recorrido por el edificio puede revelar que el aula ya cambió de nombre. Una conversación con quien reportó la falla puede aclarar que el incidente ocurrió en el salón contiguo. Cada comprobación responde a una causa diferente y requiere un acceso distinto a la información.
+
+En la UPTex, la observación y las conversaciones con el personal ayudaron a identificar dificultades para dar seguimiento a los avisos. Las pruebas locales permiten examinar si una solicitud conserva su ubicación y si los materiales se asocian con el trabajo correspondiente. Para saber si disminuyeron las interrupciones de clase se necesitarían registros de uso de los espacios durante periodos comparables. Esta distinción fija el alcance de las conclusiones que pueden sostenerse con las evidencias disponibles.
+
+\finCapituloSire

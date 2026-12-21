@@ -1,0 +1,24 @@
+
+\ifdefined\XeTeXversion\else\usepackage[utf8]{inputenc}\fi
+\usepackage[T1]{fontenc}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.54cm]{geometry}
+\usepackage{ragged2e,setspace,graphicx,float}
+\usepackage{listings,xurl}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false,numbers=left,numberstyle=\tiny,xleftmargin=2em,numbersep=6pt}
+\IfFileExists{lmodern.sty}{\lstset{upquote=true}}{}
+\setlength{\emergencystretch}{2em}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue,urlcolor=blue]{hyperref}
+\addto\captionsspanish{\renewcommand{\bibname}{Referencias}}
+\newcommand{\referenciasSire}{%
+  \begingroup
+  \setlength{\emergencystretch}{4em}\sloppy
+  \bibliographystyle{unsrt}
+  \bibliography{referencias-capitulo1,referencias-capitulo2}
+  \endgroup
+}
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{{\parindent\z@\raggedright\normalfont\huge\bfseries\@chapapp\space\thechapter\par\nobreak\vskip 14pt\Huge #1\par\nobreak\vskip 24pt}}
+\makeatother
+\AtBeginDocument{\justifying\onehalfspacing\renewcommand{\tablename}{Tabla}\renewcommand{\listtablename}{Índice de tablas}}

@@ -1,0 +1,51 @@
+\ifdefined\chapter
+  \let\finCapituloSire\relax
+\else
+  \documentclass[12pt,letterpaper,oneside,openright]{report}
+  \input{formato-sirem}
+  \def\finCapituloSire{\end{document}}
+  \begin{document}
+  \setcounter{chapter}{4}
+\fi
+\chapter{Conclusiones}
+\label{chap:conclusiones}
+
+\section{Conclusiones y recomendaciones}
+
+El principal resultado del proyecto fue vincular dos registros que el personal necesitaba consultar al atender una falla. Desde la orden se identifica quién recibió el trabajo. Desde el historial de almacén se puede recuperar la salida de material asociada a esa orden. En la simulación fue posible reconstruir ambas decisiones a partir de los registros de la aplicación.
+
+El cumplimiento de los objetivos se examinó a partir de los siguientes resultados.
+
+\begin{enumerate}
+\item \textbf{Diagnóstico.} La observación y las conversaciones con el personal permitieron identificar en qué momento se perdía el seguimiento. Dar un aviso de palabra no siempre dejaba un registro que pudiera consultar la siguiente persona a cargo.
+\item \textbf{Diseño.} El catálogo distingue el edificio, el espacio y el bien. Esta separación permitió identificar la puerta del ejercicio sin confundirla con la bisagra solicitada a Almacén.
+\item \textbf{Atención de incidencias.} El folio conserva la descripción original y la orden registra la asignación. En la ficha final se pudieron consultar el técnico responsable, el inicio del trabajo y su cierre.
+\item \textbf{Control de materiales.} La salida de la orden 1 y el reintegro de la orden 3 explican el saldo final. De las dos bisagras despachadas, una quedó registrada como recogida y la otra regresó al almacén. La consulta del historial permitió distinguir los dos trabajos aun cuando se solicitó el mismo artículo.
+\item \textbf{Mobiliario escolar.} Las 37 aulas tienen una referencia común de mobiliario. Al distinguir la silla del docente de las sillas de los estudiantes, el personal puede describir con mayor precisión qué pieza requiere atención. La cafetería y el taller de música presentan cantidades propias. Para saber cuántos muebles pueden utilizarse en cada espacio se requiere una inspección presencial.
+\item \textbf{Validación.} Dos avisos de una misma puerta se vincularon al reporte principal. La misma descripción en otra aula originó un trabajo independiente. El ejercicio mostró por qué se requiere identificar el lugar exacto antes de decidir si se trata de una falla repetida.
+\end{enumerate}
+
+
+
+\paragraph{Recomendaciones}
+Para que el historial sea útil al personal que recibe un trabajo pendiente, se recomienda adoptar las siguientes prácticas.
+
+\begin{itemize}
+\item \textbf{Conservar el folio.} Si una urgencia se comunica de palabra, registrar el aviso en cuanto las condiciones lo permitan y proporcionar el folio a quien lo reportó.
+\item \textbf{Documentar los cambios de responsable.} Registrar el motivo de la reasignación y el trabajo realizado hasta ese momento para evitar que el nuevo técnico repita la revisión inicial.
+\item \textbf{Conciliar el inventario.} Comparar las piezas físicas con el saldo del sistema en una fecha de corte. Revisar por separado las reservas y los materiales despachados que aún esperan recolección.
+
+\item \textbf{Verificar el mobiliario por espacio.} Iniciar el recorrido en las aulas 1 y 11 de Docencia 1 para comparar las dos plantas. En cada salón, contar las mesas dobles y las sillas de estudiantes, y registrar por separado el escritorio y la silla del docente. Anotar qué piezas requieren reparación y revisar su código antes de dar de alta un mueble. Si una silla cambió de salón, actualizar su ubicación permite conservar el historial de la misma pieza.
+\item \textbf{Verificar el cierre.} Solicitar evidencia posterior a la intervención y una descripción de la comprobación realizada. Para una puerta, conviene indicar si abre y cierra correctamente después del ajuste.
+\end{itemize}
+
+\section{Trabajo a futuro}
+
+La siguiente etapa debe ampliar los casos de prueba y medir el desempeño del servicio con datos de operación.
+
+\begin{itemize}
+\item \textbf{Ampliar las pruebas de seguimiento.} Comparar avisos redactados de manera distinta sobre una misma falla y avisos de dos muebles semejantes en un aula. Reasignar una orden en proceso y verificar que el historial conserve al responsable anterior, al nuevo técnico y la fecha del cambio.
+\item \textbf{Evaluar el mantenimiento preventivo.} Comparar los avisos programados con las órdenes generadas y las atenciones concluidas. Revisar si cada fecha prevista corresponde a una sola orden y documentar los motivos de los retrasos.
+\item \textbf{Medir el servicio durante un cuatrimestre.} Utilizar los informes exportados para separar el tiempo de asignación del tiempo de atención. Comparar la mediana de ambos intervalos en periodos con una carga de trabajo similar y registrar cuántas órdenes quedaron abiertas al corte.
+\end{itemize}
+\finCapituloSire

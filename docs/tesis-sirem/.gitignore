@@ -1,0 +1,16 @@
+# Archivos generados durante la compilación
+/*.aux
+/*.bbl
+/*.blg
+/*.log
+/*.out
+/*.toc
+/*.lof
+/*.lot
+/*.xdv
+/*.fls
+/*.fdb_latexmk
+/*.synctex.gz
+/*.pdf
+/*.zip
+/build/

@@ -1,0 +1,325 @@
+\ifdefined\chapter
+  \let\finCapituloSire\relax
+\else
+  \documentclass[12pt,letterpaper,oneside,openright]{report}
+  \input{formato-sirem}
+  \def\finCapituloSire{\end{document}}
+  \begin{document}
+  \setcounter{chapter}{3}
+\fi
+\chapter{Resultados}
+\label{chap:resultados}
+
+El ejercicio se diseñó para responder tres preguntas. \textquestiondown{}Puede el técnico localizar el aula que señaló el solicitante? \textquestiondown{}Qué ocurre si dos personas avisan sobre la misma falla? \textquestiondown{}Cómo puede Almacén explicar una diferencia entre las piezas que despachó y las que se recogieron? Para responderlas se compararon las fichas de los usuarios con los movimientos y los informes de SIRE-M.
+
+\section{Información disponible para cada perfil}
+
+En el levantamiento del apartado~\ref{sec:levantamiento} se distinguen los bienes que permanecen en los espacios de los materiales que se entregan para atender una falla. En el ejercicio se utilizó una puerta como bien afectado y una bisagra como repuesto. La prueba se realizó con los datos del edificio y del aula registrados en la aplicación.
+
+\begin{itemize}
+\item \textbf{Solicitante.} El folio identifica la falla y permite consultar el reporte sin volver a describir el problema.
+\item \textbf{Coordinación.} La ficha de la orden reúne el folio, la ubicación del bien y el nombre del técnico asignado.
+\item \textbf{Personal técnico.} La vista de trabajos terminados muestra la hora de asignación, el inicio de la atención, el material recogido y la evidencia de cierre.
+\item \textbf{Almacén.} La consulta de inventario muestra cuántas piezas quedan. El historial explica qué movimiento modificó el saldo y a qué orden corresponde.
+
+\end{itemize}
+
+La figura~\ref{fig:res-notificacion-correo} muestra el mensaje recibido al registrar el reporte 5. El asunto anuncia un nuevo reporte y el cuerpo del correo incluye el folio, la descripción de la falla y un acceso a SIRE-M. Esta evidencia acredita la recepción de ese aviso específico.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.42\linewidth]{figuras/notificacion-correo.png}
+\caption{Correo de notificación del reporte 5 sobre una puerta que no cerraba.}
+\label{fig:res-notificacion-correo}
+\end{figure}
+
+\section{Preparación de la prueba local}
+
+El 20 de diciembre de 2026 se utilizó una copia aislada del catálogo de la UPTex con cuentas de prueba de Coordinación, personal técnico y Almacén. El aviso por correo de la figura~\ref{fig:res-notificacion-correo} procede de un ejercicio anterior. El envío de correo se desactivó en esta copia y los folios que se presentan a continuación pertenecen exclusivamente al ejercicio local.
+
+Se eligieron dos puertas de la planta alta de Docencia 2. Se conservó la misma descripción y se cambió únicamente el aula para comprobar si el sistema distinguía dos ubicaciones. La base habitual carecía de existencias de almacén, por lo que se preparó un saldo inicial de 23 bisagras de acero de tres pulgadas. Se utilizó la misma fotografía de referencia en el aviso y en el cierre. La prueba comprueba que se pueden adjuntar y consultar archivos, sin acreditar una intervención física.
+
+\begin{table}[H]
+\centering
+\caption{Relación entre los avisos y las órdenes del ejercicio local.}
+\label{tab:avisos-locales}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|c|c|c|p{.52\linewidth}|}\hline
+\textbf{Reporte} & \textbf{Aula} & \textbf{Orden} & \textbf{Resultado} \\ \hline
+1 & 2 & 1 & Se registró la recolección de una bisagra y se cerró la orden con evidencia. \\ \hline
+2 & 2 & 2 & Se vinculó al reporte 1. La orden secundaria se canceló por duplicidad. \\ \hline
+3 & 3 & 3 & Se canceló el despacho, se reintegró la pieza y se justificó el cierre sin utilizarla. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Identificación de la falla y revisión de duplicados}
+
+El primer aviso describió una bisagra superior floja que dificultaba el cierre de la puerta. La consulta de la figura~\ref{fig:local-4-01} permitió recuperar el folio, la descripción y la ubicación sin recurrir a mensajes externos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.36\textheight,keepaspectratio]{figuras/4-01-reporte.png}
+\caption{Reporte 1 en la vista del solicitante, con la ubicación de la puerta.}
+\label{fig:local-4-01}
+\end{figure}
+
+
+Una segunda cuenta registró la misma descripción para el mismo elemento del Aula 2. La orden 2 quedó cancelada por duplicidad y el aviso se vinculó al reporte 1. En la figura~\ref{fig:local-4-16} se observa que Coordinación puede consultar los dos avisos reunidos en una incidencia. La orden secundaria no originó otra salida de almacén.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.37\textheight,keepaspectratio]{figuras/4-16-duplicados.png}
+\caption{Consulta de los dos avisos asociados a la puerta del Aula 2.}
+\label{fig:local-4-16}
+\end{figure}
+
+
+El tercer aviso conservó la descripción, pero correspondía al Aula 3. En este caso se abrió una orden independiente. En total se registraron tres avisos y dos trabajos que requirieron atención. Esta comparación se limitó a descripciones iguales. Queda por evaluar cómo se identifican dos avisos redactados de forma diferente o dos muebles semejantes dentro del mismo salón.
+
+\section{Seguimiento de la orden 1}
+
+\subsection{Asignación y ubicación recibida por el técnico}
+
+Se comparó la ubicación de la figura~\ref{fig:local-4-01} con la que apareció al iniciar sesión como técnico. Ambas mostraron Docencia 2, planta alta, Aula 2. La figura~\ref{fig:local-4-03} muestra que el técnico recibió también el nombre del bien, la descripción y el acceso a la imagen.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.34\textheight,keepaspectratio]{figuras/4-03-asignada.png}
+\caption{Orden 1 asignada al técnico para atender la puerta del Aula 2.}
+\label{fig:local-4-03}
+\end{figure}
+
+
+\subsection{Reserva y despacho}
+
+El técnico solicitó una bisagra para cada una de las órdenes 1 y 3. Con 23 piezas en existencia y dos reservadas, quedaban 21 libres para nuevas solicitudes. La reserva mantuvo el saldo físico registrado hasta que Almacén autorizó las salidas. La figura~\ref{fig:local-4-02} presenta la consulta previa a las solicitudes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.38\textheight,keepaspectratio]{figuras/4-02-inventario-inicial.png}
+\caption{Existencia inicial simulada de 23 bisagras de acero.}
+\label{fig:local-4-02}
+\end{figure}
+
+
+Al aprobar la requisición de la orden 1 se registró la primera salida. La ficha de la figura~\ref{fig:local-4-04} indicó que faltaba recoger el material. Ese estado permitió comprobar que el despacho y la entrega al técnico se registran en momentos distintos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.36\textheight,keepaspectratio]{figuras/4-04-despacho.png}
+\caption{Salida de una pieza para la orden 1, pendiente de recolección.}
+\label{fig:local-4-04}
+\end{figure}
+
+
+La consulta posterior mostró 22 piezas, de las cuales una seguía reservada para la orden 3. Quedaban 21 libres, la misma cantidad disponible para otras solicitudes que antes del despacho.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.36\textheight,keepaspectratio]{figuras/4-05-saldo.png}
+\caption{Saldo de 22 bisagras después de la primera salida y una unidad reservada.}
+\label{fig:local-4-05}
+\end{figure}
+
+
+\subsection{Entrega y cierre}
+
+Almacén confirmó la entrega de la pieza de la orden 1. La requisición pasó a la consulta de materiales recogidos. Se mantuvo el saldo de 22 porque la salida ya se había contabilizado en el despacho.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.35\textheight,keepaspectratio]{figuras/4-07-recogida.png}
+\caption{Requisición recogida por el técnico responsable de la orden 1.}
+\label{fig:local-4-07-recogida}
+\end{figure}
+
+
+El técnico registró la sustitución simulada de la bisagra, adjuntó la imagen de referencia y marcó la orden como resuelta. El folio, el aula y la salida de almacén se conservaron en la vista de trabajos terminados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.35\textheight,keepaspectratio]{figuras/4-08-resuelta.png}
+\caption{Orden 1 resuelta con el registro de recolección y la evidencia de prueba.}
+\label{fig:local-4-08}
+\end{figure}
+
+
+\section{Cancelación del despacho y cierre sin material}
+
+La orden 3 permitió comprobar qué ocurre cuando el diagnóstico cambia. Se simuló que el técnico podía ajustar los tornillos de la bisagra original sin sustituirla. Almacén ya había despachado la segunda pieza, por lo que el saldo había bajado a 21. La cita de recolección estaba programada para el 21 de diciembre y se canceló el despacho el día 20.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.37\textheight,keepaspectratio]{figuras/4-11-cancelada.png}
+\caption{Requisición de la orden 3 cancelada con el motivo del reintegro.}
+\label{fig:local-4-11}
+\end{figure}
+
+
+La cancelación restituyó una pieza al inventario y conservó el movimiento de salida. La tabla~\ref{tab:saldo-local} distingue las reservas de las unidades ya descontadas. La última columna se obtiene al restar las reservas al saldo registrado.
+
+\begin{table}[H]
+\centering
+\caption{Evolución de las existencias de bisagras durante la simulación.}
+\label{tab:saldo-local}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{.45\linewidth}|r|r|r|}\hline
+\textbf{Operación} & \textbf{Saldo} & \textbf{Reservadas} & \textbf{Libres} \\ \hline
+Preparación del inventario & 23 & 0 & 23 \\ \hline
+Reserva para las órdenes 1 y 3 & 23 & 2 & 21 \\ \hline
+Despacho de la orden 1 & 22 & 1 & 21 \\ \hline
+Recolección de la orden 1 & 22 & 1 & 21 \\ \hline
+Despacho de la orden 3 & 21 & 0 & 21 \\ \hline
+Reintegro de la orden 3 & 22 & 0 & 22 \\ \hline
+\end{tabular}
+\end{table}
+
+La figura~\ref{fig:local-4-17} muestra las dos salidas y la entrada. El movimiento 1 corresponde al Aula 2. Los movimientos 2 y 3 se refieren al Aula 3 y se compensan entre sí. La diferencia de una pieza entre el saldo inicial y el final queda explicada por la primera orden.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.24\textheight,keepaspectratio]{figuras/4-17-detalle.png}
+\caption{Historial de las dos salidas y el reintegro por cancelación.}
+\label{fig:local-4-17}
+\end{figure}
+
+
+\subsection{Controles de cierre}
+
+Durante la prueba se revisaron tres momentos. Mientras la solicitud de material estaba pendiente, la opción de cierre permaneció deshabilitada. Después de la cancelación, se intentó cerrar con una imagen y sin comentarios. El sistema rechazó el intento y conservó la orden en proceso.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.36\textheight,keepaspectratio]{figuras/4-20-rechazo.png}
+\caption{Rechazo del cierre sin explicación después de cancelar el despacho.}
+\label{fig:local-4-20}
+\end{figure}
+
+
+En el último intento se indicó que se habían ajustado los tornillos de la bisagra original y se adjuntó la evidencia. La orden quedó resuelta. Coordinación pudo consultar la explicación en la ficha final. El requisito de longitud permite detectar una respuesta vacía o demasiado breve, pero la revisión del contenido corresponde al personal responsable.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.39\textheight,keepaspectratio]{figuras/4-22-solucion.png}
+\caption{Consulta de la solución de la orden 3 sin utilizar una nueva bisagra.}
+\label{fig:local-4-22}
+\end{figure}
+
+
+\section{Inasistencia después de la cita}
+
+Se utilizó una segunda copia del ejercicio, tomada después de las dos salidas. Se modificó la fecha programada de la orden 3 para representar una cita vencida. En el escenario anterior, con la cita aún vigente, la opción para registrar una inasistencia permaneció oculta. Al simular una fecha vencida, la opción quedó disponible para Almacén.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.26\textheight,keepaspectratio]{figuras/4-23-cita-vencida.png}
+\caption{Opciones de Almacén ante una cita vencida en la copia de prueba.}
+\label{fig:local-4-23}
+\end{figure}
+
+
+Al indicar que el técnico no recogió el material se generó una entrada por una unidad. El saldo volvió a 22 piezas, sin reservas pendientes. Esta entrada corresponde a una alternativa a la cancelación del ejercicio principal. Sumar las dos entradas produciría un saldo incorrecto porque proceden de bases independientes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.25\textheight,keepaspectratio]{figuras/4-25-reintegro.png}
+\caption{Entrada por material no recogido en el escenario alternativo.}
+\label{fig:local-4-25}
+\end{figure}
+
+
+\section{Comprobación de informes y consistencia del catálogo}
+
+El informe general incluyó tres folios. Al filtrar por Docencia 2, planta alta, Aula 2, se obtuvieron únicamente los folios 1 y 2. El segundo quedó vinculado al primero. El estado del aviso refleja la resolución de la falla y el de la orden secundaria indica que se canceló por duplicidad. Ambas circunstancias pueden coexistir porque la reparación se atendió mediante la orden principal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.47\textheight,keepaspectratio]{figuras/Aula-2.png}
+\caption{Informe de incidencias del Aula 2 con el folio principal y el duplicado.}
+\label{fig:local-Aula-2}
+\end{figure}
+
+
+En el informe de movimientos se cotejaron los números de orden, las cantidades, el solicitante y la persona que registró la operación. Para la orden 1 se mostró el técnico responsable de la recepción y la fecha de entrega. El registro identifica la cuenta vinculada a la operación. La recepción física requeriría una comprobación adicional. Los tres informes revisados incluyeron la nota de privacidad.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.46\textheight,keepaspectratio]{figuras/Movimientos.png}
+\caption{Extracto del informe de almacén con la salida y el reintegro de la orden 3.}
+\label{fig:local-Movimientos}
+\end{figure}
+
+
+\subsection{Verificación de la numeración y del mobiliario}
+
+En Docencia 1 se comprobó que la planta baja ofreciera diez aulas y la planta alta diecisiete. Al cambiar de nivel se descartó la selección anterior. Un reporte de prueba del Aula 11 conservó la planta alta al pasar a la cuenta del técnico. La actualización de los 17 nombres mantuvo los identificadores de los espacios. Al repetir la carga del catálogo se conservaron los mismos 574 códigos de bienes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth,height=0.33\textheight,keepaspectratio]{figuras/tecnico-aula11.png}
+\caption{Ubicación del Aula 11 recibida por el técnico en una prueba independiente.}
+\label{fig:local-tecnico-aula11}
+\end{figure}
+
+
+Las 37 aulas de los cuatro edificios compartían la misma distribución de referencia. Se revisó el formulario de las aulas 1 y 11 de Docencia 1, del Aula 2 de Docencia 2 y del Laboratorio 1 de este último edificio. En cada caso se pudo seleccionar el tipo de mueble sin que aparecieran cantidades en el reporte. La figura~\ref{fig:doc135} muestra la selección del escritorio docente.
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=.45\textheight]{figuras/doc1-35.png}
+\caption{Reporte del escritorio docente del Aula 1 de Docencia 1.}
+\label{fig:doc135}
+\end{figure}
+
+Al abrir el inventario de la misma aula se observaron 18 mesas dobles, 36 sillas de estudiantes, un escritorio y una silla docente, como muestra la figura~\ref{fig:inv-aula-local}. La base conservó las 574 fichas con código, de las cuales 357 corresponden a mobiliario. La tabla~\ref{tab:altas-campus} presenta su distribución. El conteo presencial sigue pendiente.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth]{figuras/list-doc1.png}
+\caption{Cantidades aproximadas en el inventario del Aula 1 de Docencia 1.}
+\label{fig:inv-aula-local}
+\end{figure}
+
+La figura~\ref{fig:inventarios-externos} muestra los inventarios de los dos espacios de la figura~\ref{fig:externas-muebles}. En la cafetería se consultaron 15 mesas y 60 sillas. En el taller de música se observaron 6 mesas y 12 sillas. En la papelería se comprobó que el formulario permitiera describir el mueble manualmente.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.90\linewidth]{figuras/list-cafe.png}\par\medskip
+\includegraphics[width=.90\linewidth]{figuras/list-musica.png}
+\caption{Consulta de mobiliario en los inventarios de la cafetería y del taller de música.}
+\label{fig:inventarios-externos}
+\end{figure}
+
+\subsection{Pruebas automatizadas}
+
+La verificación final del catálogo y del manejo de mobiliario reunió ocho pruebas con 166 comprobaciones satisfactorias. Cinco pruebas correspondieron al catálogo de la UPTex y tres a la gestión, el traslado y la selección de bienes. Los tres últimos casos utilizaron cuentas de Coordinación y de una profesora en una base de datos de prueba independiente.
+
+Coordinación pudo registrar una mesa y darla de baja con confirmación. Al trasladar una silla a otra aula, el sistema actualizó su código y conservó en el reporte anterior la ubicación y el código originales. Al registrar una incidencia, la profesora pudo elegir un pupitre de su aula o describir una banca sin código. El sistema rechazó el pupitre de otra aula.
+
+La tabla~\ref{tab:validaciones-locales} incluye también controles del servicio técnico y de almacén de la ejecución inicial de 22 pruebas y 106 comprobaciones. Los recuentos se presentan por separado porque ambas ejecuciones incluyen pruebas del catálogo.
+
+\begin{table}[H]
+\centering
+\caption{Controles verificados en el entorno local.}
+\label{tab:validaciones-locales}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{.26\linewidth}|p{.62\linewidth}|}\hline
+\textbf{Control} & \textbf{Resultado observado} \\ \hline
+Cambio de planta & El aula conservó su identificador después de renumerarla. La carga repetida mantuvo las 27 aulas de Docencia 1. \\ \hline
+Asignación de bienes & El proyector registrado para la planta baja quedó fuera del selector de las aulas de ambas plantas. \\ \hline
+Material pendiente & La orden permaneció en proceso al intentar cerrarla con una requisición pendiente o aprobada sin entrega. \\ \hline
+Cita de recolección & La inasistencia solo se habilitó después de la hora programada, con la hora del centro de México. \\ \hline
+Mobiliario & Las 37 aulas conservaron la referencia por salón sin crear fichas individuales por las cantidades estimadas. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Alcance de los resultados}
+
+El seguimiento por folio permitió localizar un aviso, consultar al técnico asignado y explicar la variación del saldo de almacén. La ubicación sirvió para distinguir dos puertas con la misma descripción de falla. La evidencia también permitió diferenciar la reserva, el despacho, la recolección y el reintegro, operaciones que producen efectos distintos en el inventario.
+
+Las pruebas se limitaron a una instalación local con datos preparados. Los horarios de las capturas corresponden a operaciones efectuadas por las cuentas de prueba. No representan la duración de una reparación en el plantel. Queda por comparar el inventario con el conteo físico, observar el uso simultáneo por distintos usuarios y medir tiempos de respuesta durante un periodo de operación.
+
+\finCapituloSire

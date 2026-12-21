@@ -1,0 +1,144 @@
+\ifdefined\chapter
+  \let\finCapituloSire\relax
+\else
+  \documentclass[12pt,letterpaper,oneside,openright]{report}
+  \input{formato-sirem}
+  \def\finCapituloSire{\referenciasSire\end{document}}
+  \begin{document}
+  \setcounter{chapter}{0}
+\fi
+\chapter{Introducción}
+\label{chap:introduccion}
+
+Una puerta que no cierra puede interrumpir el uso de un aula. Para atender la falla, el técnico necesita saber en qué edificio está la puerta, qué problema presenta y si cuenta con la refacción adecuada. Quien dio el aviso necesita saber si alguien se hará cargo del trabajo.
+
+En la Universidad Politécnica de Texcoco (UPTex) observamos cómo se comunicaban las fallas y conversamos con el personal que intervenía en su atención. Algunos avisos se daban de palabra, otros se enviaban por WhatsApp y parte de la información se registraba en hojas de cálculo de Excel. Para conocer el avance de una reparación era frecuente volver a preguntar por ella.
+
+El proyecto surgió de la necesidad de conservar en un mismo registro la ubicación de la falla, la persona asignada y los materiales utilizados. Con ese propósito desarrollamos \textbf{SIRE-M}, una aplicación web que vincula el reporte con una orden de trabajo y permite consultar su avance.
+
+\section{Objetivo general}
+
+Desarrollar una aplicación web para la UPTex que permita dar seguimiento a las incidencias de mantenimiento desde su registro hasta el cierre de la orden de trabajo, con identificación del espacio afectado, del personal responsable y de los materiales suministrados.
+
+\section{Objetivos específicos}
+
+\begin{enumerate}
+    \item Identificar las dificultades del personal para reportar fallas, conocer el avance de una reparación y consultar las existencias de almacén.
+    \item Diseñar la estructura de la aplicación, la base de datos relacional y las pantallas para los cuatro perfiles operativos.
+    \item Implementar los módulos de registro de reportes, detección de posibles duplicados y gestión de órdenes de trabajo, incluyendo la asignación y reasignación de técnicos.
+    \item Integrar el control de inventario y almacén vinculado a las órdenes de trabajo, cubriendo existencias, niveles mínimos, requisiciones, despachos y reintegros.
+    \item Estructurar el catálogo de edificios, espacios y mobiliario escolar de referencia para la UPTex.
+    \item Comprobar, mediante un caso de prueba, que el registro de la falla, la asignación, la salida del material y el cierre puedan consultarse a partir de la misma orden.
+\end{enumerate}
+
+\section{Justificación}
+
+Cuando una falla se comunica de palabra, la persona que la recibe puede atenderla de inmediato. La dificultad aparece si el trabajo cambia de responsable o requiere una refacción que debe solicitarse después. En ese momento resulta necesario recuperar el aviso original, la ubicación y lo que ya se hizo.
+
+Para el personal de almacén, saber que salió una pieza explica el cambio en el saldo, pero deja abierta otra pregunta. \textquestiondown{}En qué trabajo se utilizó? Asociar la salida a una orden permite consultar la razón del movimiento. A su vez, el técnico puede distinguir entre una pieza solicitada y una que ya está disponible para recoger.
+
+El folio también ofrece al docente un punto de referencia para consultar su solicitud. Esta posibilidad es especialmente útil cuando la falla afecta las condiciones en que se imparte una clase y es necesario conocer el estado del aula antes de volver a utilizarla.
+
+\section{Alcance y limitaciones}
+
+\subsection{Alcance}
+
+SIRE-M cubre el seguimiento de fallas de mobiliario e instalaciones en el plantel de la UPTex. El proceso estudiado comienza con el aviso de una persona que identifica el desperfecto y termina cuando el técnico registra la atención y adjunta la evidencia de cierre. Si el trabajo requiere una pieza, la orden permite consultar qué material se solicitó, cuánto salió del almacén y si se recogió. La instalación de prueba parte de la revisión \texttt{0b2bff9} \cite{siremRevision} e incorpora cambios locales en el catálogo, los reportes y el seguimiento de las requisiciones. El capítulo~\ref{chap:resultados} precisa las operaciones comprobadas en la aplicación.
+
+\paragraph{Acceso público y cuentas de personal.} Cualquier visitante puede consultar la presentación del sistema, los módulos y los avisos de mantenimiento. La portada consulta hasta diez avisos con fecha igual o posterior al momento de la consulta. El registro de fallas y el seguimiento individual requieren iniciar sesión. Para activar una cuenta, Coordinación debe haber registrado previamente el correo. El titular recibe un código de verificación con vigencia de cinco minutos y establece su contraseña. La recuperación de acceso también utiliza un código enviado al correo registrado.
+
+\paragraph{Registro de la ubicación.} El usuario selecciona el edificio, la planta, el tipo de espacio y el lugar de la falla. En Docencia 1 las aulas de planta baja se numeran del 1 al 10 y las de planta alta del 11 al 27. La orden conserva el aula seleccionada. Si el bien carece de identificación individual, el solicitante puede elegir un tipo de mobiliario o escribir su nombre y, cuando sea visible, su número. Esta descripción queda vinculada al reporte y no genera un alta patrimonial.
+
+\paragraph{Mobiliario de aulas y laboratorios.} En el formulario de incidencias se ofrecen mesas y sillas para estudiantes, el escritorio y la silla del docente. El selector de bienes con código se limita a mobiliario. Una persona puede describir manualmente un elemento sin etiqueta, por ejemplo, la puerta del salón. El equipo electrónico y las instalaciones quedan fuera del cálculo de muebles. Los antecedentes de otros bienes se conservan para consultar reportes anteriores.
+
+\paragraph{Cobertura del plantel.} A partir de la revisión citada se actualizó el catálogo en una instalación local. Se incorporaron Docencia 1, Rectoría, Docencia 2 y Laboratorios y Talleres. La cafetería, la papelería y el taller de música se agruparon como áreas externas. El comedor de la cafetería y el taller de música cuentan con estimaciones de mesas y sillas. La cocina y la papelería quedan fuera del cálculo por falta de datos. El apartado~\ref{sec:levantamiento} detalla los bienes registrados y las cantidades estimadas.
+
+\paragraph{Responsabilidades de los usuarios.} Para explicar el recorrido del reporte se distinguen cuatro grupos operativos. Personal y profesorado comparten las funciones de solicitud. Coordinación, el personal técnico y Almacén también pueden registrar y consultar sus propios reportes. Los permisos administrativos se gestionan por separado.
+
+\begin{itemize}
+\item \textbf{Personal y profesorado.} Registran el lugar, la descripción de la falla y una fotografía. Consultan en \emph{Mis reportes} el estado de sus solicitudes y la información de cierre disponible.
+\item \textbf{Coordinación.} Revisa las incidencias, identifica posibles duplicados, asigna al responsable y puede reasignar el trabajo o incorporar un técnico de apoyo. Administra ubicaciones, bienes y cuentas de personal. También consulta movimientos, registra operaciones de inventario y puede solicitar material para una orden.
+\item \textbf{Personal técnico.} Consulta los trabajos asignados, registra avances, estima costos y solicita insumos dentro o fuera del catálogo. Al terminar, registra la solución y adjunta evidencia.
+\item \textbf{Almacén.} Administra materiales, consulta existencias y movimientos, atiende requisiciones, registra el despacho y confirma el resultado de la recolección. También puede documentar la devolución de artículos sujetos a retorno.
+\end{itemize}
+
+\paragraph{Recepción y clasificación de reportes.} El formulario solicita una descripción de entre 10 y 2\,000 caracteres y una imagen JPG, JPEG, PNG o WebP de hasta 10 MB. El sistema asigna un folio y conserva la relación con la orden. Distingue el reenvío de los mismos datos y evidencia por una persona de los avisos de distintas personas sobre una falla común. En el segundo caso puede vincular el aviso con el reporte principal, de modo que el personal consulte el seguimiento del mismo trabajo.
+
+\paragraph{Asignación y autorización.} La orden registra al técnico responsable, la fecha de asignación y los datos de costo. La regla de autorización considera el riesgo de la intervención, los costos adicionales y un monto estimado igual o superior a 15\,000 pesos. Una orden que requiere autorización pasa por una decisión antes de continuar. El registro de una estimación permite revisar el costo previsto del trabajo, pero no acredita la autorización de una compra ni la realización de un pago.
+
+\paragraph{Materiales y existencias.} El personal puede consultar el saldo, las reservas y los movimientos asociados a una orden. La reserva reduce la cantidad libre para otras solicitudes. El despacho registra la salida y la recolección documenta la entrega. Almacén puede cancelar un despacho con un motivo o registrar una inasistencia después de la cita. En ambos casos se genera un movimiento de entrada que restituye el material. Una orden con requisiciones pendientes requiere que Almacén las resuelva antes del cierre.
+
+\paragraph{Préstamos de herramientas.} En una salida de herramientas, Almacén identifica a la persona que recibe el préstamo. El historial permite distinguir entre una devolución pendiente, una realizada y una herramienta marcada como no devuelta. Esta operación difiere del reintegro de una pieza que nunca se recogió. Por ejemplo, un taladro prestado debe regresar al almacén. Una bisagra que se instala en una puerta se registra como material utilizado.
+
+\paragraph{Seguimiento y cierre.} El técnico puede indicar que el trabajo está en proceso, en espera o en pruebas. El cierre requiere evidencia y que se hayan completado las tareas de la orden. Si el despacho se canceló o el material no se recogió, el técnico debe explicar cómo se atendió la falla. El formulario admite de uno a cinco archivos de hasta 20 MB cada uno en formatos JPEG, JPG, PNG, WebP, MP4 o WebM. El historial conserva los cambios de estado, la asignación y la fecha de término.
+
+\paragraph{Avisos preventivos e informes.} El sistema incluye avisos de mantenimiento y una tarea programada para generar órdenes preventivas. La configuración prevé revisar los avisos cada quince minutos. Cuando llega la fecha de un aviso con categoría y responsable, la tarea genera la solicitud y conserva el identificador de la orden. Si se definió una periodicidad, programa el siguiente aviso. Coordinación puede consultar las incidencias por día, semana, mes o año, y filtrar por edificio y espacio. Los resultados pueden descargarse como archivo CSV para su consulta en una hoja de cálculo o abrirse en una vista de impresión para guardar un PDF.
+\subsection{Limitaciones}
+
+\paragraph{Cobertura del diagnóstico.} El punto de partida fue la observación del proceso y la conversación con el personal de la UPTex. Estas fuentes permitieron describir situaciones concretas, como volver a preguntar por un aviso o recibir una asignación verbal. No se levantó una encuesta representativa ni se contó con una serie histórica de avisos extraviados. Por ello, no se puede atribuir una frecuencia a esos problemas ni generalizar los resultados a otros planteles.
+
+\paragraph{Acceso y continuidad del servicio.} El personal necesita conexión al servidor, una cuenta habilitada y acceso a su correo para completar la activación o recuperar la contraseña. Si la persona cambia de correo o no recibe el código, el formulario por sí solo no resuelve la incidencia de acceso. Un aviso verbal emitido durante una interrupción del servicio debe registrarse posteriormente para que forme parte del historial.
+
+\paragraph{Restricciones de captura.} El formulario de incidencias admite hasta tres reportes diarios por cuenta. El conteo se realiza según la fecha de la Ciudad de México. Esta regla puede limitar el registro de varias fallas independientes detectadas durante un recorrido. También se necesita una fotografía en un formato admitido. Una descripción sin archivo, aunque sea suficiente para entender la falla, no completa el envío por esta vía.
+
+\paragraph{Identificación de duplicados.} El sistema compara datos de ubicación, categoría, bien y descripción. Dos personas pueden referirse al mismo desperfecto con expresiones distintas. También pueden existir dos bienes similares en una misma aula. Por ello, la revisión de Coordinación sigue siendo necesaria para determinar si los avisos corresponden al mismo trabajo.
+
+\paragraph{Cobertura del inventario.} La base local contiene 574 fichas de bienes con códigos distintos. De ellas, 357 pertenecen a la categoría de mobiliario. Estas cifras describen el contenido del catálogo. Para determinar cuántas piezas existen, dónde se encuentran y en qué condiciones están, se requiere un conteo presencial. Las cantidades calculadas a partir del número de lugares por mesa se conservan como referencias por espacio y se excluyen de las altas individuales.
+
+\paragraph{Límites de las estimaciones.} Se tomó como referencia un grupo de aproximadamente 35 estudiantes por aula. Al distribuir dos lugares por mesa se requieren 18 mesas y quedan 36 lugares teóricos. El puesto docente se cuenta aparte. Esta distribución orienta el levantamiento y requiere verificación en cada salón. En Rectoría falta precisar la ubicación del tercer laboratorio de cómputo. En Laboratorios y Talleres se desconoce qué salas admiten 40 estudiantes. Por ello se presenta una referencia por sala sin multiplicarla por el número de laboratorios.
+
+\paragraph{Suministro y disponibilidad.} El horario previsto para agendar la recolección es de lunes a viernes, de 07:00 a 19:00, en una fecha y hora futuras, con exclusión de los días inhábiles configurados. La cita propuesta y el momento en que se registra la salida son datos distintos. El sistema puede señalar que faltan piezas o conservar una solicitud, pero el abastecimiento depende de la adquisición y recepción física de los materiales. El saldo solo puede contrastarse con la existencia real mediante un conteo efectuado al mismo corte.
+
+\paragraph{Servicios automáticos y versiones.} El envío de correos depende de la configuración del servicio de mensajería. La generación periódica de órdenes requiere que el servidor ejecute la tarea programada. La presencia de estas funciones en el código no permite asegurar que se ejecutaron en cada fecha prevista. Las capturas documentan la versión utilizada durante las pruebas y pueden presentar diferencias respecto a cambios posteriores del repositorio.
+
+\paragraph{Tratamiento de información.} La aplicación registra nombres, cuentas de correo, ubicaciones y fotografías. La versión revisada incorpora avisos de privacidad y de cookies en las vistas públicas, así como una nota de privacidad en los informes para impresión. El aviso de privacidad conserva el carácter de borrador mientras se definen el domicilio y el medio de contacto para atender solicitudes. La revisión funcional no incluyó una auditoría de seguridad ni una evaluación jurídica del tratamiento de los datos.
+
+\paragraph{Límites de la validación.} Las pruebas se realizaron con cuentas de prueba, existencias simuladas y una fotografía de referencia. La imagen permite verificar la carga y consulta de archivos. Comprobar la reparación exigiría inspeccionar la puerta. El ejercicio tampoco permite medir el ahorro de tiempo, la satisfacción del personal ni los efectos en las actividades académicas. Los resultados corresponden a la instalación local.
+
+\section{Estado del arte}
+
+\subsection{Sistemas informatizados de gestión del mantenimiento (CMMS)}
+
+Los sistemas informatizados de gestión del mantenimiento (CMMS, por sus siglas en inglés) reúnen información sobre equipos, ubicaciones e intervenciones. El historial por bien permite consultar reparaciones anteriores \cite{usfsCmmsInstalaciones}. La relación entre órdenes y refacciones permite considerar las existencias al planear el trabajo \cite{ibmCmmsMantenimiento}.
+
+\subsection{Plataformas de tickets, activos y gestión integrada}
+
+En GLPI, la persona que solicita ayuda puede describir el problema en un ticket. El registro permite identificar a quienes intervienen y consultar el estado de la atención \cite{glpiTicketsGestion,glpiTicketsRegistro}. En osTicket, los departamentos y las colas de atención ayudan a distribuir las solicitudes \cite{osticketDocs}.
+
+Snipe-IT distingue los activos identificables de los artículos consumibles \cite{snipeitDocs}. Esta distinción se aprecia en el caso de una puerta y su bisagra de repuesto. La puerta se identifica por el lugar donde está instalada y la bisagra se cuenta por unidad en almacén. Por su parte, Odoo permite programar solicitudes de mantenimiento y consultar el avance del trabajo sobre un equipo \cite{odooMaintenance}.
+
+La comparación se centró en cómo identificar el bien, asignar el trabajo y documentar el suministro. Se revisaron las funciones descritas en la documentación de cada herramienta. No se realizaron pruebas comparativas de rendimiento, costos o tiempos de instalación.
+
+\section{Resumen del estado del arte}
+
+La tabla~\ref{tab:antecedentes} relaciona las funciones revisadas con las decisiones de diseño de SIRE-M.
+
+\begin{table}[H]\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{.22\linewidth}|p{.30\linewidth}|p{.38\linewidth}|}
+\hline
+\textbf{Sistema / Fuente} & \textbf{Enfoque principal} & \textbf{Relación o diferencia con SIRE-M} \\ \hline
+CMMS (USDA / IBM) \cite{usfsCmmsInstalaciones,ibmCmmsMantenimiento} & Gestión de activos, órdenes de trabajo e inventario industrial. & Sirve de base para ligar cada orden con su ubicación y el historial de refacciones. \\ \hline
+GLPI \cite{glpiTicketsGestion,glpiTicketsRegistro} & Mesa de servicios y tickets de TI con inventario. & Aporta el modelo de solicitante, técnico asignado y seguimiento por estado. \\ \hline
+osTicket \cite{osticketDocs} & Organización de solicitudes por departamentos. & Permite comparar cómo se distribuyen los trabajos entre responsables. \\ \hline
+Snipe-IT \cite{snipeitDocs} & Registro de activos y consumibles. & Sirve de referencia para distinguir un bien instalado de una pieza de almacén. \\ \hline
+Odoo Mantenimiento \cite{odooMaintenance} & Programación y seguimiento de solicitudes de mantenimiento. & Permite relacionar el equipo afectado con el trabajo solicitado. \\ \hline
+\end{tabular}
+\caption{Funciones de los sistemas revisados y su relación con SIRE-M.}\label{tab:antecedentes}\end{table}
+
+\clearpage
+\section{Planteamiento del problema}
+
+En el proceso observado en la UPTex, dar aviso y registrar una solicitud eran acciones distintas. Cuando el aviso se quedaba en una conversación, el docente carecía de un folio para consultar el avance. Si la tarea se asignaba verbalmente, al técnico le resultaba difícil distinguir los trabajos pendientes de aquellos que ya se habían atendido.
+
+A esta dificultad se sumaba la consulta de refacciones. Para saber si una pieza estaba disponible o se había entregado para otra reparación, se necesitaba relacionar el movimiento de almacén con el trabajo correspondiente. La falta de esa relación dificultaba explicar por qué una orden seguía pendiente.
+
+Una puerta que no cierra ilustra el problema. Si dos docentes avisan de la falla en momentos distintos, identificar el aula permite localizar el lugar, pero aún hay que determinar si ambos se refieren a la misma puerta y si ya existe una orden en curso. Si uno de ellos pregunta por el avance después de un cambio de turno, el nombre de quien recibió el primer mensaje puede resultar insuficiente.
+
+El mismo caso plantea una dificultad para Almacén. Una pieza apartada para el técnico sigue físicamente en el estante, aunque esté comprometida para esa orden. Una pieza despachada puede quedar pendiente de recolección. Para explicar el estado del trabajo se necesita distinguir qué se solicitó, qué se descontó del inventario y qué recibió el técnico.
+
+La pregunta que orientó el desarrollo fue la siguiente.
+
+\textquestiondown{}Cómo puede el personal de la UPTex seguir una incidencia desde el aviso inicial hasta el cierre de la orden e identificar, en ese mismo recorrido, al técnico responsable y los materiales entregados?
+\finCapituloSire

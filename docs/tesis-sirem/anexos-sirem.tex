@@ -1,0 +1,196 @@
+\chapter{Anexos}
+\section{Manual de consulta por perfil}
+\paragraph{Personal y profesorado.} Desde el panel, abrir \emph{Nuevo reporte}. Elegir el edificio y el espacio, identificar el bien, describir la falla y adjuntar la fotografía requerida. El identificador del reporte permite localizarlo después en \emph{Mis reportes}. La ubicación y el bien constituyen referencias distintas, pues un mismo espacio puede contener varios bienes.
+\paragraph{Coordinación.} Consultar \emph{Incidencias} para revisar los casos por estado. Antes de asignar un trabajo, identificar la solicitud, la ubicación y los posibles duplicados. En la orden puede consultarse la asignación o realizarse una reasignación en caso necesario. El panel reúne además los accesos al inventario y a los movimientos para revisar si hay información de los insumos necesarios.
+\paragraph{Técnico.} Consultar la orden en \emph{Cuadrillas} y comprobar la planta y el aula. Si hace falta una pieza, indicar la cantidad y la cita de recolección. Antes del cierre, resolver con Almacén las solicitudes pendientes. Si se canceló el despacho o no se recogió el material, explicar cómo se atendió la falla y adjuntar la evidencia.
+\paragraph{Almacén.} Localizar el material en el inventario y revisar su unidad de medida. Consultar la requisición y verificar la orden antes del despacho. Registrar por separado el resultado de la recolección y consultar el movimiento para reconstruir la salida. La comparación con el conteo físico requiere identificar la fecha y la pieza revisada.
+
+\section{Fragmentos del flujo de mantenimiento}
+Los fragmentos corresponden a los servicios de la revisión \texttt{0b2bff9} de SIRE-M \cite{siremRevision}. Se conserva la numeración de las líneas de origen para facilitar su consulta.
+\subsection{Creación de la orden}
+La orden conserva el identificador de la solicitud. El campo del técnico queda vacío hasta la asignación.
+\begin{lstlisting}[firstnumber=222,title={\texttt{SolicitudService.php}}]
+            OrdenTrabajo::create([
+                'id_solicitud' => $solicitud->id_solicitud,
+                'id_tecnico' => null,
+                'monto_estimado' => 0.00,
+                'requiere_aprobacion' => false,
+                'estado' => $principal ? 'cancelada_duplicada' : 'abierta',
+            ]);
+\end{lstlisting}
+\subsection{Asignación del trabajo}
+La actualización registra al responsable, la fecha y el estado que corresponde según la necesidad de aprobación.
+\begin{lstlisting}[firstnumber=422,title={\texttt{CoordinacionService.php}}]
+            $estadoAnterior = $orden->estado;
+            $nuevoEstado = $requiereAprobacion
+                ? 'requiere_aprobacion' : 'asignada';
+
+            $orden->update([
+                'id_tecnico' => $tecnico->id,
+                'id_tecnico_apoyo' => $tecnicoApoyo?->getKey(),
+                'monto_extra' => $montoExtra,
+                'nombre_tecnico_apoyo' => $nombreTecnicoApoyo,
+                'fecha_asignacion' => now(),
+                'monto_estimado' => $montoEstimado,
+                'requiere_aprobacion' => $requiereAprobacion,
+                'estado' => $nuevoEstado,
+            ]);
+\end{lstlisting}
+\subsection{Descuento del repuesto}
+Después de comprobar la cantidad libre, el servicio actualiza el saldo y vincula la salida con la orden.
+\begin{lstlisting}[firstnumber=198,title={\texttt{AlmacenService.php}}]
+                $nuevoStock = $stockActual - $cantidad;
+                $existencia->update([
+                    'cantidad_disponible' => $nuevoStock,
+                ]);
+
+                // Registro formal en el Kardex de Movimientos
+                $movimiento = MovimientoMaterial::create([
+                    'id_material' => $material->id_material,
+                    'id_orden' => $orden->id_orden,
+                    'id_usuario_almacen' => $usuarioAlmacen->id,
+                    'tipo_movimiento' => 'salida',
+                    'cantidad' => $cantidad,
+                    'fecha_movimiento' => now(),
+                ]);
+\end{lstlisting}
+
+\clearpage
+\section{Levantamiento de edificios, espacios y bienes institucionales}
+\label{sec:levantamiento}
+El equipo organizó la información de la Universidad Politécnica de Texcoco por edificio, planta y espacio. Se distinguen los bienes con código en la base local, las referencias por aula y las estimaciones basadas en la capacidad de los salones. La tabla~\ref{tab:altas-campus} resume las altas individuales.
+
+\subsection{Edificio Docencia 1}
+
+\paragraph{Espacios de la planta baja.} La Dirección Académica cuenta con 3 cubículos y el Área de Enfermería y Nutrición con 9, incluido el lactario. En esta planta se encuentran también el Área de Sistemas, el auditorio, 10 aulas, las ventanillas de atención y 2 baños. Cada baño tiene 6 sanitarios individuales y un bote de basura.
+
+\paragraph{Numeración de las aulas.} La planta baja comprende las aulas 1 a 10 y la alta las aulas 11 a 27. La numeración continúa al cambiar de planta para evitar que dos salones del mismo edificio tengan el mismo número.
+
+\paragraph{Mobiliario de la planta baja.} Se registraron 147 casilleros y 11 bancas de pasillo. Para las 10 aulas se estiman 180 mesas dobles, 360 sillas de estudiantes y 10 puestos docentes.
+
+\paragraph{Espacios de la planta alta.} El Departamento de Vinculación dispone de 8 cubículos. Esta planta alberga el Área de Psicología, la sala de profesores, una sala de descanso con 4 sillones, 17 aulas y 2 baños.
+
+\paragraph{Mobiliario de la planta alta.} En las áreas comunes se registraron 138 casilleros y 11 bancas. Para las aulas 11 a 27 se estiman 306 mesas dobles, 612 sillas de estudiantes y 17 puestos docentes.
+
+\paragraph{Accesos y servicios comunes.} El edificio cuenta con escaleras centrales y laterales, tablero de avisos, dispensador de agua y módulos de separación de residuos de 4 botes en los pasillos. No se identificaron cubículos independientes fuera de las áreas descritas.
+
+\subsection{Edificio de Rectoría}
+
+\paragraph{Planta baja.} En este nivel se ubican la recepción, el área de Mantenimiento e Infraestructura con 10 cubículos y baños propios, la Dirección de Administración y Finanzas, Recursos Humanos y la Coordinación de Idioma Inglés. También se encuentran la sala de usos múltiples, la biblioteca, los baños generales y el elevador. La biblioteca dispone de 3 cubículos internos, 10 mesas largas y 13 libreros o estantes.
+
+\paragraph{Áreas de descanso.} La primera zona de la planta baja tiene 3 sillones, una silla y una mesa pequeña. La segunda reúne 8 piezas de mobiliario, entre ellas un sillón, 5 sillones pequeños, un sillón tipo silla y una mesa pequeña.
+
+\paragraph{Planta alta.} La zona de descanso cuenta con 4 sillones pequeños, uno largo, 2 medianos, una silla y una mesa pequeña. En este nivel hay 4 cubículos de profesores. En el lado izquierdo se ubican un laboratorio, 2 salones y 3 cubículos administrativos que corresponden al Departamento de Planeación y Evaluación, al Titular de Transparencia (Módulo de Información) y a la Unidad de Género. El lado derecho comprende el cubículo de Rectoría, el Laboratorio 2 (Centro de Cómputo), el Laboratorio de Impresión 3D y un salón.
+
+\paragraph{Laboratorios y accesos.} El levantamiento registra 3 laboratorios de cómputo, además del Laboratorio de Impresión 3D. El desglose por zonas no precisa la ubicación del tercer laboratorio de cómputo. El edificio tiene una escalera interior de madera y 2 escaleras exteriores.
+
+\clearpage
+\subsection{Edificio Docencia 2}
+\label{sec:docencia-dos}
+
+La planta baja alberga el Departamento de Servicios Escolares, 2 laboratorios, 2 baños y las escaleras de acceso a la planta alta. En el nivel superior se registraron 6 salones y un pasillo exterior con barandal blanco.
+
+\paragraph{Estimación por aula.} Para unos 35 alumnos se consideran 17 mesas compartidas por parejas y una más para el estudiante restante. Al conservar dos sillas por mesa se obtienen 36 lugares. El docente dispone de un escritorio individual y una silla. La tabla~\ref{tab:docencia-dos} aplica este criterio a las aulas registradas en los cuatro edificios.
+
+\begin{table}[H]
+\centering
+\caption{Estimación de mobiliario por edificio para las aulas de clase.}
+\label{tab:docencia-dos}
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{|l|r|r|r|r|r|}\hline
+Edificio & Aulas & Mesas & Sillas de alumnos & Escritorios & Sillas docentes \\ \hline
+Docencia 1 & 27 & 486 & 972 & 27 & 27 \\ \hline
+Rectoría & 3 & 54 & 108 & 3 & 3 \\ \hline
+Docencia 2 & 6 & 108 & 216 & 6 & 6 \\ \hline
+Lab. y Talleres & 1 & 18 & 36 & 1 & 1 \\ \hline
+\textbf{Total} & 37 & 666 & 1332 & 37 & 37 \\ \hline
+\end{tabular}
+\end{table}
+
+La estimación excluye los laboratorios, oficinas y áreas comunes. Su finalidad es orientar el conteo de campo. Sumar estas cifras a las fichas individuales podría contar dos veces una misma pieza.
+
+\subsection{Edificio de Laboratorios y Talleres}
+
+El edificio reúne las áreas de Recursos Materiales, Archivo y Deportes, una purificadora, 2 baños y un salón. La explanada exterior cuenta con bancas metálicas y luminarias.
+
+El catálogo distingue dos laboratorios generales y tres especializados, correspondientes a Robótica, Electrónica y Manufactura Avanzada. Falta contar las bancas de la explanada e identificar el mobiliario de cada laboratorio.
+
+\subsection{Áreas externas (módulos independientes)}
+
+La cafetería, la papelería y el taller de música se registran por separado de los cuatro edificios. Para el comedor se estimaron cuatro sillas por cada una de las 15 mesas. En el taller de música se tomaron como referencia seis mesas y doce sillas. La tabla~\ref{tab:muebles-externos} reúne ambas estimaciones.
+
+\begin{table}[H]
+\centering
+\caption{Mobiliario estimado en dos áreas externas.}
+\label{tab:muebles-externos}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|l|r|r|r|}\hline
+Espacio & Mesas & Sillas & Total de piezas \\ \hline
+Comedor de la cafetería & 15 & 60 & 75 \\ \hline
+Taller de música & 6 & 12 & 18 \\ \hline
+\textbf{Total estimado} & \textbf{21} & \textbf{72} & \textbf{93} \\ \hline
+\end{tabular}
+\end{table}
+
+La cocina y la papelería quedan sin cuantificar. Las 93 piezas estimadas se mantienen separadas de las fichas con código individual.
+
+\clearpage
+\subsection{Bienes registrados y datos por completar}
+
+La consulta de la base local del 20 de diciembre de 2026 distinguió el total de bienes con código de las fichas clasificadas como mobiliario. La tabla~\ref{tab:altas-campus} presenta ambos conceptos. La condición física de cada pieza queda por verificar.
+
+\begin{table}[H]
+\centering
+\caption{Bienes con código individual en el catálogo local de SIRE-M.}
+\label{tab:altas-campus}
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{|l|r|r|r|}\hline
+\textbf{Ubicación} & \textbf{Mobiliario} & \textbf{Otros bienes} & \textbf{Total} \\ \hline
+Docencia 1, planta baja & 159 & 60 & 219 \\ \hline
+Docencia 1, planta alta & 153 & 138 & 291 \\ \hline
+Rectoría, planta baja & 36 & 13 & 49 \\ \hline
+Rectoría, planta alta & 9 & 4 & 13 \\ \hline
+Rectoría, planta por confirmar & 0 & 2 & 2 \\ \hline
+\textbf{Total} & \textbf{357} & \textbf{217} & \textbf{574} \\ \hline
+\end{tabular}
+\end{table}
+
+El catálogo de mobiliario muestra las 357 fichas de esa categoría. Los otros 217 registros se conservan como antecedentes en la base local. Las referencias por salón, laboratorio y área externa se guardan en la ficha del espacio y se excluyen del total de bienes identificados individualmente.
+
+\paragraph{Docencia 1.} Falta comprobar el mobiliario de cada aula e identificar las piezas que se trasladaron entre salones.
+
+\paragraph{Rectoría.} Falta precisar la ubicación del tercer laboratorio de cómputo, contar las mesas y las sillas de cada laboratorio y distinguir el mobiliario de los salones contiguos.
+
+\paragraph{Docencia 2, Laboratorios y Talleres y áreas externas.} Conviene verificar la distribución de las mesas y las sillas por sala y contar las bancas de la explanada. En las áreas externas se requiere delimitar qué muebles están a cargo de la universidad.
+
+\clearpage
+\subsection{Estimación del mobiliario de los laboratorios}
+\label{sec:muebles-lab}
+
+En los dos laboratorios de Docencia 2 y los tres de cómputo de Rectoría se tomó como referencia un grupo de 35 estudiantes. Diecisiete mesas dobles ofrecen 34 lugares. Para acomodar al estudiante restante se requiere una mesa más. El cálculo considera 18 mesas y dos sillas por mesa, por lo que se obtienen 36 sillas antes de incluir las adicionales y la del docente.
+
+\begin{table}[H]
+\centering
+\caption{Mobiliario estimado por laboratorio y por edificio.}
+\label{tab:lab-muebles}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{.32\linewidth}|r|r|r|r|}\hline
+\textbf{Concepto} & \multicolumn{2}{c|}{\textbf{Docencia 2}} & \multicolumn{2}{c|}{\textbf{Rectoría}} \\ \cline{2-5}
+& Por sala & 2 salas & Por sala & 3 salas \\ \hline
+Mesas dobles & 18 & 36 & 18 & 54 \\ \hline
+Sillas en las mesas & 36 & 72 & 36 & 108 \\ \hline
+Sillas adicionales & 3 & 6 & 2 a 3 & 6 a 9 \\ \hline
+Escritorios docentes & 1 & 2 & 1 & 3 \\ \hline
+Sillas docentes & 1 & 2 & 1 & 3 \\ \hline
+\textbf{Total de sillas} & \textbf{40} & \textbf{80} & \textbf{39 a 40} & \textbf{117 a 120} \\ \hline
+\end{tabular}
+\end{table}
+
+La estimación conjunta de las cinco salas es de 90 mesas dobles, cinco escritorios y entre 197 y 200 sillas. El total incluye las sillas adicionales y las del personal docente. Estas cantidades se presentan por separado de las aulas de clase y de las fichas individuales de la tabla~\ref{tab:altas-campus}.
+
+\paragraph{Laboratorios y Talleres.} Para una sala de 40 estudiantes se estiman 20 mesas dobles y 40 sillas. Falta contar las sillas adicionales y confirmar la distribución de cada espacio. Las áreas de Robótica, Electrónica y Manufactura Avanzada pueden requerir una distribución distinta. Por ese motivo se conserva una referencia por sala y se omite el total del edificio.
+
+\paragraph{Criterio de clasificación.} La estimación incluye únicamente mobiliario. Las computadoras y sus componentes, los audífonos y los equipos de proyección quedan fuera del cálculo. El laboratorio de impresión 3D también queda fuera de la estimación de Rectoría porque se desconoce su distribución.
