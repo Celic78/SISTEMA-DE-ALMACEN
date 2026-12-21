@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>Prototipo local · SIRE-M</title>
+<style>
+*{box-sizing:border-box}
+body{--ink:#01161e;--paper:white;--bg:#f2f6ef;--field:#f4f7f5;--line:#cbdce4;--key:#124559;--inv:white;margin:0;font:16px/1.5 "Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+.dark{--ink:#eff6e0;--paper:#0c303e;--bg:#01161e;--field:#153f4d;--line:#598392;--key:#aec3b0;--inv:#01161e;color-scheme:dark}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--field);padding:10px 14px;border:1px solid var(--line);min-height:44px;border-radius:8px;max-width:100%}
+button{background:var(--paper);font-weight:650;cursor:pointer}
+button:hover{box-shadow:inset 0 0 0 40px #59839228}
+:focus-visible{outline:3px solid #598392;outline-offset:3px}
+.primary{background:var(--key);color:var(--inv);border-color:transparent}
+header,footer,.row,.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+footer{background:var(--paper);border-bottom:1px solid var(--line);padding:8px 3%;font-size:14px}
+footer strong{margin-right:auto;letter-spacing:1px;color:var(--key)}
+footer button,footer select{padding:6px 10px}
+main{display:grid;grid-template-columns:255px minmax(0,1fr);min-height:calc(100vh - 64px)}
+aside,header,.brand{background:#01161e;color:#eff6e0;padding:18px}
+aside button,header button,.brand button{background:transparent;color:inherit;border-color:#aec3b0}
+aside button{text-align:left;width:100%;border-color:transparent;margin:3px 0}
+aside button.active{background:#aec3b0;color:#01161e}
+.bar{font-size:22px;font-weight:700;margin-bottom:26px}
+small{display:block;font-size:14px}
+section{width:94%;max-width:1220px;margin:12px auto 64px;min-width:0}
+header{border-left:7px solid #aec3b0;border-radius:12px;box-shadow:0 3px 12px #01161e20;margin-bottom:30px}
+header strong{margin-right:auto;font-size:21px}
+h1,h2,p{margin:0 0 15px}h1{font-size:26px}h2{font-size:20px}
+article,dialog{border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--paper);color:var(--ink);margin-bottom:16px;overflow-wrap:anywhere}
+dialog{margin:auto;width:min(94%,470px)}dialog::backdrop{background:#01161e99}
+label{display:block;font-weight:650;margin-bottom:16px}
+label :is(input,textarea,select){display:block;width:100%;margin-top:6px;font-weight:400}
+textarea{min-height:112px}
+.grid,.access{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin-bottom:22px}
+.grid button{text-align:left;padding:22px;border-radius:16px}
+.grid b{font-size:32px;display:block}
+.access{grid-template-columns:1fr 1fr;gap:0;max-width:960px;width:94%;margin:6vh auto;border-radius:20px;overflow:hidden;align-self:start;box-shadow:0 8px 32px #01161e20}
+.access>*{padding:clamp(20px,4vw,52px);margin:0;border-radius:0}
+.access img.hero{width:100%;max-height:230px;object-fit:contain}
+.compact{max-width:610px;margin:auto}
+.note,[role=alert]{padding:14px;background:var(--field);border-left:5px solid #598392;margin:12px 0 20px}
+[role=alert]{background:#f8e7e7;color:#912a25;border-color:currentColor}
+[hidden],.mobile{display:none}
+details{background:var(--field);padding:12px;margin:16px 0;border-radius:8px}summary{cursor:pointer;font-weight:bold}
+.wire{filter:grayscale(1);--paper:white;--bg:#fafafa;--ink:black;--field:white;--line:#666;--key:#333;--inv:white;color-scheme:light}
+.wire :is(article,button,header,input,textarea,select,.access){border-radius:0;box-shadow:none;border:1px solid #555}
+.wire :is(aside,header,.brand){background:#eee;color:black}
+.wire img{opacity:0}.wire .bar:before{content:'Logo';font-size:14px;border:1px solid;padding:10px}.wire .bar img{display:none}
+.wire .hero{opacity:1;content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 140'%3E%3Cpath stroke='gray' fill='none' d='M0 0H300V140H0Z M0 0L300 140M300 0L0 140'/%3E%3C/svg%3E")}
+@media screen and (max-width:900px){main{display:block}aside{display:none}.mobile{display:block}section{width:95%}header,article{padding:14px}header{gap:8px}header strong{font-size:17px}.access{grid-template-columns:1fr;margin:14px auto}.hero{display:none}.bar{margin-bottom:10px}footer{gap:6px}footer strong{width:100%}footer select{width:100%}}
+</style>
+<footer aria-label="Controles del prototipo"><strong>SIRE-M · SIMULACIÓN LOCAL</strong><select id="jump" aria-label="Explorar pantallas"></select><button id="wire" aria-pressed="false">Wireframe</button><button data-act="refs">Capturas reales</button><button id="reset">Reiniciar</button></footer>
+<main id="app"></main><dialog id="modal"></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const names=['Acceso','Inicio','Nuevo reporte','Descripción','Fotografía','Mis reportes','Incidencias','Detalle y asignación','Órdenes asignadas','Requisiciones','Inventario','Historial de movimientos','Proceso de trabajo','Trabajos terminados','Perfil','Edificios y espacios','Editar espacio','Ayuda de acceso','Permiso requerido']
+const roles=['Personal','Coordinación','Técnico','Almacén']
+const logo='<div class="bar"><img width="56" alt="" src="../../public/mantresc-logo.png">SIRE-M</div>'
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(t,a,c='')=>`<button class="${c}" data-act="${a}">${t}</button>`
+const ok=(t,a)=>btn(t,a,'primary')
+const field=(t,id,v='',type='text')=>`<label>${t}<input id="${id}" type="${type}" value="${esc(v)}"></label>`
+const pick=(t,id,arr,v)=>`<label>${t}<select id="${id}">${arr.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select></label>`
+const note=t=>`<div role="status" class="note">${t}</div>`
+let manual='',page=0,role=0,phase=0,room='Aula 11',floor='Planta alta',item='Silla',number='',desc='',photo=false,material=false,solution='',space='Aula 11',estimate=1
+const states=['Sin reporte','Pendiente','Asignada','Pendiente de despacho','Pendiente de recoger','En proceso','Resuelta']
+const menus=[[1,2,5],[1,6,15,2,5],[1,8,12,13,2,5],[10,11,9,1,2,5]]
+const place=()=>`Docencia 1 · ${floor} · ${esc(room)}`
+let saved=""
+const summary=()=>`<h2>OT-2026-1 · ${states[phase]}</h2><p>${saved}</p>${phase>=2?'<p>Técnico de prueba</p>':''}${phase===6?note(esc(solution)):''}`
+function snapshot(){
+ saved=place()+'<br>'+esc(item==='Otro mueble'?manual:item)+' '+esc(number)+' · '+esc(desc)
+}
+const stock=()=>23-Number(material&&phase>=4)
+const steps=['Nuevo reporte','Revisar en Coordinación','Abrir como técnico','Abrir en Almacén','Confirmar en Almacén','Continuar como técnico','Consultar como solicitante']
+const next=()=>ok(steps[phase],[2,6,8,9,9,12,5][phase])
+const empty=t=>note(t)+next()
+const nav=()=>menus[role].map(n=>btn(names[n],n,n===page?'active':'')).join('')+btn('Cerrar sesión',0)
+function login(){
+ return `<div class="access"><div class="brand">${logo}<h1>Bienvenido al<br>portal institucional.</h1><p>Ingresa con el correo registrado por Coordinación.</p><img class="hero" alt="" src="../../public/mantresc-login.png"></div>
+ <article><h2>${page?'Recuperar acceso':'Iniciar sesión'}</h2><p>Usa los datos ficticios incluidos. No se envían correos ni se guardan credenciales.</p><label>Correo electrónico<input readonly value="demo@example.invalid"></label>
+ ${page?ok('Enviar código','code')+btn('Volver',0):'<label>Contraseña<input readonly type="password" value="ejemplo"></label>'+pick('Perfil de demostración','role',roles,roles[role])+ok('Entrar','login')+btn('Ayuda de acceso',17)}
+ </article></div>`
+}
+function content(){
+ const rooms=Array.from({length:floor==='Planta alta'?17:10}).map((_,i)=>'Aula '+(i+(floor==='Planta alta'?11:1)))
+ switch(page){
+ case 1:{
+ const tiles=[[[2,'Nuevo reporte','+'],[5,'Mis reportes',+!!phase]],[[6,'Incidencias nuevas',+(phase===1)],[7,'Órdenes en proceso',+(phase>=3&&phase<6)],[15,'Edificios y espacios','›']],[[8,'Órdenes asignadas',+(phase===2)],[12,'Trabajos en proceso',+(phase>=3&&phase<6)],[13,'Trabajos terminados',+(phase===6)]],[[10,'Inventario',stock()],[9,'Requisiciones pendientes',+(phase===3||phase===4)],[11,'Movimientos',23-stock()]]][role]
+ return '<h2>Notificaciones</h2><p>'+(!phase?'No tienes notificaciones pendientes.':'OT-2026-1 · '+states[phase])+'</p><div class="grid">'+tiles.map(([n,t,v])=>btn('<b>'+v+'</b>'+t,n)).join('')+'</div><article><h2>Recorrido de demostración</h2><p>Reporta una silla con un tornillo flojo en Docencia 1. Sigue el folio al cambiar de perfil y verifica el movimiento de almacén.</p>'+next()+'</article>'}
+ case 2:return '<p>Puedes registrar hasta 3 reportes por día.</p><h2>1. Ubicación</h2>'+pick('Edificio o área externa','building',['Docencia 1'])+pick('Planta','floor',['Planta baja','Planta alta'],floor)+pick('Tipo de espacio','type',['Aulas'])+pick('Aula','room',rooms,room)+pick('Bien afectado','item',['Silla','Mesa','Escritorio','Silla del docente','Otro mueble'],item)+(item==='Otro mueble'?field('Nombre del mueble *','manual',manual):'')+field('Número, si está marcado (opcional)','number',number)+ok('Siguiente',3)
+ case 3:return '<h2>2. Descripción</h2><p>'+place()+'</p><label>Descripción de la falla *<textarea id="desc" maxlength="2000">'+esc(desc)+'</textarea></label><p>De 10 a 2 000 caracteres.</p>'+btn('Usar ejemplo','sample')+btn('Atrás',2)+ok('Siguiente','check')
+ case 4:return '<h2>3. Evidencia fotográfica</h2><p>Fotografía obligatoria · JPG, PNG o WebP de hasta 10 MB.</p>'+btn(photo?'Quitar imagen de muestra':'Adjuntar imagen de muestra','photo')+(photo?note('silla.jpg · Adjunto simulado'):'')+'<p>'+place()+' · '+esc(item==='Otro mueble'?manual:item)+'</p>'+btn('Atrás',3)+ok('Enviar reporte','send')
+ case 5:case 6:return field('Buscar por folio o ubicación','query')+pick('Estado','status',['Todos',...states.slice(1)])+'<div id="results">'+(phase?summary()+(page===6?ok('Abrir detalle',7):phase===6?btn('Nuevo reporte',2):next()):empty('Todavía no hay reportes.'))+'</div><div id="none" hidden>Sin resultados. Cambia la búsqueda o el estado.</div>'
+ case 7:return phase?summary()+(phase===1?pick('Responsable','tech',['Técnico de prueba'])+ok('Asignar orden','assign'):next()):empty('No hay incidencias.')
+ case 8:return phase===2?summary()+field('Tiempo estimado (horas)','hours',estimate,'number')+btn('Aceptar sin material','accept')+'<details><summary>Solicitar material al aceptar</summary><p>Tornillo para silla · 1 pieza</p>'+ok('Solicitar material','request')+'</details>':empty('Sin órdenes por aceptar.')
+ case 9:return !material?empty('Sin requisiciones pendientes.'):summary()+'<p>Tornillo para silla · 1 pieza</p>'+(phase===3?ok('Despachar','dispatch'):phase===4?ok('Material recogido','pickup'):note('Material recogido')+next())+btn('Ver inventario',10)
+ case 10:case 11:return field('Buscar material','query')+'<div id="results"><h2>Tornillo para silla</h2>'+(page===10?'<p>Existencia · '+stock()+' piezas</p>'+ok('Historial de movimientos',11):note(stock()===22?'Salida · 1 pieza · OT-2026-1 · Saldo 22':'Sin movimientos para esta orden.'))+btn('Requisiciones',9)+'</div><p id="none" hidden>Sin resultados.</p>'
+ case 12:return phase===5?summary()+'<label>Solución *<textarea id="solution">'+esc(solution)+'</textarea></label>'+btn('Usar ejemplo','fix')+btn(photo?'Quitar evidencia':'Adjuntar evidencia de muestra','photo')+ok('Terminar trabajo','finish'):empty(phase===3||phase===4?'Falta confirmar el suministro.':'Sin trabajos en proceso.')
+ case 13:return phase===6?summary()+note('Evidencia de cierre · Adjunto simulado')+next():empty('No hay órdenes resueltas.')
+ case 14:return '<h2>'+roles[role]+' de prueba</h2><p>demo@example.invalid</p>'+btn('Cambiar tema','theme')+btn('Inicio',1)
+ case 15:return '<h2>Docencia 1</h2><p>Planta alta · Aulas · '+esc(space)+'</p>'+ok('Editar espacio',16)
+ case 16:return field('Nombre del espacio *','space',space)+pick('Pertenece a (opcional)','parent',['Aulas de planta alta'])+btn('Cancelar',15)+ok('Guardar cambios','save')
+ case 18:return note('Tu perfil no tiene permiso para realizar esta acción.')+btn('Volver al inicio',1)
+ }
+}
+function draw(n=page,msg=''){
+ page=n
+ if([6,7,15,16].includes(n))role=1
+ if([8,12,13].includes(n))role=2
+ if([9,10,11].includes(n))role=3
+ if(n===5&&phase===6)role=0
+ $('jump').value=n
+ $('app').style.display=n===0||n===17?'block':''
+ $('app').innerHTML=n===0||n===17?login():`<aside>${logo}<p>${roles[role]}</p>${nav()}</aside><section>
+ <header>${btn('Menú','menu','mobile')}<strong>${roles[role]} de prueba</strong>${btn('Ver perfil',14)}${btn(document.body.classList.contains('dark')?'Tema claro':'Tema oscuro','theme')}</header>
+ <div class="${[2,3,4].includes(n)?'compact':''}"><h1>${[3,4].includes(n)?'Nuevo reporte':names[n]}</h1>${msg?note(msg):''}<article>${content()}<div id="error" role="alert" hidden></div></article></div></section>`
+ const title=document.querySelector('h1')
+ title.tabIndex=-1
+ title.focus({preventScroll:true})
+ scrollTo(0,0)
+}
+function fail(t,id){
+ $('error').hidden=false
+ $('error').textContent=t
+ if(id)$(id).focus()
+ else $('error').scrollIntoView({block:'nearest'})
+}
+function ask(t,a){
+ $('modal').innerHTML='<h2>'+t+'</h2>'+btn('Cancelar','cancel')+ok('Confirmar',a)
+ $('modal').showModal()
+}
+function preview(n){
+ role=0
+ phase=({5:1,6:1,7:1,8:2,9:3,10:4,11:4,12:5,13:6})[n]||0
+ material=phase>=3
+ desc='La silla tiene un tornillo flojo en el respaldo.'
+ solution=phase===6?'Se ajustó el respaldo y se comprobó la estabilidad.':''
+ snapshot()
+ photo=n===4
+ draw(n)
+}
+$('jump').innerHTML=names.map((t,i)=>`<option value="${i}">${String(i+1).padStart(2,'0')} · ${t}</option>`).join('')
+$('jump').onchange=e=>preview(+e.target.value)
+$('jump').title='Abre un ejemplo independiente y sustituye el caso actual'
+$('wire').onclick=()=>{$('wire').setAttribute('aria-pressed',document.body.classList.toggle('wire'));$('wire').textContent=document.body.classList.contains('wire')?'Alta fidelidad':'Wireframe'}
+$('reset').onclick=()=>ask('¿Reiniciar la demostración?','restart')
+document.oninput=e=>{
+ const {id,value}=e.target
+ if(id==='desc')desc=value
+ if(id==='solution')solution=value
+ if(id==='manual')manual=value
+ if(id==='number')number=value
+ if(id==='hours')estimate=value
+ if(id==='query'||id==='status'){
+ const hide=!$('results').textContent.toLowerCase().includes($('query').value.toLowerCase())||!!($('status')&&$('status').selectedIndex&&$('status').value!==states[phase])
+ $('results').hidden=hide
+ $('none').hidden=!hide
+ }
+}
+document.addEventListener('change',e=>{
+ const {id,value}=e.target
+ if(id==='role')role=e.target.selectedIndex
+ if(id==='floor'){floor=value;room=value==='Planta alta'?'Aula 11':'Aula 1';draw();$('floor').focus()}
+ if(id==='room')room=value
+ if(id==='item'){item=value;draw();$('item').focus()}
+})
+document.onclick=e=>{
+ const b=e.target.closest('[data-act]')
+ if(!b)return
+ const a=b.dataset.act
+ if($('modal').open)$('modal').close()
+ if(a==='3'&&item==='Otro mueble'&&!manual.trim())return fail('Escribe el mueble afectado.','manual')
+ if(!isNaN(+a))return draw(+a)
+ switch(a){
+ case 'refs':
+ $('modal').innerHTML=btn('Cerrar','cancel')+'<h2>Pantallas reales de prueba</h2><p>Referencias de la implementación local. La demostración utiliza un caso independiente.</p>'+[['inv49-aula11','Aula 11'],['edif-final','Edificios y espacios'],['etapa2-menu','Menú privado'],['orden','Orden asignada'],['despacho','Requisición despachada'],['resuelta','Orden resuelta']].map(([f,t])=>'<h3>'+t+'</h3><img style="width:100%;opacity:1" alt="'+t+'" src="evidencias/'+f+'.png">').join('')
+ return $('modal').showModal()
+ case 'menu':$('modal').innerHTML=btn('Cerrar menú','cancel')+nav();return $('modal').showModal()
+ case 'restart':return location.reload()
+ case 'login':return draw(1)
+ case 'code':$('modal').innerHTML=note('Envío simulado. Vuelve al acceso para continuar.')+btn('Volver',0);return $('modal').showModal()
+ case 'theme':document.body.classList.toggle('dark');return draw()
+ case 'sample':$('desc').value=desc='La silla tiene un tornillo flojo en el respaldo.';return $('desc').focus()
+ case 'check':return desc.trim().length<10?fail('Escribe al menos 10 caracteres.','desc'):draw(4)
+ case 'photo':photo=!photo;return draw()
+ case 'send':
+ if(!photo)return fail('Adjunta la imagen de muestra antes de enviar.')
+ if(phase)return ask('¿Sustituir el caso de demostración anterior?','submit')
+ case 'submit':
+ $('jump').disabled=true; $('app').inert=true
+ $('app').innerHTML=note('Enviando reporte…')
+ return setTimeout(()=>{$('jump').disabled=false;$('app').inert=false;snapshot();phase=1;material=photo=false;solution='';draw(5,'Reporte registrado. Folio OT-2026-1.')},500)
+ case 'assign':phase=2;return draw(7,'Orden asignada.')
+ case 'request':case 'accept':
+ if(!(Number(estimate)>0))return fail('Indica un tiempo mayor que cero.','hours')
+ material=a==='request';phase=material?3:5;photo=false;return draw(12,material?'Requisición enviada.':'Orden aceptada.')
+ case 'dispatch':return ask('¿Registrar la salida de una pieza?','approve')
+ case 'approve':phase=4;return draw(9,'Salida registrada. Quedan 22 piezas.')
+ case 'pickup':phase=5;return draw(9,'Recolección confirmada.')
+ case 'fix':$('solution').value=solution=material?'Se reemplazó el tornillo y se revisó la silla.':'Se apretó el tornillo y se revisó la silla.';return $('solution').focus()
+ case 'finish':
+ if(!solution.trim())return fail('Describe la solución.','solution')
+ if(!photo)return fail('Agrega la evidencia de cierre.')
+ return ask('¿Marcar la orden como resuelta?','resolve')
+ case 'resolve':phase=6;photo=false;return draw(13,'Orden resuelta.')
+ case 'save':
+ if(!$('space').value.trim())return fail('Escribe el nombre del espacio.','space')
+ space=$('space').value.trim();return draw(15,'Nombre actualizado en la ficha de ejemplo.')
+ }
+}
+draw(0)
+</script></html>

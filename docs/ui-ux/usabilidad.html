@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIRE-M · Evaluación de usabilidad</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f1;color:#01161e;font:15px/1.42 "Segoe UI",sans-serif}
+nav,header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+nav{position:sticky;top:0;background:#01161e;color:white;padding:10px 4%;z-index:1}
+a{color:inherit}button{background:#eff6e0;padding:10px;border-radius:6px;border:none;font-weight:bold;cursor:pointer}
+section{max-width:816px;background:white;margin:20px auto;padding:44px 50px;border-top:9px solid #124559}
+header,footer{color:#124559;font-weight:650;letter-spacing:1px;font-size:13px}
+footer{border-top:1px solid #aec3b0;padding-top:10px;margin-top:20px}
+h1{font-size:29px;line-height:1.2;margin:20px 0 12px}h2{font-size:18px;color:#124559;margin:18px 0 6px}
+p{margin:6px 0 12px}.note{background:#eff6e0;border-left:4px solid #aec3b0;padding:12px 16px}
+table{border-collapse:collapse;width:100%;table-layout:fixed;margin:10px 0}th,td{border:1px solid #b4c9d0;padding:7px;text-align:left;overflow-wrap:anywhere}th{background:#124559;color:white;font-size:14px}td:first-child{font-weight:600}
+input,textarea,select{display:block;font:inherit;width:100%;min-width:0;background:#f4f8fa;border:1px solid #9cb7c1;border-radius:4px;padding:6px;color:#124559}
+textarea{resize:vertical;min-height:54px}label{display:block;font-weight:600;margin:8px 0}label>*{font-weight:400;margin-top:3px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+td:has(input,textarea,select){padding:3px}td :is(input,select,textarea){padding:3px;font-size:14px}
+:focus-visible{outline:3px solid #598392;outline-offset:2px}.print{display:none}
+@media screen and (max-width:710px){section{padding:18px 12px}.row{grid-template-columns:1fr}.scroll{overflow:auto}table{min-width:640px}nav{position:static}}
+@page{size:letter;margin:0}
+@media print{body{background:white;-webkit-print-color-adjust:exact}nav{display:none}section{margin:0;break-after:page;min-height:1055px;display:flex;flex-direction:column}section:last-child{break-after:auto}footer{margin-top:auto}input,select,textarea{display:none}.print{display:block;min-height:28px;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid #9cb7c1;font-weight:400}textarea+.print{min-height:52px;border:1px solid #b4c9d0}tr,label{break-inside:avoid}section:has(.row),#resumen{padding:32px 46px;font-size:14px}td textarea+.print{min-height:43px}section:has(.row) label{margin:4px 0}section:has(.row) h2{margin-top:10px}}
+</style>
+<nav><b>Etapa 5</b><a href="#P1">P1</a><a href="#P2">P2</a><a href="#P3">P3</a><a href="#resumen">Resumen</a><button id="save">Guardar copia HTML</button><button onclick="print()">Imprimir / PDF</button></nav>
+<main></main>
+<script>
+const tasks=[
+ ['T1','Acceso','Entra con los datos de muestra como personal y encuentra dónde avisar de una falla.','Llega al primer paso de Nuevo reporte.'],
+ ['T2','Registro','En Docencia 1, planta alta, aula 11, una silla tiene el respaldo flojo. Registra la falla con la imagen de muestra. Conserva el folio.','Envía el formulario y reconoce OT-2026-1. Comprueba aula, bien y descripción.'],
+ ['T3','Consulta','Encuentra tu solicitud mediante el folio. Dime en qué estado se encuentra.','Localiza el folio en Mis reportes e identifica Pendiente.'],
+ ['T4','Asignación','Ahora coordinas las reparaciones. Localiza esa incidencia, revisa el lugar y encárgala al técnico disponible.','Confirma la asignación de la misma orden.'],
+ ['T5','Material','Como técnico necesitas una hora y un tornillo para silla. Acepta el trabajo y pide esa pieza.','Deja una requisición pendiente de despacho.'],
+ ['T6','Almacén','Registra la salida solicitada. Comprueba cuántas piezas quedan, identifica el movimiento y confirma la recogida.','Identifica 22 piezas y una salida de la orden. Registra la recogida.'],
+ ['T7','Cierre','Como técnico, registra la reparación del respaldo con evidencia de muestra. Comprueba el resultado como solicitante.','Confirma el cierre y reconoce Resuelta en Mis reportes.']]
+const people=['P1','P2','P3']
+const main=document.querySelector('main')
+let count=0
+function page(id,tag,title,body){
+ main.insertAdjacentHTML('beforeend','<section id="'+id+'"><header>SIRE-M &nbsp; / &nbsp; UPTex <span>'+tag+'</span></header><h1>'+title+'</h1><div>'+body+'</div><footer>Evaluación de usabilidad <span>Etapa 5 &nbsp; · &nbsp; '+(++count)+'</span></footer></section>')
+}
+function table(cols,rows,widths){
+ return '<div class="scroll"><table><thead><tr>'+cols.map((x,i)=>'<th style="width:'+widths[i]+'%">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+const field=(name,kind='text')=>'<input aria-label="'+name+'" type="'+kind+'" '+(kind==='number'?'min="0" step="1"':'')+'>'
+const area=name=>'<textarea rows="2" aria-label="'+name+'"></textarea>'
+const sel=(label,options)=>'<select aria-label="'+label+'"><option value=""></option>'+options.split('|').map(t=>'<option>'+t+'</option>').join('')+'</select>'
+const label=(t,control=field(t))=>'<label>'+t+control+'</label>'
+page('inicio','01   /   Moderación','Preparación de las tres sesiones',`
+<p class="note">Objetivo. Observar si tres personas ajenas al diseño consiguen reportar una falla, encontrarla y seguir su atención desde el móvil. Conservar un registro por persona y por tarea.</p>
+<h2>Antes de comenzar</h2>
+<p>Reserva de 25 a 35 minutos por persona. Prepara un teléfono con el prototipo local, un cronómetro y una segunda pantalla o estas hojas impresas. Abre Prototipo-SIRE-M.html en el navegador, comprueba que responde y reinícialo antes de cada sesión. Usa el mismo tema, versión y orden de tareas. Si emulas un móvil, indícalo en el registro.</p>
+<p>Usa P1, P2 y P3 en sesiones individuales. Evita nombres, correos, claves, fotografías reales y grabaciones. Pide permiso antes de anotar. Ante una negativa, termina la sesión sin conservar respuestas y busca otra persona voluntaria.</p>
+<h2>Lee este mensaje antes de la prueba</h2>
+<p class="note">«Estamos revisando cómo se entiende SIRE-M. Puedes comentar lo que esperas encontrar y detenerte cuando quieras. Solo anotaremos acciones y comentarios sin tu nombre para mejorar el proyecto. ¿Aceptas participar y que tomemos esas notas?»</p>
+<h2>Durante cada tarea</h2>
+<p>Lee solo la consigna de la página 2. Inicia el cronómetro al terminar de leer y detenlo al alcanzar la meta o abandonar. Si hay silencio, pregunta «¿Qué esperabas que ocurriera?». Una pista que indique una acción cuenta como ayuda. Anota cada intento equivocado y cada paso innecesario por separado.</p>
+<p>Como regla de esta sesión, a los tres minutos ofrece una pista y a los cinco detén la tarea. Si falla, registra N y prepara el punto de partida siguiente sin contar ese tiempo. Si la persona se retira, deja las tareas restantes en blanco.</p>
+<h2>Al terminar</h2>
+<p>Completa el cuestionario final. Guarda una copia HTML tras cada sesión y vuelve a abrir la más reciente para continuar. No hay guardado automático. Conserva las respuestas fuera del repositorio y comparte únicamente conclusiones anónimas.</p>
+<p>Referencia del curso. Guía completa UI/UX Laravel, Proyecto Integrador, secciones 17, 19 y 20. Los tiempos y las escalas son decisiones del equipo para este ejercicio.</p>`)
+page('tareas','02   /   Participante','Una silla con el respaldo flojo',`
+<p class="note">Imagina que estás en la universidad. En este ejercicio representarás a varias personas que atienden la misma falla. Usa únicamente los datos ficticios y la evidencia de muestra. Puedes pedir que te repitan cualquier consigna.</p>
+<h2>Cómo usar la demostración</h2>
+<p>Trabaja dentro de SIRE-M. Deja los controles de la barra «Simulación local» a quien modera. Las acciones que indican otro perfil permiten continuar el mismo caso. No se enviarán mensajes ni se cambiarán existencias reales.</p>
+`+table(['Tarea','Situación que debes resolver'],tasks.map(([id,t,q])=>[id+' · '+t,q]),[24,76])+`
+<h2>Al completar cada tarea</h2>
+<p>Explica qué te indicó que habías terminado. Señala si hubo algún texto, botón o campo difícil de entender o utilizar en tu móvil.</p>
+<p class="note">Califica la facilidad de cada tarea del 1 al 5. El 1 significa muy difícil, el 2 difícil, el 3 intermedia, el 4 fácil y el 5 muy fácil.</p>`)
+page('criterios','03   /   Solo para quien observa','Criterios de evaluación',table(['Tarea','Meta observable','Reanudar desde'],tasks.map(([id,t,q,g],i)=>[id,g,['01 Acceso','03 Nuevo reporte','06 Mis reportes','07 Incidencias','09 Órdenes asignadas','10 Requisiciones','13 Proceso de trabajo'][i]]),[10,59,31])+`
+<p>Usa el selector superior únicamente para recuperar una tarea bloqueada. Cada ejemplo sustituye el caso en curso. Registra el reinicio y evalúa las tareas posteriores de forma independiente. En T3 usa OT-2026-1 si faltó el folio. En T7 el ejemplo recuperado representa trabajo en curso.</p>
+<h2>Cómo llenar la tabla</h2>
+<p><b>S</b> indica que cumplió toda la meta sin pistas. <b>A</b> indica que terminó con ayuda. <b>N</b> indica que no terminó. Deja en blanco lo que no se intentó. Anota los segundos incluso si la persona abandona. Registra cero solo cuando comprobaste que no hubo errores.</p>
+<p><b>Gravedad máxima por tarea.</b> 0 sin dificultad, 1 duda que resuelve por su cuenta, 2 dificultad que requiere ayuda y 3 bloqueo que impide terminar. Si se interrumpe por causas externas, describe el motivo y excluye la tarea del cálculo dejando el resultado vacío.</p>
+<h2>Qué hay que observar en móvil</h2>
+<p>Registra si necesita ampliar, desplazar lateralmente, volver atrás o pulsar varias veces. Identifica el campo, mensaje o control exacto. Distingue una limitación de la simulación de un problema observado en el sistema implementado.</p>
+<p class="note">El resumen cuenta intentos con S, A o N. La tasa autónoma divide S entre esos intentos. Los segundos se registran por tarea. No compares tiempos de casos recuperados con los de un recorrido continuo sin señalar esa diferencia.</p>`)
+for(const p of people){
+page(p,p+'   /   Observación','Sesión de '+p,`
+<div class="row">`+label('Consentimiento',sel('Consentimiento','Sí, verbal'))+label('Fecha',field('Fecha','date'))+label('Versión probada','<input value="Prototipo · etapa 4">')+'</div><div class="row">'+label('Dispositivo y navegador')+label('Ancho y tema')+label('Entorno',sel('Entorno','Móvil físico|Móvil emulado|Otro'))+'</div>'+
+'<h2>Preguntas iniciales</h2>'+label('¿Cómo comunicarías una falla en un aula?')+label('¿Has usado sistemas de reportes? ¿Con qué frecuencia?')+
+'<h2>Registro de tareas</h2><p>S sin ayuda · A con ayuda · N sin terminar. Deja en blanco las tareas no intentadas.</p>'+
+table(['Tarea','S/A/N','Seg.','Errores','Grav.','Facilidad','Duda, ayuda o paso extra'],tasks.map(([id,t])=>[id+' '+t,sel(id+' resultado','S|A|N'),field(id+' segundos','number'),field(id+' errores','number'),sel(id+' gravedad','0|1|2|3'),sel(id+' facilidad','1|2|3|4|5'),area(id+' observación')]),[17,10,9,10,9,11,34])+
+label('Problemas de lectura, navegación o pulsación en el móvil. Indica la tarea.',area('Móvil')))
+page(p+'fin',p+'   /   Entrevista','Cuestionario final de '+p,`
+<p>Lee las cuatro afirmaciones y registra la respuesta que mejor refleje la experiencia de la persona.</p>
+<p class="note">1 totalmente en desacuerdo · 2 en desacuerdo · 3 neutral · 4 de acuerdo · 5 totalmente de acuerdo · NA no aplica.</p>`+
+table(['Afirmación','Respuesta'],['Pude identificar qué acción seguía en cada pantalla.','Entendí qué datos pedía el formulario.','Supe si el reporte se había guardado.','Pude leer y utilizar los controles en el teléfono.'].map((t,i)=>[t,sel('Pregunta '+(i+1),'1|2|3|4|5|NA')]),[78,22])+
+'<h2>Comentarios de la persona</h2>'+['¿En qué momento dudaste y qué esperabas ver?','¿Cómo supiste en qué estado estaba el reporte?','¿Qué cambiarías primero y por qué?','¿Qué parte conservarías tal como está?'].map(t=>label(t,area(t))).join('')+
+'<h2>Notas de quien observa</h2>'+label('Tareas reiniciadas, limitaciones de la simulación u otras interrupciones',area('Reinicios')))
+}
+page('resumen','Análisis   /   Equipo','Resultados de las tres sesiones',
+'<p class="note">Completa las sesiones antes de interpretar los datos. El resumen se actualiza al elegir un resultado. Un guion indica que aún no hay intentos registrados.</p>'+
+table(['Tarea','Intentos','S','A','N','% sin ayuda'],[...tasks.map(([id,t])=>id+' · '+t),'Total'].map(t=>[t,'','','','','']),[32,15,10,10,10,23])+
+'<h2>Problemas por prioridad</h2><p>Atiende primero los bloqueos y después las dificultades repetidas. Cuenta personas distintas por problema. Registra el hecho observado antes de proponer su causa.</p>'+
+table(['ID','Tarea y códigos','Problema observado','Grav.','Cambio propuesto'],[1,2,3,4].map(i=>['H'+i,area('Participantes '+i),area('Problema '+i),sel('Gravedad '+i,'1|2|3'),area('Propuesta '+i)]),[7,20,34,10,29])+
+label('¿Qué tareas exigieron más ayuda? Cita casos concretos.',area('Análisis')))
+page('cierre','Seguimiento   /   Equipo','Mejoras y nueva prueba',
+'<p>Para cada hallazgo indica lo que realmente se modificó y la versión. Si el cambio sigue pendiente, escribe pendiente. Repite la misma consigna con el mismo dispositivo y anota quién participó. Si cambió la persona, deja constancia.</p>'+
+table(['ID','Cambio y versión','Código y tarea','Antes','Después','Estado'],[1,2,3,4].map(i=>['H'+i,...['Cambio','Código','Antes','Después','Estado'].map(t=>area(t+' '+i))]),[7,25,16,17,17,18])+
+'<p>Compara resultado, segundos, errores y ayudas. Describe si la dificultad persiste. Considera que la práctica previa puede influir en el segundo intento.</p><h2>Informe breve para la entrega</h2>'+
+['Participantes por código, equipo, versión y tareas realizadas','Evidencias de dificultades y ajustes aplicados','Qué se pudo verificar después de los cambios','Conclusión, limitaciones de la muestra y próximos pasos'].map(t=>label(t,area(t))).join(''))
+const controls=[...main.querySelectorAll('input,select,textarea')]
+const previous=document.getElementById('answers')
+if(previous)JSON.parse(previous.textContent).forEach((v,i)=>controls[i].value=v)
+for(const c of controls)c.insertAdjacentHTML('afterend','<span class="print"></span>')
+function refresh(){
+ const rows=document.querySelectorAll('#resumen tbody')[0].rows
+ const results=tasks.map((_,i)=>people.map(p=>document.querySelectorAll('#'+p+' tbody tr')[i].querySelector('select').value).filter(Boolean))
+ const all=results.flat()
+ ;[...results,all].forEach((a,i)=>{
+ const counts=['S','A','N'].map(x=>a.filter(y=>y===x).length)
+ ;[a.length,...counts,Math.round(100*counts[0]/(a.length||1))+' %'].forEach((v,j)=>rows[i].cells[j+1].textContent=a.length?v:'—')
+ })
+ for(const c of controls)c.nextElementSibling.textContent=c.value
+}
+main.oninput=refresh
+refresh()
+document.getElementById('save').onclick=()=>{
+ const copy=document.documentElement.cloneNode(true)
+ copy.querySelector('main').replaceChildren()
+ copy.querySelector('#answers')?.remove()
+ const data=document.createElement('script')
+ data.id='answers'
+ data.type='application/json'
+ data.textContent=JSON.stringify(controls.map(c=>c.value)).replaceAll('<','\\u003c')
+ copy.querySelector('main').after(data)
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['<!doctype html>'+copy.outerHTML],{type:'text/html;charset=utf-8'}))
+ a.download='Sesiones-SIRE-M-'+Date.now()+'.html'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+</script></html>
