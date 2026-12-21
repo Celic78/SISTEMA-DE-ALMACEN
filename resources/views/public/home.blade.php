@@ -7,20 +7,6 @@
     $acceso = $usuarioAutorizado ? route('dashboard') : route('login');
 @endphp
 
-@section('access-header')
-    <div class="home-tools">
-        <button class="theme-button" type="button" data-theme-toggle aria-label="Tema oscuro" aria-pressed="false">
-            <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-            <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
-        </button>
-        <nav class="home-nav" aria-label="Navegación principal">
-            <a href="{{ route('home') }}" aria-current="page">Inicio</a>
-            <a href="{{ route('servicios') }}">Módulos</a>
-            <a href="#avisos">Avisos</a>
-            <a href="{{ $acceso }}">{{ $usuarioAutorizado ? 'Mi panel' : 'Iniciar sesión' }}</a>
-        </nav>
-    </div>
-@endsection
 @section('content')
     <section class="hero" aria-labelledby="inicio-titulo">
         <div class="hero-copy">

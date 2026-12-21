@@ -14,28 +14,32 @@
                 <img class="brand-mark" src="{{ asset('mantresc-logo.png') }}" alt="" width="72" height="72">
                 <span>
                     SIRE-M
-                    @if (request()->routeIs('home'))
-                        <small>Sistema de Reportes Escolares y Mantenimiento</small>
-                    @endif
+                    <small>Sistema de Reportes Escolares y Mantenimiento</small>
                 </span>
             </a>
-            @hasSection('access-header')
-                @yield('access-header')
-            @else
-            <nav aria-label="Navegación principal">
+            @php($usuarioAutorizado = auth()->check() && app(\App\Services\AuthService::class)->puedeUsarCuenta(auth()->user()))
+            <div class="public-header-tools">
+                <button class="theme-button public-theme-button" type="button" data-theme-toggle aria-label="Tema oscuro" aria-pressed="false">
+                    <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                    <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+                </button>
+                <button class="public-menu-toggle" type="button" data-public-menu-toggle aria-controls="public-navigation" aria-expanded="false" aria-label="Abrir menú" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+            </div>
+            <nav class="public-nav" id="public-navigation" aria-label="Navegación principal">
                 <a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Inicio</a>
-                <a href="{{ route('servicios') }}" @if (request()->routeIs('servicios')) aria-current="page" @endif>Servicios</a>
-                @php($usuarioAutorizado = auth()->check() && app(\App\Services\AuthService::class)->puedeUsarCuenta(auth()->user()))
+                <a href="{{ route('servicios') }}" @if (request()->routeIs('servicios')) aria-current="page" @endif>Módulos</a>
+                <a href="{{ route('home') }}#avisos">Avisos</a>
                 @if ($usuarioAutorizado)
-                    <a class="button button-primary" href="{{ route('dashboard') }}">Mi panel</a>
+                    <a href="{{ route('dashboard') }}">Mi panel</a>
                 @else
-                    <a class="button button-primary" href="{{ route('login') }}">Iniciar sesión</a>
-                @endauth
-                <button class="theme-button" type="button" data-theme-toggle aria-label="Tema oscuro" aria-pressed="false"><span>Claro</span><span class="theme-track" aria-hidden="true"></span><span>Oscuro</span></button>
+                    <a href="{{ route('login') }}" @if (request()->routeIs('login', 'register', 'password.*')) aria-current="page" @endif>Iniciar sesión</a>
+                @endif
             </nav>
-            @endif
         </div>
     </header>
+    <button class="public-menu-backdrop" data-public-menu-backdrop type="button" aria-label="Cerrar menú" hidden></button>
     <main class="site-container">
         @yield('content')
     </main>
@@ -47,6 +51,48 @@
         </nav>
     </footer>
     @include('public.avisos-legales')
+    <script>
+        (() => {
+            const menu = document.getElementById('public-navigation');
+            const toggle = document.querySelector('[data-public-menu-toggle]');
+            const backdrop = document.querySelector('[data-public-menu-backdrop]');
+            const mobile = window.matchMedia('(max-width: 760px)');
+
+            if (!menu || !toggle || !backdrop) return;
+
+            const setOpen = (open) => {
+                const visible = mobile.matches && open;
+                toggle.hidden = !mobile.matches;
+                menu.classList.toggle('is-open', visible);
+                menu.inert = mobile.matches && !visible;
+                menu.setAttribute('aria-hidden', String(mobile.matches && !visible));
+                toggle.setAttribute('aria-expanded', String(visible));
+                toggle.setAttribute('aria-label', visible ? 'Cerrar menú' : 'Abrir menú');
+                backdrop.hidden = !visible;
+                document.body.classList.toggle('public-menu-open', visible);
+                if (visible && open) menu.querySelector('a')?.focus();
+            };
+
+            toggle.addEventListener('click', () => {
+                const opening = toggle.getAttribute('aria-expanded') !== 'true';
+                setOpen(opening);
+                if (!opening) toggle.focus();
+            });
+            backdrop.addEventListener('click', () => {
+                setOpen(false);
+                toggle.focus();
+            });
+            menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+                    setOpen(false);
+                    toggle.focus();
+                }
+            });
+            mobile.addEventListener('change', () => setOpen(false));
+            setOpen(false);
+        })();
+    </script>
     @stack('scripts')
 </body>
 </html>

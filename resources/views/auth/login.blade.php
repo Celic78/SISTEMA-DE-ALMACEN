@@ -3,14 +3,6 @@
 @section('title', 'Acceso de personal')
 @section('body-class', 'site-access')
 
-@section('access-header')
-    <button type="button" class="theme-button" data-theme-toggle aria-label="Tema oscuro" aria-pressed="false">
-        <span>Claro</span>
-        <span class="theme-track" aria-hidden="true"></span>
-        <span>Oscuro</span>
-    </button>
-@endsection
-
 @section('content')
     @php
         $registro = request()->routeIs('register');
