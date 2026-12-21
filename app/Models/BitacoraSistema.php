@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Services\AlmacenService;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class BitacoraSistema extends Model
@@ -23,6 +25,12 @@ class BitacoraSistema extends Model
         'cancelada' => 'Cancelada',
     ];
 
+    public static function vencioRecoleccion(?string $fecha): bool
+    {
+        return filled($fecha) && now(AlmacenService::ZONA_RECOLECCION)
+            ->greaterThan(Carbon::parse($fecha, AlmacenService::ZONA_RECOLECCION));
+    }
+
     #[Scope]
     protected function requisiciones(Builder $query): void
     {
@@ -33,7 +41,7 @@ class BitacoraSistema extends Model
     {
         $ids = [...$ordenes, ...array_map('strval', $ordenes)];
 
-        return static::query()->requisiciones()->whereIn('descripcion->id_orden', $ids)
+        return static::query()->where('accion', 'REQUISICION_MATERIALES_ALMACEN')->whereIn('descripcion->id_orden', $ids)
             ->pluck('descripcion')
             ->map(fn (string $registro): array => json_decode($registro, true) ?? [])
             ->groupBy('id_orden')

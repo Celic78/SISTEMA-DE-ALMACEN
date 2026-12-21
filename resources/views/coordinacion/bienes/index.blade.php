@@ -8,6 +8,24 @@
     <a class="button button-secondary sticky-back" href="{{ route('coordinacion.ubicaciones') }}"><span aria-hidden="true">←</span> Volver</a>
     <h1 class="mt-2 text-2xl font-bold">{{ $espacio->nombre_espacio }}</h1>
     <p class="mb-4 text-slate-600">{{ $espacio->edificio->nombre }} · Inventario del espacio</p>
+    @php
+        $cantidades = $espacio->cantidadesMobiliario();
+    @endphp
+    @if ($cantidades)
+        <section class="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+            <h2 class="font-bold">Cantidades aproximadas por espacio</h2>
+            <dl class="mt-2 grid gap-3 sm:grid-cols-2">
+                @foreach ($cantidades as $nombre => $cantidad)
+                    <div>
+                        <dt class="text-sm">{{ $nombre }}</dt>
+                        <dd class="font-bold">{{ $cantidad }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </section>
+    @elseif ($espacio->referencia_bienes)
+        <p class="mb-4">{{ $espacio->referencia_bienes }}</p>
+    @endif
     @include('partials.alerts')
 
     @if ($espacio->edificio->baja_en === null)
@@ -92,7 +110,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6">{{ $buscar === '' && $estado === '' ? 'No hay artículos activos en este espacio.' : 'No hay artículos que coincidan con los filtros.' }}</td>
+                        <td colspan="6">{{ $buscar === '' && $estado === '' ? 'No hay muebles con código activo en este espacio.' : 'No hay artículos que coincidan con los filtros.' }}</td>
                     </tr>
                 @endforelse
             </tbody>

@@ -27,12 +27,10 @@
         <label data-periodos="mes anio" @if (! in_array($periodo, ['mes', 'anio'], true)) hidden @endif>Año
             <input type="number" name="anio" min="2000" max="9999" value="{{ $anio }}" class="block rounded border p-2">
         </label>
-        <label>Edificio
+        <label>Edificio o área externa
             <select name="id_edificio" class="block rounded border p-2">
-                <option value="">Todos los edificios</option>
-                @foreach ($edificios as $edificio)
-                    <option value="{{ $edificio->getKey() }}" @selected((string) request('id_edificio') === (string) $edificio->getKey())>{{ $edificio->nombre }}{{ $edificio->baja_en ? ' (archivado)' : '' }}</option>
-                @endforeach
+                <option value="">Todas las ubicaciones</option>
+                @include('partials.opciones-ubicacion', ['ubicaciones' => $edificios, 'seleccion' => request('id_edificio')])
             </select>
         </label>
         <label>Área o espacio

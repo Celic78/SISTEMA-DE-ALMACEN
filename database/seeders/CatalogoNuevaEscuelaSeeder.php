@@ -8,7 +8,6 @@ use App\Models\Plantel;
 use App\Services\CodigoBienEspacio;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Replaces the active demonstration location catalog with the supplied
@@ -19,106 +18,60 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
     /** @var array<string, int> */
     private array $secuenciasBienes = [];
 
-    /** @var list<string> */
-    private array $nombresEdificios = [
-        'Docencia 1', 'Rectoría', 'Docencia 2', 'Laboratorios y Talleres',
-        'Cafetería', 'Papelería', 'Taller de música',
-    ];
+    private const EDIFICIOS = ['Docencia 1', 'Rectoría', 'Docencia 2', 'Laboratorios y Talleres'];
+
+    private const EXTERNAS = ['Cafetería', 'Papelería', 'Taller de música'];
 
     public function run(CodigoBienEspacio $codigos): void
     {
+        $this->secuenciasBienes = [];
         DB::transaction(function () use ($codigos): void {
-            $plantel = Plantel::firstOrCreate(
-                ['nombre' => Plantel::PRINCIPAL],
-                ['direccion' => 'Por registrar'],
-            );
+            $plantel = Plantel::firstOrCreate(['nombre' => Plantel::PRINCIPAL], ['direccion' => 'Por registrar']);
+
+            // Solo se archivan las ubicaciones de demostración. Se conserva su historial.
+            $plantel->edificios()->whereNull('baja_en')
+                ->whereIn('nombre', ['Edificio 1', 'Edificio 2', 'Edificio 3', 'Edificio 4', 'Edificio 5'])
+                ->update(['baja_en' => now()]);
 
             $edificios = [];
-            foreach ($this->nombresEdificios as $nombre) {
-                $edificios[$nombre] = $plantel->edificios()->firstOrCreate(['nombre' => $nombre]);
-                if ($edificios[$nombre]->baja_en !== null) {
-                    Edificio::whereKey($edificios[$nombre]->getKey())->update(['baja_en' => null]);
-                    $edificios[$nombre]->baja_en = null;
-                }
+            foreach (array_merge(self::EDIFICIOS, self::EXTERNAS) as $nombre) {
+                $edificio = $plantel->edificios()->firstOrCreate(['nombre' => $nombre]);
+                $edificio->es_area_externa = in_array($nombre, self::EXTERNAS, true);
+                $edificio->baja_en = null;
+                $edificio->save();
+                $edificios[$nombre] = $edificio;
             }
-
-            $plantel->edificios()->whereNull('baja_en')
-                ->whereNotIn('nombre', $this->nombresEdificios)
-                ->update(['baja_en' => now(), 'updated_at' => now()]);
-
-            $this->limpiarInstalacionesAnteriores($plantel);
 
             $this->docenciaUno($edificios['Docencia 1'], $codigos);
             $this->rectoria($edificios['Rectoría'], $codigos);
             $this->docenciaDos($edificios['Docencia 2']);
             $this->laboratorios($edificios['Laboratorios y Talleres']);
-            foreach (['Cafetería', 'Papelería', 'Taller de música'] as $nombre) {
+            foreach (self::EXTERNAS as $nombre) {
                 $modulo = $this->espacio($edificios[$nombre], null, $nombre, 'Área', 'Exterior');
-                $this->espacio($edificios[$nombre], $modulo, 'Área de servicio', 'Área', 'Exterior');
+                if ($nombre === 'Cafetería') {
+                    $this->cantidades($modulo, ['Mesas' => 15, 'Sillas' => 60], 'Mobiliario estimado del comedor. 15 mesas y 60 sillas, con cuatro sillas por mesa.');
+                } elseif ($nombre === 'Taller de música') {
+                    $this->cantidades($modulo, ['Mesas' => 6, 'Sillas' => 12], 'Mobiliario estimado del taller. 6 mesas y 12 sillas.');
+                }
             }
         });
     }
 
-    /**
-     * Removes legacy catalog rows only when no report, asset, or user points
-     * to their spaces. Referenced facilities remain archived for traceability.
-     */
-    private function limpiarInstalacionesAnteriores(Plantel $plantel): void
+    /** @param array<string, int|string> $cantidades */
+    private function cantidades(Espacio $espacio, array $cantidades, string $textoAnterior): void
     {
-        $edificiosAnteriores = $plantel->edificios()
-            ->whereNotIn('nombre', $this->nombresEdificios)
-            ->with('espacios')
-            ->get();
+        $actual = $espacio->referencia_bienes;
+        if (blank($actual) || $actual === $textoAnterior || str_starts_with($actual, 'Referencia por salón: 26 mesas, 52 sillas')) {
+            $espacio->referencia_bienes = json_encode(['cantidades' => $cantidades], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            $espacio->save();
+        }
+    }
 
-        foreach ($edificiosAnteriores as $edificio) {
-            $espacios = $edificio->espacios;
-            $idsEspacios = $espacios->modelKeys();
-
-            if ($idsEspacios === []) {
-                $edificio->delete();
-                continue;
-            }
-
-            $tieneReferencias = collect([
-                ['table' => 'solicitudes', 'column' => 'id_espacio'],
-                ['table' => 'bienes_espacio', 'column' => 'id_espacio'],
-                ['table' => 'users', 'column' => 'id_espacio'],
-            ])->contains(fn (array $referencia): bool =>
-                Schema::hasTable($referencia['table'])
-                && DB::table($referencia['table'])->whereIn($referencia['column'], $idsEspacios)->exists()
-            );
-
-            if ($tieneReferencias) {
-                if ($edificio->baja_en === null) {
-                    Edificio::whereKey($edificio->getKey())->update(['baja_en' => now()]);
-                }
-                continue;
-            }
-
-            // The self-referencing parent FK is RESTRICT, so delete leaves first.
-            $pendientes = $espacios;
-            while ($pendientes->isNotEmpty()) {
-                $idsConHijos = $pendientes->pluck('id_espacio_padre')->filter()->all();
-                $hojas = $pendientes->reject(fn (Espacio $espacio): bool =>
-                    in_array($espacio->getKey(), $idsConHijos, false)
-                );
-
-                if ($hojas->isEmpty()) {
-                    // Malformed hierarchy: retain it safely instead of risking data loss.
-                    if ($edificio->baja_en === null) {
-                        Edificio::whereKey($edificio->getKey())->update(['baja_en' => now()]);
-                    }
-                    continue 2;
-                }
-
-                Espacio::whereIn('id_espacio', $hojas->modelKeys())->delete();
-                $idsEliminados = $hojas->modelKeys();
-                $pendientes = $pendientes->reject(fn (Espacio $espacio): bool =>
-                    in_array($espacio->getKey(), $idsEliminados, false)
-                );
-            }
-
-            $edificio->delete();
+    private function referencia(Espacio $espacio, string $texto): void
+    {
+        if (blank($espacio->referencia_bienes)) {
+            $espacio->referencia_bienes = $texto;
+            $espacio->save();
         }
     }
 
@@ -130,17 +83,17 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
 
         $enfermeria = $this->area($edificio, $baja, 'Área de Enfermería y Nutrición');
         $this->cubiculos($edificio, $enfermeria, 8, 'Cubículo');
-        $this->espacio($edificio, $enfermeria, 'Lactario', 'Área', 'Planta baja');
+        $this->espacio($edificio, $enfermeria, 'Lactario', 'Oficina', 'Planta baja');
         $this->area($edificio, $baja, 'Área de Sistemas');
         $this->area($edificio, $baja, 'Auditorio');
         $aulasBaja = $this->area($edificio, $baja, 'Aulas de planta baja');
-        $aulasBajaIndividuales = $this->aulas($edificio, $aulasBaja, 10, 'Planta baja');
-        foreach (array_slice($aulasBajaIndividuales, 0, 8) as $indice => $aula) {
-            $this->bienes($aula, $codigos, 'Televisor', 'Equipo', 1, 'Aula '.$this->numeroDesdeNombre($aula->nombre_espacio));
+        $this->aulas($edificio, $aulasBaja, 10, 'Planta baja');
+        if ($aulasBaja->referencia_bienes === '8 televisores y 2 proyectores. Falta identificar el aula de cada equipo.') {
+            $aulasBaja->referencia_bienes = null;
+            $aulasBaja->save();
         }
-        foreach (array_slice($aulasBajaIndividuales, 8, 2) as $aula) {
-            $this->bienes($aula, $codigos, 'Proyector', 'Equipo', 1, $aula->nombre_espacio);
-        }
+        $this->bienes($aulasBaja, $codigos, 'Televisor', 'Equipo', 8);
+        $this->bienes($aulasBaja, $codigos, 'Proyector', 'Equipo', 2);
         $this->banos($edificio, $baja, 2, $codigos);
         $this->area($edificio, $baja, 'Ventanillas de atención');
 
@@ -152,7 +105,11 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         $this->bienes($pasilloBaja, $codigos, 'Extintor', 'Equipo de seguridad', 3);
         $this->bienes($pasilloBaja, $codigos, 'Cámara normal', 'Equipo de seguridad', 4);
         $this->bienes($pasilloBaja, $codigos, 'Cámara ojo de pescado', 'Equipo de seguridad', 3);
-        $this->bienes($pasilloBaja, $codigos, 'Módulo de separación de basura', 'Accesorio', 4);
+        if ($pasilloBaja->referencia_bienes === 'Lámparas de pasillo: 20 por hilera, número de hileras por confirmar. Módulos de separación de residuos de 4 botes cada uno, sin conteo de módulos.') {
+            $pasilloBaja->referencia_bienes = null;
+            $pasilloBaja->save();
+        }
+        $this->bienes($pasilloBaja, $codigos, 'Lámpara circular', 'Instalación fija', 15);
         $this->bienes($pasilloBaja, $codigos, 'Tablero de avisos', 'Mobiliario', 1);
         $this->bienes($pasilloBaja, $codigos, 'Dispensador de agua', 'Equipo', 1);
         $this->accesos($edificio, $baja);
@@ -163,19 +120,14 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         $this->area($edificio, $alta, 'Área de Psicología');
         $this->area($edificio, $alta, 'Sala de profesores');
         $aulasAlta = $this->area($edificio, $alta, 'Aulas de planta alta');
-        $aulas = $this->aulas($edificio, $aulasAlta, 17, 'Planta alta');
-        foreach ($aulas as $indice => $aula) {
-            $this->bienes($aula, $codigos, 'Mesa para alumno', 'Mobiliario', 26, $aula->nombre_espacio);
-            $this->bienes($aula, $codigos, 'Silla para alumno', 'Mobiliario', 52, $aula->nombre_espacio);
-            $this->bienes($aula, $codigos, 'Mesa de profesor', 'Mobiliario', 1, $aula->nombre_espacio);
-            $this->bienes($aula, $codigos, 'Silla de profesor', 'Mobiliario', 1, $aula->nombre_espacio);
-
-            if ($indice < 10) {
-                $this->bienes($aula, $codigos, 'Proyector', 'Equipo', 1, $aula->nombre_espacio);
-            } elseif ($indice < 16) {
-                $this->bienes($aula, $codigos, 'Televisor', 'Equipo', 1, $aula->nombre_espacio);
-            }
+        $this->actualizarNumeracionAlta($aulasAlta);
+        $this->aulas($edificio, $aulasAlta, 17, 'Planta alta', 11);
+        if ($aulasAlta->referencia_bienes === '10 aulas con proyector, 6 con televisor y 1 sin equipo. Distribución por aula pendiente de identificación.') {
+            $aulasAlta->referencia_bienes = null;
+            $aulasAlta->save();
         }
+        $this->bienes($aulasAlta, $codigos, 'Proyector', 'Equipo', 10);
+        $this->bienes($aulasAlta, $codigos, 'Televisor', 'Equipo', 6);
         $this->banos($edificio, $alta, 2, $codigos);
         $descanso = $this->area($edificio, $alta, 'Sala de descanso');
         $this->bienes($descanso, $codigos, 'Sillón modular', 'Mobiliario', 4);
@@ -188,6 +140,9 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         $this->bienes($pasilloAlta, $codigos, 'Extintor', 'Equipo de seguridad', 3);
         $this->bienes($pasilloAlta, $codigos, 'Cámara normal', 'Equipo de seguridad', 3);
         $this->bienes($pasilloAlta, $codigos, 'Cámara ojo de pescado', 'Equipo de seguridad', 3);
+        $this->bienes($pasilloAlta, $codigos, 'Lámpara de pasillo', 'Instalación fija', 60, '3 hileras de 20 lámparas');
+        $this->bienes($pasilloAlta, $codigos, 'Lámpara adicional', 'Instalación fija', 9);
+        $this->bienes($pasilloAlta, $codigos, 'Lámpara chica', 'Instalación fija', 3);
         $this->ventanas($pasilloAlta, $codigos, ['Grande' => 2, 'Mediana grande' => 2, 'Mediana' => 4, 'Chica' => 4]);
         $this->accesos($edificio, $alta);
     }
@@ -210,7 +165,11 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         $this->cubiculos($edificio, $biblioteca, 3, 'Cubículo interno');
         $this->bienes($biblioteca, $codigos, 'Mesa larga', 'Mobiliario', 10);
         $this->bienes($biblioteca, $codigos, 'Librero o estante', 'Mobiliario', 13);
-        $this->area($edificio, $biblioteca, 'Área de cómputo con mamparas de vidrio');
+        $computo = $this->area($edificio, $biblioteca, 'Área de cómputo con mamparas de vidrio');
+        if ($computo->referencia_bienes === 'Computadoras y mamparas de vidrio. Cantidades por confirmar.') {
+            $computo->referencia_bienes = null;
+            $computo->save();
+        }
         $this->area($edificio, $baja, 'Baños generales');
 
         $descansoUno = $this->area($edificio, $baja, 'Zona de descanso 1');
@@ -252,9 +211,10 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         $labDos = $this->espacio($edificio, $ladoDerecho, 'Laboratorio de cómputo 2 (Centro de Cómputo)', 'Laboratorio', 'Planta alta');
         $this->espacio($edificio, $ladoDerecho, 'Laboratorio de Impresión 3D', 'Laboratorio', 'Planta alta');
         $this->aulas($edificio, $ladoDerecho, 1, 'Planta alta');
-        $labsUbicacionPendiente = $this->area($edificio, $alta, 'Laboratorio de cómputo restante; ubicación por confirmar');
-        $labTres = $this->espacio($edificio, $labsUbicacionPendiente, 'Laboratorio de cómputo 3', 'Laboratorio', 'Planta alta');
+        $labsUbicacionPendiente = $this->espacio($edificio, null, 'Ubicación por confirmar', 'Área', 'Por confirmar');
+        $labTres = $this->espacio($edificio, $labsUbicacionPendiente, 'Laboratorio de cómputo 3', 'Laboratorio', 'Por confirmar');
         foreach ([$labUno, $labDos, $labTres] as $laboratorio) {
+            $this->referenciaMobiliario($laboratorio, '2 o 3');
             $this->bienes($laboratorio, $codigos, 'Proyector', 'Equipo', 1, $laboratorio->nombre_espacio);
             $this->bienes($laboratorio, $codigos, 'Pantalla o lona de proyección', 'Equipo', 1, $laboratorio->nombre_espacio);
         }
@@ -263,12 +223,20 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         $this->espacio($edificio, null, 'Escalera exterior 2', 'Acceso', 'Exterior');
     }
 
+    private function referenciaMobiliario(Espacio $laboratorio, string $extras): void
+    {
+        $this->cantidades($laboratorio, ['Mesas dobles' => 18, 'Sillas de estudiantes' => 36, 'Sillas adicionales' => $extras, 'Escritorio docente' => 1, 'Silla docente' => 1], 'Mobiliario estimado por laboratorio. Para estudiantes se consideran 18 mesas dobles, 36 sillas y '.$extras.' sillas adicionales. Para el docente se considera un escritorio y una silla.');
+    }
+
     private function docenciaDos(Edificio $edificio): void
     {
         $baja = $this->planta($edificio, 'Planta baja');
         $this->area($edificio, $baja, 'Departamento de Servicios Escolares');
         $laboratorios = $this->area($edificio, $baja, 'Laboratorios');
-        $this->espaciosNumerados($edificio, $laboratorios, 'Laboratorio', 'Laboratorio', 2, 'Planta baja');
+        $salas = $this->espaciosNumerados($edificio, $laboratorios, 'Laboratorio', 'Laboratorio', 2, 'Planta baja');
+        foreach ($salas as $sala) {
+            $this->referenciaMobiliario($sala, '3');
+        }
         $this->banos($edificio, $baja, 2, null);
         $this->espacio($edificio, $baja, 'Escaleras', 'Acceso', 'Planta baja');
 
@@ -286,11 +254,19 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         $this->banos($edificio, $planta, 2, null);
         $this->aulas($edificio, $planta, 1, 'Planta baja');
         $laboratorios = $this->area($edificio, $planta, 'Laboratorios');
-        $this->espaciosNumerados($edificio, $laboratorios, 'Laboratorio', 'Laboratorio', 2, 'Planta baja');
+        $salas = $this->espaciosNumerados($edificio, $laboratorios, 'Laboratorio', 'Laboratorio', 2, 'Planta baja');
         foreach (['Laboratorio de Robótica', 'Laboratorio de Electrónica', 'Laboratorio de Manufactura Avanzada'] as $nombre) {
-            $this->espacio($edificio, $planta, $nombre, 'Laboratorio', 'Planta baja');
+            $salas[] = $this->espacio($edificio, $planta, $nombre, 'Laboratorio', 'Planta baja');
         }
-        $this->espacio($edificio, $planta, 'Explanada con bancas metálicas', 'Zona', 'Planta baja');
+        foreach ($salas as $sala) {
+            $this->cantidades($sala, ['Mesas dobles' => 20, 'Sillas' => 40, 'Sillas adicionales' => 'Por confirmar'], 'Referencia del edificio por confirmar en esta sala. Para 40 alumnos se estiman 20 mesas dobles y 40 sillas. Falta contar las sillas adicionales.');
+        }
+        $explanada = $this->espacio($edificio, $planta, 'Explanada con bancas metálicas', 'Zona', 'Exterior');
+        if ($explanada->referencia_bienes === 'Bancas metálicas y luminarias. Cantidades por confirmar.') {
+            $explanada->referencia_bienes = null;
+            $explanada->save();
+        }
+        $this->referencia($explanada, 'Bancas metálicas. Cantidad por confirmar.');
     }
 
     private function planta(Edificio $edificio, string $nombre): Espacio
@@ -318,17 +294,48 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
         return $espacio;
     }
 
-    /** @return list<Espacio> */
-    private function aulas(Edificio $edificio, Espacio $padre, int $cantidad, string $piso): array
+    private function actualizarNumeracionAlta(Espacio $grupo): void
     {
-        return $this->espaciosNumerados($edificio, $padre, 'Aula', 'Aula', $cantidad, $piso);
+        $aulas = $grupo->hijos()->where('tipo_espacio', 'Aula')->where('piso', 'Planta alta')
+            ->lockForUpdate()->get()->keyBy('nombre_espacio');
+        if ($aulas->isEmpty()) {
+            return;
+        }
+
+        $anteriores = array_map(fn (int $numero): string => 'Aula '.$numero, range(1, 17));
+        if (! $aulas->hasAny(array_slice($anteriores, 0, 10))) {
+            return;
+        }
+        if ($aulas->count() !== 17 || ! $aulas->has($anteriores)) {
+            throw new \RuntimeException('Revisa la numeración de la planta alta de Docencia 1 antes de actualizar las aulas.');
+        }
+
+        foreach (range(17, 1) as $numero) {
+            $aulas->get('Aula '.$numero)->update(['nombre_espacio' => 'Aula '.($numero + 10)]);
+        }
     }
 
     /** @return list<Espacio> */
-    private function espaciosNumerados(Edificio $edificio, Espacio $padre, string $nombre, string $tipo, int $cantidad, string $piso): array
+    private function aulas(Edificio $edificio, Espacio $padre, int $cantidad, string $piso, int $inicio = 1): array
+    {
+        $aulas = $this->espaciosNumerados($edificio, $padre, 'Aula', 'Aula', $cantidad, $piso, $inicio);
+        foreach ($aulas as $aula) {
+            $this->cantidades($aula, [
+                'Mesas dobles' => 18,
+                'Sillas de estudiantes' => 36,
+                'Escritorio docente' => 1,
+                'Silla docente' => 1,
+            ], 'Mobiliario estimado para unos 35 estudiantes. 18 mesas dobles y 36 sillas para estudiantes. Un escritorio y una silla para el docente.');
+        }
+
+        return $aulas;
+    }
+
+    /** @return list<Espacio> */
+    private function espaciosNumerados(Edificio $edificio, Espacio $padre, string $nombre, string $tipo, int $cantidad, string $piso, int $inicio = 1): array
     {
         $espacios = [];
-        for ($indice = 1; $indice <= $cantidad; $indice++) {
+        for ($indice = $inicio; $indice < $inicio + $cantidad; $indice++) {
             $espacios[] = $this->espacio($edificio, $padre, $nombre.' '.$indice, $tipo, $piso);
         }
 
@@ -390,19 +397,27 @@ class CatalogoNuevaEscuelaSeeder extends Seeder
                 'nombre' => $nombreVisible,
                 'tipo' => $tipo,
                 'ubicacion_interna' => $ubicacion ?? 'Área general; ubicación interna por precisar',
-                'estado' => 'bueno',
+                'estado' => 'por_verificar',
                 'created_at' => $ahora,
                 'updated_at' => $ahora,
             ];
         }
 
-        foreach (array_chunk($filas, 400) as $lote) {
-            DB::table('bienes_espacio')->insertOrIgnore($lote);
+        // No sobrescribir el estado, las series o las notas capturadas por el personal.
+        $existentes = DB::table('bienes_espacio')
+            ->whereIn('codigo_inventario', array_column($filas, 'codigo_inventario'))
+            ->get()->keyBy('codigo_inventario');
+        $pendientes = [];
+        foreach ($filas as $fila) {
+            $actual = $existentes->get($fila['codigo_inventario']);
+            if ($actual === null) {
+                $pendientes[] = $fila;
+            } elseif ((int) $actual->id_espacio !== (int) $fila['id_espacio'] || $actual->nombre !== $fila['nombre']) {
+                throw new \RuntimeException('Revisar código de inventario ya ocupado: '.$fila['codigo_inventario']);
+            }
         }
-    }
-
-    private function numeroDesdeNombre(string $nombre): string
-    {
-        return (string) preg_replace('/\D+/', '', $nombre);
+        foreach (array_chunk($pendientes, 50) as $lote) {
+            DB::table('bienes_espacio')->insert($lote);
+        }
     }
 }

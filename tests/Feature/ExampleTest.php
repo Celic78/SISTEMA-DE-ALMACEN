@@ -7,8 +7,10 @@ use App\Models\CategoriaSolicitud;
 use App\Models\Edificio;
 use App\Models\Espacio;
 use App\Models\Material;
+use App\Models\MatrizPrioridad;
 use App\Models\MovimientoMaterial;
 use App\Models\OrdenTrabajo;
+use App\Models\Plantel;
 use App\Models\Rol;
 use App\Models\SeccionAlmacen;
 use App\Models\Solicitud;
@@ -187,7 +189,6 @@ class ExampleTest extends TestCase
             ->assertViewHas('movimientos', fn ($movimientos): bool => $movimientos->total() === 0);
     }
 
-
     public function test_warehouse_categories_offer_inventory_actions_and_private_profile(): void
     {
         $this->seed(InventarioDemoSeeder::class);
@@ -223,8 +224,7 @@ class ExampleTest extends TestCase
         $this->assertModelExists($conStock);
         $this->get(route('almacen.index', ['categoria' => 'insumos', 'stock' => 'disponible']))
             ->assertOk()->assertSee('Categorías de inventario')->assertSee('Por encima del mínimo')
-            ->assertViewHas('materiales', fn ($materiales): bool => $materiales->every(fn (Material $material): bool =>
-                $material->seccion->nombre_seccion === 'Insumos'
+            ->assertViewHas('materiales', fn ($materiales): bool => $materiales->every(fn (Material $material): bool => $material->seccion->nombre_seccion === 'Insumos'
                 && $material->existencia->cantidad_disponible > $material->existencia->stock_minimo));
         $this->get(route('almacen.requisiciones'))->assertOk();
         $this->get(route('perfil.show'))->assertOk()->assertSee($almacenista->email)->assertSee('Almacén');
@@ -500,9 +500,7 @@ class ExampleTest extends TestCase
 
     public function test_coordination_manages_an_individual_inventory_item_in_its_space(): void
     {
-        $this->seed();
-        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
-        $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
+        [$coordinadora, $profesora] = $this->prepararInventarioEscolar();
         $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
         $espacio = $edificio->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
         $otroEspacio = $edificio->espacios()->where('nombre_espacio', 'Aula 2')->firstOrFail();
@@ -519,7 +517,7 @@ class ExampleTest extends TestCase
             'observaciones' => 'Cubierta de madera.',
         ];
 
-        $this->actingAs($alumna)->get($lista)->assertForbidden();
+        $this->actingAs($profesora)->get($lista)->assertForbidden();
         $this->post($alta, $datos)->assertForbidden();
         $this->actingAs($coordinadora)->post($alta, $datos)->assertRedirect($lista)->assertSessionHasNoErrors();
         $bien = $espacio->bienes()->sole();
@@ -537,7 +535,7 @@ class ExampleTest extends TestCase
         $this->assertSame(1, substr_count($tabla->getContent(), '<table'));
         $this->get(route('coordinacion.bienes.edit', [$otroEspacio, $bien]))->assertNotFound();
         $eliminar = route('coordinacion.bienes.destroy', [$espacio, $bien]);
-        $this->actingAs($alumna)->delete($eliminar)->assertForbidden();
+        $this->actingAs($profesora)->delete($eliminar)->assertForbidden();
         $this->actingAs($coordinadora)
             ->delete(route('coordinacion.bienes.destroy', [$otroEspacio, $bien]))->assertNotFound();
         $this->get($lista)->assertOk()->assertSee('Eliminar artículo');
@@ -571,9 +569,7 @@ class ExampleTest extends TestCase
 
     public function test_coordinator_can_move_an_asset_without_changing_previous_reports(): void
     {
-        $this->seed();
-        $coordinadora = User::where('email_tipo', 'coordinador')->firstOrFail();
-        $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
+        [$coordinadora, $profesora] = $this->prepararInventarioEscolar();
         $origen = Edificio::where('nombre', 'Edificio 1')->firstOrFail()
             ->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
         $edificioDestino = Edificio::where('nombre', 'Edificio 2')->firstOrFail();
@@ -588,7 +584,7 @@ class ExampleTest extends TestCase
         $bien = $origen->bienes()->create($datos + ['codigo_inventario' => 'E01-A01-SIL-01', 'numero_serie' => 'E01-A01-SIL-01']);
         $destino->bienes()->create($datos + ['codigo_inventario' => 'E02-A03-SIL-01', 'numero_serie' => 'E02-A03-SIL-01']);
         $reporte = Solicitud::create([
-            'id_usuario' => $alumna->getKey(),
+            'id_usuario' => $profesora->getKey(),
             'id_espacio' => $origen->getKey(),
             'id_bien_espacio' => $bien->getKey(),
             'bien_reportado' => 'Silla de trabajo · E01-A01-SIL-01',
@@ -600,8 +596,13 @@ class ExampleTest extends TestCase
         $editar = route('coordinacion.bienes.edit', [$origen, $bien]);
         $actualizar = route('coordinacion.bienes.update', [$origen, $bien]);
         $traslado = $datos + ['id_espacio_destino' => $destino->getKey()];
-        $this->actingAs($alumna)->patch($actualizar, $traslado)->assertForbidden();
-        $this->actingAs($coordinadora)->get($editar)->assertOk()->assertSee('Edificio 2 · Aula 3')->assertSee('Buscar edificio o espacio');
+        $this->actingAs($profesora)->patch($actualizar, $traslado)->assertForbidden();
+        $this->actingAs($coordinadora)->get($editar)->assertOk()->assertSeeInOrder([
+            '<optgroup label="Edificio 2">',
+            '<option value="'.$destino->getKey().'"',
+            'Aula 3',
+            '</optgroup>',
+        ], false)->assertSee('Buscar edificio o espacio');
         $this->get(route('coordinacion.bienes.index', ['espacio' => $origen, 'buscar' => 'trabajo sila']))
             ->assertOk()->assertSee('Silla de trabajo');
         $edificioDestino->forceFill(['baja_en' => now()])->save();
@@ -622,7 +623,6 @@ class ExampleTest extends TestCase
         ])->assertRedirect(route('coordinacion.bienes.index', $otraAula));
         $this->assertSame('E02-A04-SIL-01', $bien->refresh()->numero_serie);
     }
-
 
     public function test_a_technician_can_submit_and_view_a_personal_report(): void
     {
@@ -688,9 +688,8 @@ class ExampleTest extends TestCase
     public function test_report_uses_the_selected_inventory_unit_or_an_unlisted_item(): void
     {
         $this->travelTo(now('America/Mexico_City')->setTime(13, 0));
-        $this->seed();
+        [, $profesora] = $this->prepararInventarioEscolar();
         Storage::fake('local');
-        $alumna = User::where('email_tipo', 'alumno')->firstOrFail();
         $edificio = Edificio::where('nombre', 'Edificio 1')->firstOrFail();
         $aula = $edificio->espacios()->where('nombre_espacio', 'Aula 1')->firstOrFail();
         $otraAula = $edificio->espacios()->where('nombre_espacio', 'Aula 2')->firstOrFail();
@@ -705,7 +704,7 @@ class ExampleTest extends TestCase
             'descripcion_falla' => 'El pupitre tiene la cubierta floja.',
         ];
 
-        $this->actingAs($alumna)->getJson(route('reportes.bienes', $aula))
+        $this->actingAs($profesora)->getJson(route('reportes.bienes', $aula))
             ->assertOk()->assertJsonCount(1)->assertJsonPath('0.codigo_inventario', 'PUP-01');
         $this->post(route('reportes.store'), $datos + [
             'bien' => 'Pupitre',
@@ -779,7 +778,6 @@ class ExampleTest extends TestCase
             'evidencia' => UploadedFile::fake()->create('evidencia.jpg', 10, 'image/jpeg'),
         ])->assertSessionHasErrors('id_espacio');
     }
-
 
     public function test_clara_is_the_only_account_allowed_to_coordinate(): void
     {
@@ -1384,7 +1382,6 @@ class ExampleTest extends TestCase
             ->assertOk()->assertSee('Material no recogido')->assertSee('Ver reporte de salida');
     }
 
-
     public function test_recurring_maintenance_creates_one_order_per_occurrence(): void
     {
         $this->seed();
@@ -1488,5 +1485,34 @@ class ExampleTest extends TestCase
             'password' => 'NuevaClave!2026',
             'password_confirmation' => 'NuevaClave!2026',
         ];
+    }
+
+    /** @return array{User, User} */
+    private function prepararInventarioEscolar(): array
+    {
+        config(['auth.correo_coordinadora' => 'coordinacion@example.test']);
+        $usuarios = [];
+        foreach (['coordinador' => 'coordinacion@example.test', 'profesor' => 'docente@example.test'] as $tipo => $correo) {
+            $usuario = User::factory()->create([
+                'email' => $correo,
+                'email_tipo' => $tipo,
+                'estado_registro' => 'aprobado',
+                'debe_cambiar_password' => false,
+            ]);
+            $usuario->roles()->attach(Rol::firstOrCreate(['nombre_rol' => ucfirst($tipo)]));
+            $usuarios[] = $usuario;
+        }
+
+        CategoriaSolicitud::firstOrCreate(['nombre_categoria' => CategoriaSolicitud::INMUEBLE]);
+        MatrizPrioridad::firstOrCreate(['nivel' => 'Media'], ['tiempo_respuesta_hrs' => 24]);
+        $plantel = Plantel::firstOrCreate(['nombre' => Plantel::PRINCIPAL], ['direccion' => 'Prueba']);
+        foreach ([1 => [1, 2], 2 => [3, 4]] as $numero => $aulas) {
+            $edificio = $plantel->edificios()->create(['nombre' => 'Edificio '.$numero]);
+            foreach ($aulas as $aula) {
+                $edificio->espacios()->create(['nombre_espacio' => 'Aula '.$aula, 'tipo_espacio' => 'Aula', 'piso' => 'Planta baja']);
+            }
+        }
+
+        return $usuarios;
     }
 }

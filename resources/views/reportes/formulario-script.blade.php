@@ -48,40 +48,74 @@
     const spaceLabel = form.querySelector('[data-report-space-label]');
     const catalog = form.querySelector('[data-report-space-catalog]');
     const spaces = Array.from(catalog.content.querySelectorAll('option'));
-    const kinds = new Map([['Aula', 'Aulas'], ['Laboratorio', 'Laboratorios'], ['Otro', 'Otros espacios']]);
+    const kinds = new Map([['Aula', 'Aulas'], ['Laboratorio', 'Laboratorios'], ['Oficina', 'Oficinas y departamentos'],
+        ['Área', 'Áreas comunes'], ['Baño', 'Sanitarios'], ['Acceso', 'Accesos y escaleras'], ['Otro', 'Otros espacios']]);
 
     function group(option) {
+        if (option.dataset.kind === 'Zona') return 'Área';
+        if (option.dataset.kind.startsWith('Cubículo')) return 'Oficina';
         return kinds.has(option.dataset.kind) ? option.dataset.kind : 'Otro';
     }
 
+    const floor = form.querySelector('[data-report-floor]');
+    const floorWrapper = form.querySelector('[data-report-floor-wrapper]');
+    const floorOrder = ['Planta baja', 'Planta alta', 'Exterior', 'Por confirmar'];
+    const inBuilding = option => option.dataset.building === building.value;
+    const onFloor = option => inBuilding(option) && option.dataset.floor === floor.value;
+
     function showSpaces(selected = '') {
-        const matching = spaces.filter(option =>
-            option.dataset.building === building.value && group(option) === kind.value
-        );
-        spaceLabel.textContent = kind.value === 'Otro' ? 'Espacio' : kind.value || 'Espacio';
-        const placeholder = matching.length ? 'Selecciona un espacio'
-            : building.value ? 'Este edificio aún no tiene espacios' : 'Primero selecciona un edificio';
+        const matching = spaces.filter(option => onFloor(option) && group(option) === kind.value);
+        spaceLabel.textContent = ['Aula', 'Laboratorio'].includes(kind.value) ? kind.value : 'Espacio';
+        const placeholder = !building.value ? 'Primero selecciona una ubicación'
+            : !floor.options.length ? 'Esta ubicación aún no tiene espacios'
+            : !floor.value ? 'Primero selecciona una planta'
+            : !kind.value ? 'Primero selecciona el tipo de espacio'
+            : kind.value === 'Aula' ? 'Selecciona un aula' : 'Selecciona un espacio';
         space.replaceChildren(new Option(placeholder, ''));
-        matching.forEach(option => space.add(new Option(option.dataset.spaceName, option.value)));
+        const prefix = floor.value + ' · ';
+        for (const option of matching) {
+            const name = option.dataset.spaceName;
+            space.add(new Option(name.startsWith(prefix) ? name.slice(prefix.length) : name, option.value));
+        }
         space.value = matching.some(option => option.value === selected) ? selected : '';
         space.dispatchEvent(new Event('change'));
     }
 
     function showKinds(selected = '') {
-        const available = new Set(spaces.filter(option => option.dataset.building === building.value).map(group));
+        const options = spaces.filter(onFloor);
+        const available = new Set(options.map(group));
         kind.replaceChildren();
+        kindWrapper.hidden = available.size < 2;
+        kind.required = !kindWrapper.hidden;
+        if (kind.required) kind.add(new Option('Selecciona el tipo de espacio', ''));
         for (const [value, label] of kinds) {
             if (available.has(value)) kind.add(new Option(label, value));
         }
-        const current = spaces.find(option => option.value === selected && option.dataset.building === building.value);
+        const current = options.find(option => option.value === selected);
         if (current) kind.value = group(current);
-        kindWrapper.hidden = kind.options.length < 2;
         showSpaces(selected);
     }
 
-    building.addEventListener('change', () => showKinds());
+    function showFloors(selected = '') {
+        const options = spaces.filter(inBuilding);
+        const floors = [...new Set(options.map(option => option.dataset.floor))];
+        const rank = name => floorOrder.includes(name) ? floorOrder.indexOf(name) : floorOrder.length;
+        floors.sort((a, b) => rank(a) - rank(b));
+        floor.replaceChildren();
+        floorWrapper.hidden = floors.length < 2;
+        floor.disabled = floorWrapper.hidden;
+        floor.required = !floorWrapper.hidden;
+        if (floor.required) floor.add(new Option('Selecciona una planta', ''));
+        for (const name of floors) floor.add(new Option(name, name));
+        const current = options.find(option => option.value === selected);
+        if (current) floor.value = current.dataset.floor;
+        showKinds(selected);
+    }
+
+    building.addEventListener('change', () => showFloors());
+    floor.addEventListener('change', () => showKinds());
     kind.addEventListener('change', () => showSpaces());
-    showKinds(space.dataset.selected);
+    showFloors(space.dataset.selected);
 
     const assets = form.querySelector('[data-report-assets]');
     const assetName = assets.querySelector('[data-report-asset-name]');
@@ -94,20 +128,34 @@
     let inventory = [];
     let loadId = 0;
 
+    const typesByCategory = @json($tiposPorCategoria);
+    const detail = assets.querySelector('[data-unit-detail]');
+    function showUnitDetail() {
+        const item = inventory.find(item => String(item.id) === unit.value);
+        detail.textContent = item ? [item.codigo_inventario, item.ubicacion_interna].filter(Boolean).join(' · ') : '';
+        detail.hidden = !item;
+    }
+
+    unit.addEventListener('change', showUnitDetail);
+
     function showAssetUnits(selected = '') {
         const isOther = assetName.value === otherValue;
-        other.hidden = !isOther;
+        const isType = assetName.value.startsWith('__tipo__:');
+        other.hidden = !isOther && !isType;
+        other.querySelector('[data-manual-name]').hidden = !isOther;
         otherFields.forEach(input => { input.disabled = !isOther; });
         otherFields[0].required = isOther;
+        otherFields[1].disabled = other.hidden;
 
         const matches = inventory.filter(item => item.nombre === assetName.value);
         unitWrapper.hidden = matches.length === 0;
         unit.disabled = matches.length === 0;
         unit.required = matches.length > 0;
         unit.replaceChildren(new Option('Selecciona el número o código', ''));
-        matches.forEach(item => unit.add(new Option(`${item.codigo_inventario} · ${item.ubicacion_interna}`, item.id)));
-        if (matches.length === 1) unit.value = unit.options[1].value;
+        matches.forEach(item => unit.add(new Option(item.codigo_inventario, item.id)));
+        if (matches.length === 1 && String(matches[0].id_espacio) === space.value) unit.value = unit.options[1].value;
         if (matches.some(item => String(item.id) === selected)) unit.value = selected;
+        showUnitDetail();
     }
 
     async function loadAssets(selectedName = '', selectedUnit = '') {
@@ -133,13 +181,34 @@
         }
 
         assetName.replaceChildren(new Option('Selecciona el bien afectado', ''));
-        for (const name of new Set(inventory.map(item => item.nombre))) assetName.add(new Option(name, name));
-        assetName.add(new Option('Otro bien o elemento no inventariado', otherValue));
+        const esModuloConMesas = ['Cafetería', 'Taller de música'].includes(space.selectedOptions[0]?.textContent);
+        if (['Aula', 'Laboratorio'].includes(kind.value) || esModuloConMesas) {
+            for (const [category, types] of Object.entries(typesByCategory)) {
+                const common = document.createElement('optgroup');
+                common.label = category;
+                for (const type of types.filter(type => !esModuloConMesas || ['Mesa', 'Silla'].includes(type))) common.append(new Option(type, '__tipo__:' + type));
+                assetName.append(common);
+            }
+        }
+        if (inventory.length) {
+            const registered = document.createElement('optgroup');
+            registered.label = 'Bienes con código de inventario';
+            for (const name of new Set(inventory.map(item => item.nombre))) registered.append(new Option(name, name));
+            assetName.append(registered);
+        }
+        if (inventory.some(item => String(item.id_espacio) !== space.value)) {
+            status.textContent = 'Hay muebles registrados por planta. Elige un código solo si coincide con la etiqueta del mueble. Si lo desconoces, elige el tipo de bien.';
+            status.hidden = false;
+        }
+        assetName.add(new Option('Otro mueble o elemento no inventariado', otherValue));
         if (Array.from(assetName.options).some(option => option.value === selectedName)) assetName.value = selectedName;
         showAssetUnits(selectedUnit);
     }
 
-    space.addEventListener('change', () => loadAssets());
+    space.addEventListener('change', () => {
+        otherFields.forEach(input => { input.value = ''; });
+        loadAssets();
+    });
     assetName.addEventListener('change', () => showAssetUnits());
     loadAssets(assetName.dataset.selected, unit.dataset.selected);
 

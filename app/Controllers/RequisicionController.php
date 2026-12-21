@@ -280,15 +280,19 @@ class RequisicionController extends Controller
     {
         abort_if($request->user()->email_tipo === 'coordinador', 403);
 
-        $datos = $request->validate(['recoleccion' => ['required', 'in:recogido,no_recogido']]);
+        $datos = $request->validate(['recoleccion' => ['required', 'in:recogido,no_recogido,cancelar'], 'motivo' => ['required_if:recoleccion,cancelar', 'nullable', 'string', 'max:500']]);
         $recogido = $datos['recoleccion'] === 'recogido';
+        $cancelar = $datos['recoleccion'] === 'cancelar';
 
-        DB::transaction(function () use ($registro, $request, $almacen, $recogido): void {
+        DB::transaction(function () use ($registro, $request, $almacen, $recogido, $cancelar, $datos): void {
             $actual = BitacoraSistema::whereKey($registro->getKey())->lockForUpdate()->firstOrFail();
             $detalle = json_decode($actual->descripcion, true, flags: JSON_THROW_ON_ERROR);
             abort_unless($actual->accion === 'REQUISICION_MATERIALES_ALMACEN' && ($detalle['estado_requisicion'] ?? null) === 'aprobada', 409);
             $orden = OrdenTrabajo::whereKey($detalle['id_orden'])->lockForUpdate()->firstOrFail();
 
+            if (! $recogido && ! $cancelar && ! BitacoraSistema::vencioRecoleccion($detalle['fecha_estimada_recoleccion'] ?? null)) {
+                throw ValidationException::withMessages(['recoleccion' => 'La cita aún no ha vencido o no tiene fecha. Para cancelar el despacho, indica el motivo.']);
+            }
             if ($recogido) {
                 $detalle['estado_requisicion'] = 'entregada';
                 $detalle['entrega'] = 'Material recogido';
@@ -299,19 +303,24 @@ class RequisicionController extends Controller
                     if (blank($insumo['id_material'] ?? null)) {
                         continue;
                     }
-                    $movimiento = $almacen->registrarEntradaStock((int) $insumo['id_material'], (float) $insumo['cantidad'], $request->user(), 'Reintegro por material no recogido');
+                    $movimiento = $almacen->registrarEntradaStock((int) $insumo['id_material'], (float) $insumo['cantidad'], $request->user(), $cancelar ? 'Reintegro por cancelación del despacho' : 'Reintegro por material no recogido');
+                    $detalle['id_movimientos_reintegro'][] = $movimiento->getKey();
                     $movimiento->update(['id_orden' => $orden->getKey()]);
                 }
-                $detalle['estado_requisicion'] = 'no_recogida';
+                $detalle['estado_requisicion'] = $cancelar ? 'cancelada' : 'no_recogida';
+                if ($cancelar) {
+                    $detalle['motivo_cancelacion'] = trim($datos['motivo']);
+                }
             }
 
+            $detalle['id_almacenista_recoleccion'] = $request->user()->getKey();
             $detalle['fecha_resultado_recoleccion'] = now()->toDateTimeString();
             $actual->update(['descripcion' => json_encode($detalle, JSON_THROW_ON_ERROR)]);
         }, 3);
 
         $detalle = json_decode((string) $registro->fresh()->descripcion, true, flags: JSON_THROW_ON_ERROR);
         $orden = OrdenTrabajo::with(['tecnico', 'solicitud.usuario'])->find($detalle['id_orden'] ?? 0);
-        $estado = $recogido ? 'recogido' : 'no recogido';
+        $estado = $recogido ? 'recogido' : ($cancelar ? 'reintegrado por cancelación' : 'no recogido');
         $destinatarios = $notificaciones->coordinacion()->concat(collect([$orden?->tecnico, $orden?->solicitud?->usuario]));
         $notificaciones->enviar(
             $destinatarios,
@@ -324,6 +333,6 @@ class RequisicionController extends Controller
             $request->user()
         );
 
-        return back()->with('status', $recogido ? 'Material marcado como recogido.' : 'Material no recogido. Las existencias se reintegraron.');
+        return back()->with('status', $recogido ? 'Material marcado como recogido.' : ($cancelar ? 'Despacho cancelado. Las existencias se reintegraron.' : 'Material no recogido. Las existencias se reintegraron.'));
     }
 }

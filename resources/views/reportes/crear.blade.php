@@ -11,26 +11,27 @@
             @csrf
             <div data-step>
                 <h2>1. Ubicación</h2>
-                <label>Edificio
+                <label>Edificio o área externa
                     <select name="id_edificio" data-report-building required>
-                        <option value="">Selecciona un edificio</option>
-                        @foreach ($edificios as $edificio)
-                            <option value="{{ $edificio->getKey() }}" @selected((string) old('id_edificio') === (string) $edificio->getKey())>{{ $edificio->nombre }}</option>
-                        @endforeach
+                        <option value="">Selecciona un edificio o área externa</option>
+                        @include('partials.opciones-ubicacion', ['ubicaciones' => $edificios, 'seleccion' => old('id_edificio')])
                     </select>
+                </label>
+                <label data-report-floor-wrapper hidden>Planta
+                    <select data-report-floor disabled></select>
                 </label>
                 <label data-report-space-kind-wrapper hidden>Tipo de espacio
                     <select data-report-space-kind></select>
                 </label>
                 <label><span data-report-space-label>Espacio</span>
                     <select name="id_espacio" data-report-space data-selected="{{ is_scalar(old('id_espacio')) ? old('id_espacio') : '' }}" required>
-                        <option value="">Primero selecciona un edificio</option>
+                        <option value="">Primero selecciona una ubicación</option>
                     </select>
                 </label>
                 <template data-report-space-catalog>
                     <select>
                         @foreach ($espaciosCatalogo as $espacio)
-                            <option value="{{ $espacio->getKey() }}" data-building="{{ $espacio->id_edificio }}" data-kind="{{ $espacio->tipo_espacio }}" data-space-name="{{ $espacio->ruta_catalogo }}">{{ $espacio->ruta_completa }}</option>
+                            <option value="{{ $espacio->getKey() }}" data-building="{{ $espacio->id_edificio }}" data-floor="{{ $espacio->piso ?: 'Sin planta indicada' }}" data-kind="{{ $espacio->tipo_espacio }}" data-space-name="{{ $espacio->ruta_catalogo }}">{{ $espacio->ruta_completa }}</option>
                         @endforeach
                     </select>
                 </template>
@@ -43,8 +44,9 @@
                     <label data-report-asset-unit-wrapper hidden>Número o código del bien
                         <select name="id_bien_espacio" data-report-asset-unit data-selected="{{ is_scalar(old('id_bien_espacio')) ? old('id_bien_espacio') : '' }}" disabled></select>
                     </label>
+                    <p data-unit-detail role="status" hidden></p>
                     <div data-report-asset-other hidden>
-                        <label>Nombre del bien o elemento
+                        <label data-manual-name>Nombre del bien o elemento
                             <input name="nombre_bien" value="{{ old('nombre_bien') }}" maxlength="120" disabled>
                         </label>
                         <label>Número, si está marcado (opcional)

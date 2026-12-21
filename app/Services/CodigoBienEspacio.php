@@ -37,6 +37,11 @@ class CodigoBienEspacio
             ? sprintf('%s%02d', $tipo, (int) $numero[1])
             : sprintf('X%02d', $espacio->getKey());
 
+        // Las aulas y los baños pueden repetir su número en cada planta.
+        if ($espacio->id_espacio_padre !== null) {
+            $lugar = 'X'.sprintf('%02d', $espacio->getKey());
+        }
+
         return $edificio.'-'.$lugar;
     }
 

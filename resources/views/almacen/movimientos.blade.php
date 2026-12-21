@@ -50,7 +50,7 @@
             @endif
         </form>
         @if ($periodo !== 'todos' && ! $fechaDesde && ! $fechaHasta)
-            <p class="mt-2">{{ $inicio->format('d/m/Y') }} al {{ $fin->format('d/m/Y') }} · {{ $movimientos->total() }} movimientos</p>
+            <p class="mt-2">{{ $inicio->format('d/m/Y') }} al {{ $fin->format('d/m/Y') }} · {{ $movimientos->total() }} {{ $movimientos->total() === 1 ? 'movimiento' : 'movimientos' }}</p>
         @endif
         @if ($periodo === 'mes')
             <details class="mt-2">

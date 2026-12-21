@@ -131,6 +131,18 @@ class TecnicoService
         $momentoFin = $fechaFin instanceof Carbon ? $fechaFin : Carbon::parse($fechaFin);
 
         return DB::transaction(function () use ($orden, $tecnico, $momentoFin, $evidencias, $resumenEjecutivo): OrdenTrabajo {
+            $orden = OrdenTrabajo::whereKey($orden->getKey())->lockForUpdate()->firstOrFail();
+            $this->validarTecnicoAsignado($orden, $tecnico);
+            $estados = BitacoraSistema::where('accion', 'REQUISICION_MATERIALES_ALMACEN')
+                ->whereIn('descripcion->id_orden', [$orden->getKey(), (string) $orden->getKey()])
+                ->pluck('descripcion')
+                ->map(fn (string $json): string => json_decode($json, true, flags: JSON_THROW_ON_ERROR)['estado_requisicion'] ?? 'pendiente');
+            if ($estados->intersect(['pendiente', 'pendiente_despacho', 'aprobada'])->isNotEmpty()) {
+                throw new BusinessRuleException('Almacén debe resolver las requisiciones pendientes antes del cierre.');
+            }
+            if ($estados->intersect(['no_recogida', 'cancelada'])->isNotEmpty() && mb_strlen(trim((string) $resumenEjecutivo)) < 10) {
+                throw new BusinessRuleException('Explica en los comentarios cómo resolviste la falla sin el material cancelado o no recogido (mínimo 10 caracteres).');
+            }
             $estadoAnterior = $orden->estado;
 
             $orden->update([

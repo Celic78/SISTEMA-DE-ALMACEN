@@ -11,7 +11,7 @@
             <form class="flex flex-wrap items-end gap-3" method="POST" action="{{ route('coordinacion.ubicaciones.edificios') }}">
                 @csrf
                 <label class="grid gap-1">Nombre del edificio
-                    <input class="rounded border p-2" name="nombre" value="{{ old('nombre') }}" maxlength="100" placeholder="Ej. Edificio 6" required>
+                    <input class="rounded border p-2" name="nombre" value="{{ old('nombre') }}" maxlength="100" placeholder="Ej. Docencia 1" required>
                 </label>
                 <button class="button button-primary">Agregar edificio</button>
             </form>
@@ -21,12 +21,10 @@
                 <h2 class="mb-3 font-bold">Agregar nivel, área o espacio</h2>
                 <form class="flex flex-wrap items-end gap-3" method="POST" action="{{ route('coordinacion.ubicaciones.espacios') }}">
                     @csrf
-                    <label class="grid gap-1">Edificio
+                    <label class="grid gap-1">Edificio o área externa
                         <select class="rounded border p-2" name="id_edificio" required>
-                            <option value="">Selecciona un edificio</option>
-                            @foreach ($edificiosActivos as $edificio)
-                                <option value="{{ $edificio->getKey() }}" @selected((string) old('id_edificio') === (string) $edificio->getKey())>{{ $edificio->nombre }}</option>
-                            @endforeach
+                            <option value="">Selecciona un edificio o área externa</option>
+                            @include('partials.opciones-ubicacion', ['ubicaciones' => $edificiosActivos, 'seleccion' => old('id_edificio')])
                         </select>
                     </label>
                     <label class="grid gap-1">Tipo de espacio
@@ -57,12 +55,16 @@
                 </form>
             </section>
         @endif
-        @foreach ($edificios as $edificio)
+        @foreach ($edificios->sortBy('es_area_externa') as $edificio)
+            @if ($loop->first || $edificio->es_area_externa !== $externaAnterior)
+                <h2 class="font-bold">{{ $edificio->es_area_externa ? 'Áreas externas' : 'Edificios' }}</h2>
+            @endif
+            @php($externaAnterior = $edificio->es_area_externa)
             <details class="rounded-xl border border-slate-200 bg-white p-4" data-edificio-espacios>
-                <summary class="cursor-pointer font-bold">{{ $edificio->nombre }} · {{ $edificio->espacios_count }} espacios @if ($edificio->baja_en) · Dado de baja @endif</summary>
+                <summary class="cursor-pointer font-bold">{{ $edificio->nombre }} · {{ $edificio->espacios_count }} {{ $edificio->espacios_count === 1 ? 'espacio' : 'registros de ubicación' }} @if ($edificio->baja_en) · Dado de baja @endif</summary>
                 @unless ($edificio->baja_en)
                     @include('coordinacion.confirmar-baja', [
-                        'accion' => 'Dar de baja edificio',
+                        'accion' => $edificio->es_area_externa ? 'Dar de baja área externa' : 'Dar de baja edificio',
                         'destino' => route('coordinacion.ubicaciones.edificios.baja', $edificio),
                         'consecuencia' => 'Sus espacios dejarán de estar disponibles para nuevos reportes. Los reportes existentes seguirán disponibles.',
                         'nombre' => $edificio->nombre,
@@ -81,7 +83,7 @@
                         <li data-espacio-buscable="{{ $espacio->ruta_catalogo }} {{ $espacio->tipo_espacio }} {{ $espacio->piso }}" class="border-l-2 border-slate-200 pl-3" style="margin-left: {{ min((int) $espacio->profundidad_catalogo, 4) * 1.25 }}rem">
                             <span class="font-medium">{{ $espacio->nombre_espacio }}</span>
                             <span class="text-slate-600">· {{ $espacio->tipo_espacio }} · {{ $espacio->piso }}</span>
-                            <span class="text-slate-500">· {{ $espacio->bienes_count }} artículos activos</span>
+                            <span class="text-slate-500">· {{ $espacio->bienes_count }} {{ $espacio->bienes_count === 1 ? 'mueble con código activo' : 'muebles con código activo' }}</span>
                             <a class="ml-2 underline" href="{{ route('coordinacion.bienes.index', $espacio) }}">Inventario</a>
                         </li>
                     @empty

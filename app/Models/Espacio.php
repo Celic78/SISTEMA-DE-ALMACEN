@@ -15,6 +15,14 @@ class Espacio extends Model
 
     protected $primaryKey = 'id_espacio';
 
+    /** @return array<string, int|string> */
+    public function cantidadesMobiliario(): array
+    {
+        $datos = json_decode((string) $this->referencia_bienes, true);
+
+        return is_array($datos['cantidades'] ?? null) ? $datos['cantidades'] : [];
+    }
+
     protected $fillable = [
         'id_edificio',
         'id_espacio_padre',

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class BienEspacio extends Model
 {
     public const ESTADOS = [
+        'por_verificar' => 'Estado por verificar',
         'bueno' => 'En buen estado',
         'deteriorado' => 'Deteriorado',
         'en_reparacion' => 'En reparación',

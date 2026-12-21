@@ -10,7 +10,7 @@
         <input class="rounded border p-2" name="nombre" maxlength="120" value="{{ old('nombre', $bien->nombre) }}" placeholder="Ej. Mesa de trabajo" required>
     </label>
     <label class="grid gap-1">Tipo
-        <input class="rounded border p-2" name="tipo" maxlength="80" value="{{ old('tipo', $bien->tipo) }}" placeholder="Ej. Mobiliario o instalación fija" required>
+        <input class="rounded border p-2" name="tipo" maxlength="80" value="Mobiliario" readonly>
     </label>
     <label class="grid gap-1">Ubicación exacta dentro del espacio
         <input class="rounded border p-2" name="ubicacion_interna" maxlength="150" value="{{ old('ubicacion_interna', $bien->ubicacion_interna) }}" placeholder="Ej. Pared norte, junto a la ventana" required>

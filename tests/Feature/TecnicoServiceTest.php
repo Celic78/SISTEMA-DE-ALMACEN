@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Exceptions\ApprovalRequiredException;
 use App\Exceptions\BusinessRuleException;
+use App\Models\BitacoraSistema;
 use App\Models\CategoriaSolicitud;
 use App\Models\MatrizPrioridad;
 use App\Models\Plantel;
@@ -277,5 +278,42 @@ class TecnicoServiceTest extends TestCase
             'fecha_hallazgo' => now(),
             'estado' => 'pendiente',
         ]);
+    }
+
+    public function test_cierre_exige_resolver_requisiciones_y_justificar_material_no_recogido(): void
+    {
+        $tecnico = User::factory()->create(['email_tipo' => 'tecnico']);
+        $orden = $this->crearSolicitudPrueba()->ordenTrabajo()->create(['id_tecnico' => $tecnico->id, 'estado' => 'en_proceso']);
+        $registro = BitacoraSistema::create([
+            'accion' => 'REQUISICION_MATERIALES_ALMACEN',
+            'id_usuario' => $tecnico->id,
+            'descripcion' => '{}',
+            'fecha' => now(),
+        ]);
+        $evidencias = [['tipo' => 'fotografia', 'url_archivo' => 'prueba/puerta.png', 'descripcion' => 'Prueba']];
+        foreach (['pendiente', 'aprobada', 'no_recogida', 'cancelada'] as $estado) {
+            $registro->update(['descripcion' => json_encode(['id_orden' => $orden->getKey(), 'estado_requisicion' => $estado], JSON_THROW_ON_ERROR)]);
+            $pendiente = in_array($estado, ['pendiente', 'aprobada'], true);
+            try {
+                $this->tecnicoService->cerrarOrdenFormal($orden, $tecnico, now(), $evidencias, $pendiente ? 'Probando el bloqueo del cierre' : null);
+                $this->fail('Se permitió el cierre con estado '.$estado);
+            } catch (BusinessRuleException $error) {
+                $this->assertStringContainsString($pendiente ? 'requisiciones pendientes' : 'Explica', $error->getMessage());
+            }
+            $this->assertSame('en_proceso', $orden->refresh()->estado);
+            $this->assertDatabaseCount('evidencias_cierre', 0);
+        }
+
+        $this->tecnicoService->cerrarOrdenFormal($orden, $tecnico, now(), $evidencias, 'Se ajustaron los tornillos de la bisagra original.');
+        $this->assertSame('resuelta', $orden->refresh()->estado);
+    }
+
+    public function test_inasistencia_solo_despues_de_la_cita_en_hora_del_centro(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21 18:00:00', 'UTC'));
+        $this->assertFalse(BitacoraSistema::vencioRecoleccion(null));
+        $this->assertFalse(BitacoraSistema::vencioRecoleccion('2026-12-21T12:01'));
+        $this->assertFalse(BitacoraSistema::vencioRecoleccion('2026-12-21T12:00'));
+        $this->assertTrue(BitacoraSistema::vencioRecoleccion('2026-12-21 11:59:00'));
     }
 }

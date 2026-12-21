@@ -73,8 +73,20 @@
                     <form method="POST" action="{{ route('almacen.requisiciones.recoleccion', $requisicion['id_requisicion']) }}" class="mt-3 flex flex-wrap gap-2">
                         @csrf
                         <button class="button button-primary" name="recoleccion" value="recogido">Material recogido</button>
-                        <button class="button button-secondary" name="recoleccion" value="no_recogido">Material no recogido</button>
+                        @if (\App\Models\BitacoraSistema::vencioRecoleccion($requisicion['recoleccion']))
+                            <button class="button button-secondary" name="recoleccion" value="no_recogido">Material no recogido</button>
+                        @else
+                            <p>Solo se puede registrar una inasistencia después de la cita.</p>
+                        @endif
                     </form>
+                    <details class="mt-3">
+                        <summary>Cancelar despacho y reintegrar material</summary>
+                        <form method="POST" action="{{ route('almacen.requisiciones.recoleccion', $requisicion['id_requisicion']) }}">
+                            @csrf
+                            <label>Motivo de cancelación <input name="motivo" maxlength="500" required class="block rounded border p-2"></label>
+                            <button class="button button-secondary" name="recoleccion" value="cancelar">Confirmar cancelación y reintegro</button>
+                        </form>
+                    </details>
                 @endif
                 @if ($requisicion['devolucion'])
                     <p>Devolución: {{ $requisicion['fecha_devolucion'] }} · {{ $requisicion['cantidad_devuelta'] }} · {{ $requisicion['devolucion'] }}</p>

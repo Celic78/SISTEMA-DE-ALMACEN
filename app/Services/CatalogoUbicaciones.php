@@ -2,13 +2,42 @@
 
 namespace App\Services;
 
+use App\Models\BienEspacio;
 use App\Models\Edificio;
 use App\Models\Espacio;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 class CatalogoUbicaciones
 {
+    public const TIPOS_POR_CATEGORIA = [
+        'Mobiliario' => ['Mesa', 'Silla', 'Escritorio del docente', 'Silla del docente'],
+    ];
+
+    public function esGrupoAulas(Espacio $espacio): bool
+    {
+        return $espacio->tipo_espacio === 'Área'
+            && in_array($espacio->nombre_espacio, ['Aulas de planta baja', 'Aulas de planta alta'], true);
+    }
+
+    /** @return Builder<BienEspacio> */
+    public function bienesReportables(Espacio $espacio): Builder
+    {
+        $ids = [$espacio->getKey()];
+        if ($espacio->tipo_espacio === 'Aula' && $espacio->id_espacio_padre) {
+            $padre = $espacio->padre;
+            if ($padre && $this->esGrupoAulas($padre) && $padre->id_edificio === $espacio->id_edificio
+                && $espacio->piso && $padre->piso === $espacio->piso) {
+                $ids[] = $padre->getKey();
+            }
+        }
+
+        $bienes = BienEspacio::query()->whereIn('id_espacio', $ids)->where('estado', '!=', 'baja');
+
+        return $bienes->where('tipo', 'Mobiliario');
+    }
+
     /**
      * @param  EloquentCollection<int, Edificio>  $edificios
      * @return EloquentCollection<int, Espacio>
@@ -17,7 +46,7 @@ class CatalogoUbicaciones
     {
         $espacios = Espacio::query()
             ->whereIn('id_edificio', $edificios->modelKeys())
-            ->withCount(['hijos', 'bienes' => fn ($bienes) => $bienes->where('estado', '!=', 'baja')])
+            ->withCount(['hijos', 'bienes' => fn ($bienes) => $bienes->where('tipo', 'Mobiliario')->where('estado', '!=', 'baja')])
             ->orderBy('id_edificio')->orderBy('id_espacio')
             ->get();
         $porId = $espacios->keyBy(fn (Espacio $espacio): int => (int) $espacio->getKey());
@@ -29,7 +58,9 @@ class CatalogoUbicaciones
             $visitados = [];
             while ($actual !== null && ! isset($visitados[$actual->getKey()])) {
                 $visitados[$actual->getKey()] = true;
-                $nombres[] = $actual->nombre_espacio;
+                if ($actual === $espacio || ! $this->esGrupoAulas($actual)) {
+                    $nombres[] = $actual->nombre_espacio;
+                }
                 $actual = $actual->id_espacio_padre === null
                     ? null
                     : $porId->get((int) $actual->id_espacio_padre);
@@ -37,8 +68,8 @@ class CatalogoUbicaciones
             $ruta = implode(' · ', array_reverse($nombres));
             $espacio->setAttribute('ruta_catalogo', $ruta);
             $espacio->setAttribute('ruta_completa', ($nombresEdificio[(int) $espacio->id_edificio] ?? '').' · '.$ruta);
-            $espacio->setAttribute('profundidad_catalogo', max(0, count($nombres) - 1));
-            $espacio->setAttribute('seleccionable_reporte', (int) $espacio->hijos_count === 0 || (int) $espacio->bienes_count > 0);
+            $espacio->setAttribute('profundidad_catalogo', max(0, count($visitados) - 1));
+            $espacio->setAttribute('seleccionable_reporte', (int) $espacio->hijos_count === 0 || ((int) $espacio->bienes_count > 0 && ! $this->esGrupoAulas($espacio)));
         }
 
         return $espacios;
@@ -51,7 +82,9 @@ class CatalogoUbicaciones
         $visitados = [];
         while ($actual !== null && ! isset($visitados[$actual->getKey()])) {
             $visitados[$actual->getKey()] = true;
-            $nombres[] = $actual->nombre_espacio;
+            if ($actual === $espacio || ! $this->esGrupoAulas($actual)) {
+                $nombres[] = $actual->nombre_espacio;
+            }
             $actual->loadMissing('padre');
             $actual = $actual->getRelation('padre');
         }

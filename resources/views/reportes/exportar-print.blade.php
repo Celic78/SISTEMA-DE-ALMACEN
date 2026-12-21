@@ -75,6 +75,14 @@
             font-weight: 600;
             cursor: pointer;
         }
+        .registro { break-inside: avoid; margin: 0 0 10px; border: 1px solid #bacfc8; }
+        .registro h2 { margin: 0; padding: 5px 9px; background: #edf3ef; color: var(--teal); font-size: 11pt; }
+        .registro dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+        .registro dl div { padding: 4px 9px; border-top: 1px solid #d6e2dc; }
+        .registro dt { font-weight: bold; color: #354648; }
+        .registro dd { margin: 2px 0 0; overflow-wrap: break-word; }
+        .registro .descripcion { grid-column: 1 / -1; }
+        @media screen and (max-width: 760px) { .registro dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .table-wrap { width: 100%; overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; table-layout: auto; }
         thead { display: table-header-group; }
@@ -150,6 +158,22 @@
 
         @include('partials.privacidad-reporte')
         <div class="actions"><button type="button" onclick="window.print()">Imprimir o guardar como PDF</button></div>
+        @if (count($encabezados) > 10 && count($filas))
+            @foreach ($filas as $fila)
+                <section class="registro">
+                    <h2>{{ $encabezados[0] }} {{ $fila[0] }}</h2>
+                    <dl>
+                        @foreach ($encabezados as $indice => $campo)
+                            @continue($indice === 0)
+                            <div @class(['descripcion' => $campo === 'Descripción'])>
+                                <dt>{{ $campo }}</dt>
+                                <dd>{{ $fila[$indice] ?? '—' }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </section>
+            @endforeach
+        @else
         <div class="table-wrap">
             <table>
                 <thead>
@@ -178,6 +202,7 @@
                 </tbody>
             </table>
         </div>
+        @endif
     </main>
 </body>
 </html>

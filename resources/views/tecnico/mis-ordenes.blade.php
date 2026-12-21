@@ -69,9 +69,15 @@
                                 <option value="en_proceso">En proceso</option>
                                 <option value="en_espera">En espera</option>
                                 <option value="en_pruebas">En pruebas</option>
-                                <option value="resuelta">Solucionado</option>
+                                @php($suministros = $estadosMaterial->get($orden->getKey(), collect()))
+                                <option value="resuelta" @disabled($suministros->hasAny(['Pendiente de aprobación', 'Aprobada · Pendiente de recoger']))>Solucionado</option>
                             </select>
                         </label>
+                        @if ($suministros->hasAny(['Pendiente de aprobación', 'Aprobada · Pendiente de recoger']))
+                            <p>Almacén debe resolver las requisiciones pendientes antes del cierre.</p>
+                        @elseif ($suministros->hasAny(['Material no recogido', 'Cancelada']))
+                            <p>Para cerrar, explica cómo resolviste la falla sin el material cancelado o no recogido (mínimo 10 caracteres).</p>
+                        @endif
                         <label>Comentarios <input class="block w-full rounded border p-2" name="comentarios" maxlength="1000"></label>
                         @include('partials.adjuntar-evidencia', [
                             'etiqueta' => 'Archivos de cierre',

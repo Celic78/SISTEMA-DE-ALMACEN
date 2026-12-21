@@ -182,21 +182,43 @@ class AlmacenController extends Controller
 
         if ($formato !== null) {
             $registros = $consultaMovimientos->get();
-            $encabezados = ['Movimiento', 'Fecha', 'Responsable', 'Material', 'Cantidad', 'Unidad', 'Tipo', 'Motivo', 'Persona que recibe', 'Registró', 'Orden', 'Estado de devolución'];
-            $filas = $registros->map(fn (MovimientoMaterial $movimiento): array => [
-                'MOV-'.$movimiento->getKey(),
-                $movimiento->fecha_movimiento?->copy()->setTimezone('America/Mexico_City')->format('d/m/Y H:i'),
-                $movimiento->tipo_movimiento === 'entrada' ? 'Almacén' : ($movimiento->prestado_a ?? 'Salida a inventario/orden'),
-                $movimiento->material?->nombre_material,
-                $movimiento->cantidad,
-                $movimiento->material?->unidad_medida,
-                $movimiento->clase_salida === 'reposicion' ? 'Reposición' : ($movimiento->clase_salida === 'prestamo' ? 'Préstamo' : ucfirst($movimiento->tipo_movimiento)),
-                $movimiento->motivo,
-                $movimiento->prestado_a,
-                $movimiento->usuarioAlmacen?->name,
-                $movimiento->id_orden ? 'OT-'.$movimiento->id_orden : null,
-                $movimiento->devuelto_en ? 'Devuelto '.$movimiento->devuelto_en->copy()->setTimezone('America/Mexico_City')->format('d/m/Y H:i') : ($movimiento->no_devuelto_en ? 'No devuelto' : ($movimiento->clase_salida === 'prestamo' ? 'Pendiente de devolución' : '—')),
-            ])->all();
+            $ordenes = $registros->pluck('id_orden')->filter()->unique()->values();
+            $porMovimiento = [];
+            $receptores = [];
+            foreach (BitacoraSistema::requisiciones()->with('usuario')
+                ->whereIn('descripcion->id_orden', $ordenes->merge($ordenes->map(fn ($id): string => (string) $id)))
+                ->get() as $registro) {
+                $detalle = json_decode($registro->descripcion, true, flags: JSON_THROW_ON_ERROR);
+                $detalle['solicitante'] = $registro->usuario?->name;
+                $receptores[] = $detalle['id_tecnico_responsable_entrega'] ?? null;
+                foreach (array_merge($detalle['id_movimientos_salida'] ?? [], $detalle['id_movimientos_reintegro'] ?? []) as $id) {
+                    $porMovimiento[$id] = $detalle;
+                }
+            }
+            $nombres = User::whereKey(array_filter($receptores))->pluck('name', 'id');
+            $encabezados = ['Movimiento', 'Fecha', 'Orden', 'Tipo', 'Material', 'Cantidad', 'Unidad', 'Motivo', 'Solicitó', 'Registró', 'Recibió', 'Recolección', 'Fecha de entrega', 'Estado de devolución'];
+            $filas = $registros->map(function (MovimientoMaterial $movimiento) use ($porMovimiento, $nombres): array {
+                $detalle = $porMovimiento[$movimiento->getKey()] ?? [];
+                $estado = $detalle['estado_requisicion'] ?? null;
+                $recibe = $nombres->get($detalle['id_tecnico_responsable_entrega'] ?? null);
+
+                return [
+                    'MOV-'.$movimiento->getKey(),
+                    $movimiento->fecha_movimiento?->copy()->setTimezone(AlmacenService::ZONA_RECOLECCION)->format('d/m/Y H:i'),
+                    $movimiento->id_orden ? 'OT-'.$movimiento->id_orden : null,
+                    $movimiento->clase_salida === 'reposicion' ? 'Reposición' : ($movimiento->clase_salida === 'prestamo' ? 'Préstamo' : ucfirst($movimiento->tipo_movimiento)),
+                    $movimiento->material?->nombre_material,
+                    $movimiento->cantidad,
+                    $movimiento->material?->unidad_medida,
+                    $movimiento->motivo ?? $detalle['motivo_cancelacion'] ?? null,
+                    $detalle['solicitante'] ?? null,
+                    $movimiento->usuarioAlmacen?->name,
+                    $movimiento->prestado_a ?? $recibe,
+                    BitacoraSistema::ESTADOS_REQUISICION[$estado] ?? null,
+                    isset($detalle['fecha_entrega']) ? Carbon::parse($detalle['fecha_entrega'])->setTimezone(AlmacenService::ZONA_RECOLECCION)->format('d/m/Y H:i') : null,
+                    $movimiento->devuelto_en ? 'Devuelto '.$movimiento->devuelto_en->copy()->setTimezone(AlmacenService::ZONA_RECOLECCION)->format('d/m/Y H:i') : ($movimiento->no_devuelto_en ? 'No devuelto' : ($movimiento->clase_salida === 'prestamo' ? 'Pendiente de devolución' : '—')),
+                ];
+            })->all();
             $etiquetaPeriodo = $periodo === 'todos'
                 ? 'Todo el historial'
                 : $inicio->format('d/m/Y').' al '.$fin->format('d/m/Y');

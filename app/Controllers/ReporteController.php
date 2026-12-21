@@ -8,10 +8,11 @@ use App\Models\CategoriaSolicitud;
 use App\Models\Espacio;
 use App\Models\Plantel;
 use App\Models\User;
-use App\Services\NotificacionesSirem;
 use App\Services\CatalogoUbicaciones;
+use App\Services\NotificacionesSirem;
 use App\Services\SolicitudService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class ReporteController extends Controller
     public function crear(CatalogoUbicaciones $catalogo): View
     {
         $plantel = Plantel::where('nombre', Plantel::PRINCIPAL)->first();
-        $edificios = $plantel?->edificios()->whereNull('baja_en')->orderBy('nombre')->get() ?? new \Illuminate\Database\Eloquent\Collection;
+        $edificios = $plantel?->edificios()->whereNull('baja_en')->orderBy('nombre')->get() ?? new Collection;
         $espaciosCatalogo = $catalogo->espacios($edificios)->where('seleccionable_reporte', true)->values();
 
         $momentoDelReporte = now('America/Mexico_City');
@@ -43,22 +44,32 @@ class ReporteController extends Controller
             'momentoDelReporte' => $momentoDelReporte,
             'edificios' => $edificios,
             'espaciosCatalogo' => $espaciosCatalogo,
+            'tiposPorCategoria' => CatalogoUbicaciones::TIPOS_POR_CATEGORIA,
         ]);
     }
 
-    public function bienes(Espacio $espacio): JsonResponse
+    public function bienes(Espacio $espacio, CatalogoUbicaciones $catalogo): JsonResponse
     {
         $espacio->loadMissing('edificio.plantel');
         abort_unless($espacio->edificio?->plantel?->nombre === Plantel::PRINCIPAL && $espacio->edificio->baja_en === null, 404);
 
-        return response()->json($espacio->bienes()->where('estado', '!=', 'baja')
+        return response()->json($catalogo->bienesReportables($espacio)
             ->orderBy('nombre')->orderBy('codigo_inventario')
-            ->get(['id', 'nombre', 'codigo_inventario', 'ubicacion_interna']));
+            ->get(['id', 'id_espacio', 'nombre', 'codigo_inventario', 'ubicacion_interna']));
     }
 
     public function guardar(Request $request, NotificacionesSirem $notificaciones, CatalogoUbicaciones $catalogo): RedirectResponse
     {
         $momentoDelReporte = now('America/Mexico_City');
+        $prefijo = '__tipo__:';
+        $opcion = $request->input('bien');
+        if (is_string($opcion) && str_starts_with($opcion, $prefijo)) {
+            $tipo = substr($opcion, strlen($prefijo));
+            if (! in_array($tipo, array_merge(...array_values(CatalogoUbicaciones::TIPOS_POR_CATEGORIA)), true)) {
+                throw ValidationException::withMessages(['bien' => 'Selecciona un tipo de bien válido.']);
+            }
+            $request->merge(['bien' => '__otro__', 'nombre_bien' => $tipo]);
+        }
         $datos = $request->validate([
             'id_edificio' => ['required', 'integer'],
             'id_espacio' => ['required', 'integer'],
@@ -79,8 +90,12 @@ class ReporteController extends Controller
             throw ValidationException::withMessages(['id_espacio' => 'Selecciona un espacio que pertenezca a un edificio activo.']);
         }
 
+        if ($catalogo->esGrupoAulas($espacio) && $espacio->hijos()->exists()) {
+            throw ValidationException::withMessages(['id_espacio' => 'Selecciona el aula exacta donde ocurrió la falla.']);
+        }
+
         if (isset($datos['id_bien_espacio'])) {
-            $bien = $espacio->bienes()->where('estado', '!=', 'baja')->find($datos['id_bien_espacio']);
+            $bien = $catalogo->bienesReportables($espacio)->find($datos['id_bien_espacio']);
             if (! $bien || (isset($datos['bien']) && $bien->nombre !== $datos['bien'])) {
                 throw ValidationException::withMessages(['id_bien_espacio' => 'Selecciona un bien activo del espacio elegido.']);
             }

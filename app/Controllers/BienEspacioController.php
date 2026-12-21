@@ -26,7 +26,7 @@ class BienEspacioController extends Controller
         $buscar = is_string($filtro) ? mb_substr(trim($filtro), 0, 100) : '';
         $estado = $request->query('estado');
         $estado = is_string($estado) && isset(BienEspacio::ESTADOS[$estado]) ? $estado : '';
-        $bienes = $espacio->bienes()
+        $bienes = $espacio->bienes()->where('tipo', 'Mobiliario')
             ->when($estado !== '',
                 fn ($consulta) => $consulta->where('estado', $estado),
                 fn ($consulta) => $consulta->where('estado', '!=', 'baja'))
@@ -41,7 +41,6 @@ class BienEspacioController extends Controller
 
         return view('coordinacion.bienes.index', compact('espacio', 'bienes', 'bien', 'buscar', 'estado'));
     }
-
 
     public function store(Request $request, Espacio $espacio, CodigoBienEspacio $codigos): RedirectResponse
     {
@@ -68,7 +67,7 @@ class BienEspacioController extends Controller
     public function edit(Espacio $espacio, BienEspacio $bien, CatalogoUbicaciones $catalogo): View
     {
         $this->validarPlantel($espacio);
-        abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
+        abort_unless($bien->tipo === 'Mobiliario' && (int) $bien->id_espacio === (int) $espacio->getKey(), 404);
 
         $edificios = $espacio->edificio->plantel->edificios()
             ->where(fn ($consulta) => $consulta->whereNull('baja_en')->orWhereKey($espacio->id_edificio))
@@ -82,7 +81,7 @@ class BienEspacioController extends Controller
     public function update(Request $request, Espacio $espacio, BienEspacio $bien, CodigoBienEspacio $codigos): RedirectResponse
     {
         $this->validarPlantel($espacio);
-        abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
+        abort_unless($bien->tipo === 'Mobiliario' && (int) $bien->id_espacio === (int) $espacio->getKey(), 404);
 
         $destinoDatos = $request->validate(['id_espacio_destino' => ['sometimes', 'required', 'integer']]);
         $idDestino = (int) ($destinoDatos['id_espacio_destino'] ?? $espacio->getKey());
@@ -122,17 +121,15 @@ class BienEspacioController extends Controller
             ->with('status', $traslado ? 'Artículo trasladado al nuevo espacio.' : 'Ficha del bien actualizada.');
     }
 
-
     public function destroy(Request $request, Espacio $espacio, BienEspacio $bien): RedirectResponse
     {
         $this->validarPlantel($espacio);
-        abort_unless((int) $bien->id_espacio === (int) $espacio->getKey(), 404);
+        abort_unless($bien->tipo === 'Mobiliario' && (int) $bien->id_espacio === (int) $espacio->getKey(), 404);
         $request->validate(['confirmar_baja' => ['accepted']], ['confirmar_baja.accepted' => 'Marca la casilla para confirmar la baja.']);
         $bien->update(['estado' => 'baja']);
 
         return redirect()->route('coordinacion.bienes.index', $espacio)->with('status', 'Artículo dado de baja del inventario.');
     }
-
 
     private function validarPlantel(Espacio $espacio): void
     {
@@ -146,7 +143,7 @@ class BienEspacioController extends Controller
 
         return $request->validate([
             'nombre' => ['required', 'string', 'max:120'],
-            'tipo' => ['required', 'string', 'max:80'],
+            'tipo' => ['required', Rule::in(['Mobiliario'])],
             'ubicacion_interna' => ['required', 'string', 'max:150'],
             'marca' => ['nullable', 'string', 'max:80'],
             'modelo' => ['nullable', 'string', 'max:80'],

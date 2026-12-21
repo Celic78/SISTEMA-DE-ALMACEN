@@ -12,10 +12,10 @@
         @csrf
         @method('PATCH')
         <div class="grid gap-1" data-material-picker data-space-picker>
-            <label for="espacio-destino" id="etiqueta-espacio-destino">Edificio y espacio</label>
+            <label for="espacio-destino" id="etiqueta-espacio-destino">Edificio o área externa y espacio</label>
             <select id="espacio-destino" data-material-select class="rounded border p-2" name="id_espacio_destino" required>
                 @foreach ($edificios as $edificio)
-                    <optgroup label="{{ $edificio->nombre }}">
+                    <optgroup label="{{ $edificio->es_area_externa ? 'Área externa · ' : '' }}{{ $edificio->nombre }}">
                         @foreach ($espaciosCatalogo->where('id_edificio', $edificio->getKey()) as $opcion)
                             @continue($edificio->baja_en !== null && (int) $opcion->getKey() !== (int) $espacio->getKey())
                             <option value="{{ $opcion->getKey() }}" @selected((string) old('id_espacio_destino', $espacio->getKey()) === (string) $opcion->getKey())>

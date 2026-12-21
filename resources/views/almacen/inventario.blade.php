@@ -73,7 +73,7 @@
             <article class="warehouse-item rounded-xl border border-slate-200 bg-white">
                 <div>
                     <h2 class="font-bold">{{ $material->nombre_material }}</h2>
-                    <p>{{ $disponible }} {{ $material->unidad_medida }} @if ($reservado > 0) · {{ $reservado }} reservadas @endif</p>
+                    <p>{{ $disponible }} {{ in_array(mb_strtolower(trim($material->unidad_medida)), ['pieza', 'piezas'], true) ? ((float) $disponible === 1.0 ? 'pieza' : 'piezas') : $material->unidad_medida }} @if ($reservado > 0) · {{ $reservado }} {{ (float) $reservado === 1.0 ? 'reservada' : 'reservadas' }} @endif</p>
                 </div>
                 <div class="warehouse-item-actions">
                     @php($parametros = ['material' => $material] + request()->only('categoria'))
